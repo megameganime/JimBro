@@ -538,7 +538,40 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             const SizedBox(height: 8),
             Expanded(
               child: _instances.isEmpty
-                  ? Center(child: Text('No workouts for $dateLabel'))
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('No workouts for $dateLabel', style: const TextStyle(fontSize: 18)),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 12,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 260,
+                                height: 56,
+                                child: ElevatedButton.icon(
+                                  icon: const Icon(Icons.add, size: 20),
+                                  label: const Text('Create New Template'),
+                                  onPressed: () => _showTemplatesManager(),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 260,
+                                height: 56,
+                                child: ElevatedButton.icon(
+                                  icon: const Icon(Icons.list, size: 20),
+                                  label: const Text('Select From Templates'),
+                                  onPressed: () => _showCreateWorkoutDialog(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: _instances.length,
                       itemBuilder: (ctx, i) => _buildInstanceTile(_instances[i]),
