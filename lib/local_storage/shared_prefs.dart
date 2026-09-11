@@ -146,6 +146,31 @@ class SharedPrefsService {
     await prefs.setStringList(_workoutTemplatesKey, list);
   }
 
+  static Future<WorkoutInstance?> getLatestWorkoutInstance({String? templateId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    WorkoutInstance? latest;
+
+    for (final key in prefs.getKeys().where((key) => key.startsWith('workoutInstances_'))) {
+      final list = prefs.getStringList(key) ?? [];
+      for (final encoded in list) {
+        final instance = WorkoutInstance.fromJson(jsonDecode(encoded) as Map<String, dynamic>);
+        if (templateId != null && instance.templateId != templateId) continue;
+        if (latest == null || instance.createdAt.isAfter(latest.createdAt)) {
+          latest = instance;
+        }
+      }
+    }
+
+    if (latest == null || !(await getUseLbs())) return latest;
+    final convertedExercises = latest.exercises.map((exercise) {
+      final convertedSets = exercise.sets
+          .map((set) => SetEntry(weightKg: kgToLbs(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds))
+          .toList();
+      return Exercise(id: exercise.id, name: exercise.name, sets: convertedSets, createdAt: exercise.createdAt);
+    }).toList();
+    return WorkoutInstance(id: latest.id, templateId: latest.templateId, date: latest.date, exercises: convertedExercises, createdAt: latest.createdAt);
+  }
+
   /// Instances are stored per-date under key 'workoutInstances_YYYY-MM-DD'
   static String _instancesKeyForDate(DateTime date) =>
       'workoutInstances_${date.toIso8601String().substring(0, 10)}';

@@ -16,20 +16,24 @@ class WorkoutTemplate {
   final String id;
   final String name;
   final List<String> exerciseNames;
+  final List<String> exerciseIds;
   final DateTime createdAt;
 
   WorkoutTemplate({
     required this.id,
     required this.name,
     required this.exerciseNames,
+    List<String>? exerciseIds,
     DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+  })  : exerciseIds = exerciseIds ?? List<String>.generate(exerciseNames.length, (_) => _newId()),
+        createdAt = createdAt ?? DateTime.now();
 
-  factory WorkoutTemplate.create(String name, [List<String>? exerciseNames]) {
+  factory WorkoutTemplate.create(String name, [List<String>? exerciseNames, List<String>? exerciseIds]) {
     return WorkoutTemplate(
       id: _newId(),
       name: name,
       exerciseNames: exerciseNames ?? [],
+      exerciseIds: exerciseIds,
       createdAt: DateTime.now(),
     );
   }
@@ -38,6 +42,7 @@ class WorkoutTemplate {
         'id': id,
         'name': name,
         'exerciseNames': exerciseNames,
+        'exerciseIds': exerciseIds,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -46,6 +51,7 @@ class WorkoutTemplate {
       id: json['id'] as String,
       name: json['name'] as String,
       exerciseNames: List<String>.from(json['exerciseNames'] ?? []),
+      exerciseIds: json['exerciseIds'] == null ? null : List<String>.from(json['exerciseIds']),
       createdAt: _createdAtFromJson(json['createdAt'], json['id'] as String?),
     );
   }

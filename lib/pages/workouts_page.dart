@@ -55,15 +55,56 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final nameCtrl = TextEditingController();
     String? selectedTemplateId;
     List<ExerciseEditorState> exercises = [];
+    WorkoutInstance? latestInstance;
 
     await showDialog(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
-          void loadTemplate(String id) {
+          Future<void> loadTemplate(String id) async {
             final t = _templates.firstWhere((tt) => tt.id == id);
             nameCtrl.text = t.name;
-            exercises = t.exerciseNames.map((n) => ExerciseEditorState(name: n)).toList();
+            final loadedExercises = [
+              for (var i = 0; i < t.exerciseNames.length; i++)
+                ExerciseEditorState(
+                  id: i < t.exerciseIds.length ? t.exerciseIds[i] : null,
+                  name: t.exerciseNames[i],
+                ),
+            ];
+            final previousInstance = await SharedPrefsService.getLatestWorkoutInstance(templateId: id);
+            if (selectedTemplateId != id) return;
+            setDialogState(() {
+              exercises = loadedExercises;
+              latestInstance = previousInstance;
+            });
+          }
+
+          Future<void> deleteSelectedTemplate() async {
+            final templateId = selectedTemplateId;
+            if (templateId == null) return;
+            final template = _templates.firstWhere((item) => item.id == templateId);
+            final confirmed = await showDialog<bool>(
+                  context: ctx,
+                  builder: (confirmContext) => AlertDialog(
+                    title: const Text('Delete template?'),
+                    content: Text('Delete "${template.name}"?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
+                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(true), child: const Text('Delete')),
+                    ],
+                  ),
+                ) ??
+                false;
+            if (!confirmed) return;
+            await SharedPrefsService.deleteWorkoutTemplate(templateId);
+            final templates = await SharedPrefsService.getWorkoutTemplates();
+            setDialogState(() {
+              _templates = templates;
+              selectedTemplateId = null;
+              exercises = [];
+              latestInstance = null;
+              nameCtrl.clear();
+            });
           }
 
           return AlertDialog(
@@ -73,18 +114,30 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 children: [
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: selectedTemplateId,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None / New')),
-                      ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: selectedTemplateId,
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('None / New')),
+                            ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                          ],
+                          onChanged: (v) => setDialogState(() {
+                            selectedTemplateId = v;
+                            exercises = [];
+                            latestInstance = null;
+                            if (v != null) loadTemplate(v);
+                          }),
+                          decoration: const InputDecoration(labelText: 'Load template'),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Delete selected template',
+                        onPressed: selectedTemplateId == null ? null : deleteSelectedTemplate,
+                      ),
                     ],
-                    onChanged: (v) => setDialogState(() {
-                      selectedTemplateId = v;
-                      exercises = [];
-                      if (v != null) loadTemplate(v);
-                    }),
-                    decoration: const InputDecoration(labelText: 'Load template'),
                   ),
                   const SizedBox(height: 12),
                   Column(
@@ -92,7 +145,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       for (var i = 0; i < exercises.length; i++)
                         (() {
                           final idx = i;
-                          return exercises[idx].buildEditor(setDialogState, onRemove: () => setDialogState(() => exercises.removeAt(idx)), unitLabel: _useLbs ? 'lb' : 'kg');
+                          return exercises[idx].buildEditor(
+                            setDialogState,
+                            onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                            suggestedSet: _latestSetForExercise(exercises[idx].id, latestInstance),
+                            unitLabel: _useLbs ? 'lb' : 'kg',
+                          );
                         })(),
                       TextButton.icon(
                         onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
@@ -113,7 +171,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   // build instance
                   final exList = exercises.map((ee) {
                     final exName = ee.nameController.text.trim().isEmpty ? 'Exercise' : ee.nameController.text.trim();
-                    final ex = Exercise.create(exName);
                     final sets = ee.setEditors.map((se) {
                       final reps = int.tryParse(se.repsController.text) ?? 0;
                       final weight = double.tryParse(se.weightController.text) ?? 0.0;
@@ -122,7 +179,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       // convert lbs->kg if user's preference is lbs.
                       return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                     }).toList();
-                    return Exercise(id: ex.id, name: ex.name, sets: sets, createdAt: ex.createdAt);
+                    return Exercise(id: ee.id, name: exName, sets: sets, createdAt: ee.createdAt);
                   }).toList();
 
                   final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
@@ -136,12 +193,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 onPressed: () async {
                   final workoutName = nameCtrl.text.trim();
                   if (workoutName.isEmpty) return;
+                  final templateExercises = exercises.where((exercise) => exercise.nameController.text.trim().isNotEmpty).toList();
                   final template = WorkoutTemplate.create(
                     workoutName,
-                    exercises
-                        .map((exercise) => exercise.nameController.text.trim())
-                        .where((name) => name.isNotEmpty)
-                        .toList(),
+                    templateExercises.map((exercise) => exercise.nameController.text.trim()).toList(),
+                    templateExercises.map((exercise) => exercise.id).toList(),
                   );
                   await SharedPrefsService.saveWorkoutTemplate(template);
                   await _loadAll();
@@ -171,6 +227,33 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       context: context,
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
+          Future<void> deleteSelectedTemplate() async {
+            final templateId = selectedTemplateId;
+            if (templateId == null) return;
+            final template = _templates.firstWhere((item) => item.id == templateId);
+            final confirmed = await showDialog<bool>(
+                  context: ctx,
+                  builder: (confirmContext) => AlertDialog(
+                    title: const Text('Delete template?'),
+                    content: Text('Delete "${template.name}"?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
+                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(true), child: const Text('Delete')),
+                    ],
+                  ),
+                ) ??
+                false;
+            if (!confirmed) return;
+            await SharedPrefsService.deleteWorkoutTemplate(templateId);
+            final templates = await SharedPrefsService.getWorkoutTemplates();
+            setDialogState(() {
+              _templates = templates;
+              selectedTemplateId = null;
+              exercises.clear();
+              nameCtrl.clear();
+            });
+          }
+
           return AlertDialog(
             title: const Text('Edit Workout'),
             content: SingleChildScrollView(
@@ -178,24 +261,41 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 children: [
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: selectedTemplateId,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None / New')),
-                      ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: selectedTemplateId,
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('None / New')),
+                            ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                          ],
+                          onChanged: (v) => setDialogState(() {
+                            selectedTemplateId = v;
+                            if (v != null) {
+                              final t = _templates.firstWhere((tt) => tt.id == v);
+                              // replace exercises with template exercise names (no sets)
+                              final replaced = [
+                                for (var i = 0; i < t.exerciseNames.length; i++)
+                                  ExerciseEditorState(
+                                    id: i < t.exerciseIds.length ? t.exerciseIds[i] : null,
+                                    name: t.exerciseNames[i],
+                                  ),
+                              ];
+                              exercises.clear();
+                              exercises.addAll(replaced);
+                              nameCtrl.text = t.name;
+                            }
+                          }),
+                          decoration: const InputDecoration(labelText: 'Load template'),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Delete selected template',
+                        onPressed: selectedTemplateId == null ? null : deleteSelectedTemplate,
+                      ),
                     ],
-                    onChanged: (v) => setDialogState(() {
-                      selectedTemplateId = v;
-                      if (v != null) {
-                        final t = _templates.firstWhere((tt) => tt.id == v);
-                        // replace exercises with template exercise names (no sets)
-                        final replaced = t.exerciseNames.map((n) => ExerciseEditorState(name: n)).toList();
-                        exercises.clear();
-                        exercises.addAll(replaced);
-                        nameCtrl.text = t.name;
-                      }
-                    }),
-                    decoration: const InputDecoration(labelText: 'Load template'),
                   ),
                   const SizedBox(height: 12),
                   Column(
@@ -228,12 +328,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       final durationSec = int.tryParse(se.durationController.text);
                       return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                     }).toList();
-                    final newExercise = Exercise.create(exName);
                     return Exercise(
-                      id: ee.id ?? newExercise.id,
+                      id: ee.id,
                       name: exName,
                       sets: sets,
-                      createdAt: ee.createdAt ?? newExercise.createdAt,
+                      createdAt: ee.createdAt,
                     );
                   }).toList();
 
@@ -263,6 +362,16 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final t = _templates.where((tt) => tt.id == id);
     if (t.isEmpty) return '';
     return t.first.name;
+  }
+
+  SetEntry? _latestSetForExercise(String exerciseId, WorkoutInstance? instance) {
+    if (instance == null) return null;
+    for (final exercise in instance.exercises) {
+      if (exercise.id == exerciseId && exercise.sets.isNotEmpty) {
+        return exercise.sets.last;
+      }
+    }
+    return null;
   }
 
   Widget _buildInstanceTile(WorkoutInstance inst) {
@@ -457,12 +566,15 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
 /// helper small editors used inside dialog; kept local for simplicity
 class ExerciseEditorState {
-  final String? id; // preserve original exercise id when editing
-  final DateTime? createdAt;
+  final String id;
+  final DateTime createdAt;
   final TextEditingController nameController;
   final List<SetEditorState> setEditors = [];
 
-  ExerciseEditorState({this.id, this.createdAt, String? name, List<SetEntry>? existingSets}) : nameController = TextEditingController(text: name ?? '') {
+  ExerciseEditorState({String? id, DateTime? createdAt, String? name, List<SetEntry>? existingSets})
+      : id = id ?? Exercise.create(name ?? '').id,
+        createdAt = createdAt ?? DateTime.now(),
+        nameController = TextEditingController(text: name ?? '') {
     if (existingSets != null) {
       for (final s in existingSets) {
         // create independent editor state copies so we don't mutate original objects
@@ -471,7 +583,12 @@ class ExerciseEditorState {
     }
   }
 
-  Widget buildEditor(void Function(void Function()) setState, {required VoidCallback onRemove, String unitLabel = 'kg'}) {
+  Widget buildEditor(
+    void Function(void Function()) setState, {
+    required VoidCallback onRemove,
+    SetEntry? suggestedSet,
+    String unitLabel = 'kg',
+  }) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
@@ -497,7 +614,7 @@ class ExerciseEditorState {
                     return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unitLabel: unitLabel);
                   })(),
                 TextButton.icon(
-                  onPressed: () => setState(() => setEditors.add(SetEditorState())),
+                  onPressed: () => setState(() => setEditors.add(suggestedSet == null ? SetEditorState() : SetEditorState.fromSetEntry(suggestedSet))),
                   icon: const Icon(Icons.add),
                   label: const Text('Add Set'),
                 ),
@@ -539,7 +656,7 @@ class SetEditorState {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: TextField(controller: durationController, decoration: const InputDecoration(labelText: 'Seconds (opt)'), keyboardType: TextInputType.number)),
+          Expanded(child: TextField(controller: durationController, decoration: const InputDecoration(labelText: 'Seconds'), keyboardType: TextInputType.number)),
           IconButton(icon: const Icon(Icons.delete), onPressed: onRemove),
         ],
       ),
