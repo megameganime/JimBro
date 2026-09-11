@@ -86,19 +86,59 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 children: [
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: selectedTemplateId,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None / New')),
-                      ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: selectedTemplateId,
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('None / New')),
+                            ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                          ],
+                          onChanged: (v) => setDialogState(() {
+                            selectedTemplateId = v;
+                            exercises = [];
+                            latestInstance = null;
+                            if (v != null) loadTemplate(v);
+                          }),
+                          decoration: const InputDecoration(labelText: 'Load template'),
+                        ),
+                      ),
+                      if (selectedTemplateId != null)
+                        IconButton(
+                          tooltip: 'Delete template',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            final shouldDelete = await showDialog<bool>(
+                                  context: ctx,
+                                  builder: (confirmContext) => AlertDialog(
+                                    title: const Text('Delete template?'),
+                                    content: const Text('This will remove the template from your template list.'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
+                                      FilledButton(
+                                        onPressed: () => Navigator.of(confirmContext).pop(true),
+                                        child: const Text('Delete'),
+                                      ),
+                                    ],
+                                  ),
+                                ) ??
+                                false;
+                            if (!shouldDelete || selectedTemplateId == null) return;
+                            await SharedPrefsService.deleteWorkoutTemplate(selectedTemplateId!);
+                            final templates = await SharedPrefsService.getWorkoutTemplates();
+                            if (!ctx.mounted) return;
+                            setDialogState(() {
+                              _templates = templates;
+                              selectedTemplateId = null;
+                              exercises = [];
+                              latestInstance = null;
+                              nameCtrl.clear();
+                            });
+                          },
+                        ),
                     ],
-                    onChanged: (v) => setDialogState(() {
-                      selectedTemplateId = v;
-                      exercises = [];
-                      latestInstance = null;
-                      if (v != null) loadTemplate(v);
-                    }),
-                    decoration: const InputDecoration(labelText: 'Load template'),
                   ),
                   const SizedBox(height: 12),
                   Column(
