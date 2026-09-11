@@ -208,9 +208,9 @@ class SharedPrefsService {
               durationSeconds: set.durationSeconds,
             );
           }).toList();
-          return Exercise(id: ex.id, name: ex.name, sets: convSets);
+          return Exercise(id: ex.id, name: ex.name, sets: convSets, createdAt: ex.createdAt);
         }).toList();
-        return WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: convExercises);
+        return WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: convExercises, createdAt: inst.createdAt);
       }
       return inst;
     }).toList();

@@ -108,22 +108,43 @@ class HomePageState extends State<HomePage> with RouteAware {
   }
 
   Widget _buildLogo(bool isDark) {
+    final brandColor = Colors.indigoAccent[700]!;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          padding: EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.indigoAccent[700],
-            borderRadius: BorderRadius.circular(8),
+        Semantics(
+          label: 'JimBro logo',
+          image: true,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: brandColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark ? Colors.white24 : Colors.black12,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: brandColor.withValues(alpha: 0.25),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Icon(
+              Icons.fitness_center_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
           ),
-          child: Icon(Icons.fitness_center, color: Colors.white, size: 24),
         ),
         SizedBox(width: 10),
         Text(
           'JimBro',
           style: TextStyle(
-            color: Colors.indigoAccent[700],
+            color: brandColor,
             fontWeight: FontWeight.bold,
             fontSize: 24,
           ),

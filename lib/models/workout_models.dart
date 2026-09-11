@@ -1,22 +1,36 @@
 import 'dart:convert';
+import 'dart:math';
+
+String _newId() {
+  final random = Random.secure();
+  return List<int>.generate(16, (_) => random.nextInt(256)).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+}
+
+DateTime _createdAtFromJson(dynamic value, String? legacyId) {
+  if (value != null) return DateTime.parse(value as String);
+  final legacyMicroseconds = legacyId == null ? null : int.tryParse(legacyId);
+  return legacyMicroseconds == null ? DateTime.now() : DateTime.fromMicrosecondsSinceEpoch(legacyMicroseconds);
+}
 
 class WorkoutTemplate {
   final String id;
   final String name;
   final List<String> exerciseNames;
+  final DateTime createdAt;
 
   WorkoutTemplate({
     required this.id,
     required this.name,
     required this.exerciseNames,
-  });
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
 
   factory WorkoutTemplate.create(String name, [List<String>? exerciseNames]) {
     return WorkoutTemplate(
-      // use microseconds to reduce collisions when creating many items quickly
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: _newId(),
       name: name,
       exerciseNames: exerciseNames ?? [],
+      createdAt: DateTime.now(),
     );
   }
 
@@ -24,6 +38,7 @@ class WorkoutTemplate {
         'id': id,
         'name': name,
         'exerciseNames': exerciseNames,
+        'createdAt': createdAt.toIso8601String(),
       };
 
   factory WorkoutTemplate.fromJson(Map<String, dynamic> json) {
@@ -31,6 +46,7 @@ class WorkoutTemplate {
       id: json['id'] as String,
       name: json['name'] as String,
       exerciseNames: List<String>.from(json['exerciseNames'] ?? []),
+      createdAt: _createdAtFromJson(json['createdAt'], json['id'] as String?),
     );
   }
 
@@ -43,20 +59,23 @@ class WorkoutInstance {
   final String? templateId;
   final DateTime date;
   final List<Exercise> exercises;
+  final DateTime createdAt;
 
   WorkoutInstance({
     required this.id,
     this.templateId,
     required this.date,
     required this.exercises,
-  });
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
 
   factory WorkoutInstance.create({String? templateId, required DateTime date, required List<Exercise> exercises}) {
     return WorkoutInstance(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: _newId(),
       templateId: templateId,
       date: date,
       exercises: exercises,
+      createdAt: DateTime.now(),
     );
   }
 
@@ -65,6 +84,7 @@ class WorkoutInstance {
         'templateId': templateId,
         'date': date.toIso8601String(),
         'exercises': exercises.map((e) => e.toJson()).toList(),
+        'createdAt': createdAt.toIso8601String(),
       };
 
   factory WorkoutInstance.fromJson(Map<String, dynamic> json) {
@@ -75,6 +95,7 @@ class WorkoutInstance {
       exercises: (json['exercises'] as List<dynamic>? ?? [])
           .map((e) => Exercise.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
+        createdAt: _createdAtFromJson(json['createdAt'], json['id'] as String?),
     );
   }
 }
@@ -83,19 +104,21 @@ class Exercise {
   final String id;
   final String name;
   final List<SetEntry> sets;
+  final DateTime createdAt;
 
   Exercise({
     required this.id,
     required this.name,
     required this.sets,
-  });
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
 
   factory Exercise.create(String name) {
     return Exercise(
-      // use microseconds to reduce collisions
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: _newId(),
       name: name,
       sets: [],
+      createdAt: DateTime.now(),
     );
   }
 
@@ -103,6 +126,7 @@ class Exercise {
         'id': id,
         'name': name,
         'sets': sets.map((s) => s.toJson()).toList(),
+        'createdAt': createdAt.toIso8601String(),
       };
 
   factory Exercise.fromJson(Map<String, dynamic> json) {
@@ -112,6 +136,7 @@ class Exercise {
       sets: (json['sets'] as List<dynamic>? ?? [])
           .map((s) => SetEntry.fromJson(Map<String, dynamic>.from(s as Map)))
           .toList(),
+        createdAt: _createdAtFromJson(json['createdAt'], json['id'] as String?),
     );
   }
 }

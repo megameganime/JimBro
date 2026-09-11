@@ -1,0 +1,35 @@
+{
+    "name": "JimBro",
+    "short_name": "JimBro",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#536DFE",
+    "theme_color": "#536DFE",
+    "description": "JimBro workout and weight tracking.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/jim_bro_logo.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        },
+        {
+            "src": "icons/jim_bro_logo.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        },
+        {
+            "src": "icons/jim_bro_logo.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/jim_bro_logo.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "maskable"
+        }
+    ]
+}

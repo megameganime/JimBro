@@ -51,125 +51,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     await _loadAll();
   }
 
-  Future<void> _showTemplatesManager() async {
-    await showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(builder: (ctx, setDialogState) {
-          Future<void> editTemplate([WorkoutTemplate? template]) async {
-            final nameCtrl = TextEditingController(text: template?.name ?? '');
-            final List<TextEditingController> exCtrls =
-                (template?.exerciseNames ?? []).map((e) => TextEditingController(text: e)).toList();
-
-            await showDialog(
-              context: ctx,
-              builder: (ctx2) {
-                return StatefulBuilder(builder: (ctx2, setInner) {
-                  return AlertDialog(
-                    title: Text(template == null ? 'New Template' : 'Edit Template'),
-                    content: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Template name')),
-                          const SizedBox(height: 8),
-                          Column(
-                            children: [
-                              for (var i = 0; i < exCtrls.length; i++) 
-                                (() {
-                                  final idx = i;
-                                  return Row(
-                                    children: [
-                                      Expanded(child: TextField(controller: exCtrls[idx], decoration: const InputDecoration(labelText: 'Exercise name'))),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete),
-                                        onPressed: () => setInner(() => exCtrls.removeAt(idx)),
-                                      ),
-                                    ],
-                                  );
-                                })(),
-                              TextButton.icon(
-                                onPressed: () => setInner(() => exCtrls.add(TextEditingController())),
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add Exercise'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.of(ctx2).pop(), child: const Text('Cancel')),
-                      ElevatedButton(
-                        onPressed: () async {
-                          final name = nameCtrl.text.trim();
-                          if (name.isEmpty) return;
-                          final exNames = exCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
-                          if (template == null) {
-                            final t = WorkoutTemplate.create(name, exNames);
-                            await SharedPrefsService.saveWorkoutTemplate(t);
-                          } else {
-                            final updated = WorkoutTemplate(id: template.id, name: name, exerciseNames: exNames);
-                            await SharedPrefsService.saveWorkoutTemplate(updated);
-                          }
-                          final templates = await SharedPrefsService.getWorkoutTemplates();
-                          setDialogState(() => _templates = templates);
-                          if (ctx2.mounted) Navigator.of(ctx2).pop();
-                        },
-                        child: const Text('Save'),
-                      ),
-                    ],
-                  );
-                });
-              },
-            );
-          }
-
-          return AlertDialog(
-            title: const Text('Manage Templates'),
-            content: SizedBox(
-              width: 480,
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    for (final t in _templates)
-                      Card(
-                        child: ListTile(
-                          title: Text(t.name),
-                          subtitle: Text(t.exerciseNames.join(', ')),
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (v) async {
-                              if (v == 'edit') {
-                                await editTemplate(t);
-                              } else if (v == 'delete') {
-                                await SharedPrefsService.deleteWorkoutTemplate(t.id);
-                                final templates = await SharedPrefsService.getWorkoutTemplates();
-                                setDialogState(() => _templates = templates);
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                            ],
-                          ),
-                        ),
-                      ),
-                    TextButton.icon(
-                      onPressed: () => editTemplate(null),
-                      icon: const Icon(Icons.add),
-                      label: const Text('New Template'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
-          );
-        });
-      },
-    );
-    await _loadAll();
-  }
-
   Future<void> _showCreateWorkoutDialog() async {
     final nameCtrl = TextEditingController();
     String? selectedTemplateId;
@@ -203,7 +84,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       exercises = [];
                       if (v != null) loadTemplate(v);
                     }),
-                    decoration: const InputDecoration(labelText: 'Load template (optional)'),
+                    decoration: const InputDecoration(labelText: 'Load template'),
                   ),
                   const SizedBox(height: 12),
                   Column(
@@ -241,38 +122,32 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       // convert lbs->kg if user's preference is lbs.
                       return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                     }).toList();
-                    return Exercise(id: ex.id, name: ex.name, sets: sets);
+                    return Exercise(id: ex.id, name: ex.name, sets: sets, createdAt: ex.createdAt);
                   }).toList();
 
                   final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
-
                   await SharedPrefsService.saveWorkoutInstance(instance);
-
-                  final saveAsTemplate = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx2) => AlertDialog(
-                          title: const Text('Save as template?'),
-                          content: const Text('Save workout and exercises as a template for reuse?'),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.of(ctx2).pop(false), child: const Text('No')),
-                            TextButton(onPressed: () => Navigator.of(ctx2).pop(true), child: const Text('Yes')),
-                          ],
-                        ),
-                      ) ??
-                      false;
-
-                  if (saveAsTemplate) {
-                    final template = WorkoutTemplate.create(
-                      workoutName,
-                      exList.map((e) => e.name).toList(),
-                    );
-                    await SharedPrefsService.saveWorkoutTemplate(template);
-                  }
-
                   await _loadAll();
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
-                child: const Text('Save Workout'),
+                child: const Text('Add Workout'),
+              ),
+              OutlinedButton(
+                onPressed: () async {
+                  final workoutName = nameCtrl.text.trim();
+                  if (workoutName.isEmpty) return;
+                  final template = WorkoutTemplate.create(
+                    workoutName,
+                    exercises
+                        .map((exercise) => exercise.nameController.text.trim())
+                        .where((name) => name.isNotEmpty)
+                        .toList(),
+                  );
+                  await SharedPrefsService.saveWorkoutTemplate(template);
+                  await _loadAll();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: const Text('Save New Template'),
               ),
             ],
           );
@@ -288,7 +163,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final nameCtrl = TextEditingController(text: _templateNameForId(inst.templateId));
     // preserve original exercise ids by passing them into the editor
     final exercises = inst.exercises.map((e) {
-      final ee = ExerciseEditorState(id: e.id, name: e.name, existingSets: e.sets);
+      final ee = ExerciseEditorState(id: e.id, createdAt: e.createdAt, name: e.name, existingSets: e.sets);
       return ee;
     }).toList();
 
@@ -301,7 +176,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             content: SingleChildScrollView(
               child: Column(
                 children: [
-                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name (optional)')),
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String?>(
                     initialValue: selectedTemplateId,
@@ -320,7 +195,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         nameCtrl.text = t.name;
                       }
                     }),
-                    decoration: const InputDecoration(labelText: 'Load template (optional)'),
+                    decoration: const InputDecoration(labelText: 'Load template'),
                   ),
                   const SizedBox(height: 12),
                   Column(
@@ -353,8 +228,13 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       final durationSec = int.tryParse(se.durationController.text);
                       return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                     }).toList();
-                    final idToUse = ee.id ?? DateTime.now().millisecondsSinceEpoch.toString();
-                    return Exercise(id: idToUse, name: exName, sets: sets);
+                    final newExercise = Exercise.create(exName);
+                    return Exercise(
+                      id: ee.id ?? newExercise.id,
+                      name: exName,
+                      sets: sets,
+                      createdAt: ee.createdAt ?? newExercise.createdAt,
+                    );
                   }).toList();
 
                   final updated = WorkoutInstance(
@@ -362,6 +242,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     templateId: selectedTemplateId,
                     date: inst.date,
                     exercises: exList,
+                    createdAt: inst.createdAt,
                   );
 
                   await SharedPrefsService.saveWorkoutInstance(updated);
@@ -431,7 +312,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
   Future<void> _showEditExerciseDialog(WorkoutInstance inst, Exercise ex) async {
     // Create editor prefilled with this exercise data
-    final editor = ExerciseEditorState(id: ex.id, name: ex.name, existingSets: ex.sets);
+    final editor = ExerciseEditorState(id: ex.id, createdAt: ex.createdAt, name: ex.name, existingSets: ex.sets);
 
     await showDialog(
       context: context,
@@ -439,7 +320,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> deleteExercise() async {
             final updatedExercises = inst.exercises.where((e) => e.id != ex.id).toList();
-            final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises);
+            final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt);
             await SharedPrefsService.saveWorkoutInstance(updatedInstance);
             await _loadAll();
             if (ctx.mounted) Navigator.of(ctx).pop();
@@ -475,7 +356,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                   }).toList();
 
-                  final updatedExercise = Exercise(id: ex.id, name: editor.nameController.text.trim().isEmpty ? ex.name : editor.nameController.text.trim(), sets: updatedSets);
+                  final updatedExercise = Exercise(id: ex.id, name: editor.nameController.text.trim().isEmpty ? ex.name : editor.nameController.text.trim(), sets: updatedSets, createdAt: ex.createdAt);
 
                   // Replace exercise in instance by index (safer than id-match in case of duplicates)
                   final idx = inst.exercises.indexWhere((e) => e.id == ex.id);
@@ -492,7 +373,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     }
                   }
 
-                  final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises);
+                  final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt);
 
                   await SharedPrefsService.saveWorkoutInstance(updatedInstance);
                   await _loadAll();
@@ -516,7 +397,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         actions: [
           IconButton(icon: const Icon(Icons.calendar_today), onPressed: _pickDate),
           IconButton(icon: const Icon(Icons.fitness_center), onPressed: _showCreateWorkoutDialog),
-          IconButton(icon: const Icon(Icons.table_rows), onPressed: _showTemplatesManager),
           IconButton(
             icon: Icon(_useLbs ? Icons.swap_horiz : Icons.swap_vert),
             tooltip: _useLbs ? 'Units: lbs (tap to switch to kg)' : 'Units: kg (tap to switch to lbs)',
@@ -553,17 +433,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                                 width: 260,
                                 height: 56,
                                 child: ElevatedButton.icon(
-                                  icon: const Icon(Icons.add, size: 20),
-                                  label: const Text('Create New Template'),
-                                  onPressed: () => _showTemplatesManager(),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 260,
-                                height: 56,
-                                child: ElevatedButton.icon(
                                   icon: const Icon(Icons.list, size: 20),
-                                  label: const Text('Select From Templates'),
+                                  label: const Text('Templates'),
                                   onPressed: () => _showCreateWorkoutDialog(),
                                 ),
                               ),
@@ -587,10 +458,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 /// helper small editors used inside dialog; kept local for simplicity
 class ExerciseEditorState {
   final String? id; // preserve original exercise id when editing
+  final DateTime? createdAt;
   final TextEditingController nameController;
   final List<SetEditorState> setEditors = [];
 
-  ExerciseEditorState({this.id, String? name, List<SetEntry>? existingSets}) : nameController = TextEditingController(text: name ?? '') {
+  ExerciseEditorState({this.id, this.createdAt, String? name, List<SetEntry>? existingSets}) : nameController = TextEditingController(text: name ?? '') {
     if (existingSets != null) {
       for (final s in existingSets) {
         // create independent editor state copies so we don't mutate original objects
