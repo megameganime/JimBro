@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="jim_bro"
+        android:label="jim_bro_new"
         android:name="${applicationName}"
         android:icon="@drawable/jim_bro_logo">
         <activity
