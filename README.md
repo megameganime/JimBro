@@ -94,7 +94,7 @@ flutter analyze
 flutter test
 ```
 
-The tests in `integration_test/` run the real app with a real database. They use a separate database, so your own data is safe:
+The tests in `integration_test/` run the real app with a real database. They use a separate database, and a separate app on Android, so your own data is safe. On an iPhone, add `--no-uninstall`, or they remove the app with its data afterwards:
 
 ```sh
 flutter test integration_test -d windows    # or: linux, or the id of a phone or emulator
