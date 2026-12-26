@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -31,13 +31,13 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Future<void> _loadAll() async {
-    final useLbs = await SharedPrefsService.getUseLbs();
-    final templates = await SharedPrefsService.getWorkoutTemplates();
-    final instances = await SharedPrefsService.getWorkoutInstancesForDate(_selectedDate);
+    final useLbs = await StorageService.getUseLbs();
+    final templates = await StorageService.getWorkoutTemplates();
+    final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     // finished workouts no longer show what was done last time
     final previousExercises = {
       for (final inst in instances.where((inst) => !inst.isFinished))
-        inst.id: await SharedPrefsService.getPreviousExercises(templateId: inst.templateId, before: inst.date),
+        inst.id: await StorageService.getPreviousExercises(templateId: inst.templateId, before: inst.date),
     };
     if (!mounted) return;
     setState(() {
@@ -62,7 +62,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Future<void> _toggleUnit() async {
-    await SharedPrefsService.setUseLbs(!_useLbs);
+    await StorageService.setUseLbs(!_useLbs);
     await _loadAll();
   }
 
@@ -87,7 +87,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   name: t.exerciseNames[i],
                 ),
             ];
-            final loadedPrevious = await SharedPrefsService.getPreviousExercises(templateId: id, before: _selectedDate);
+            final loadedPrevious = await StorageService.getPreviousExercises(templateId: id, before: _selectedDate);
             if (selectedTemplateId != id) return;
             setDialogState(() {
               exercises = loadedExercises;
@@ -143,8 +143,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                                 ) ??
                                 false;
                             if (!shouldDelete || selectedTemplateId == null) return;
-                            await SharedPrefsService.deleteWorkoutTemplate(selectedTemplateId!);
-                            final templates = await SharedPrefsService.getWorkoutTemplates();
+                            await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
+                            final templates = await StorageService.getWorkoutTemplates();
                             if (!ctx.mounted) return;
                             setDialogState(() {
                               _templates = templates;
@@ -202,7 +202,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   }).toList();
 
                   final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
-                  await SharedPrefsService.saveWorkoutInstance(instance);
+                  await StorageService.saveWorkoutInstance(instance);
                   await _loadAll();
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
@@ -218,7 +218,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     templateExercises.map((exercise) => exercise.nameController.text.trim()).toList(),
                     templateExercises.map((exercise) => exercise.id).toList(),
                   );
-                  await SharedPrefsService.saveWorkoutTemplate(template);
+                  await StorageService.saveWorkoutTemplate(template);
                   await _loadAll();
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
@@ -250,7 +250,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> loadPrevious(String? id) async {
             if (inst.isFinished) return;
-            final loadedPrevious = await SharedPrefsService.getPreviousExercises(templateId: id, before: inst.date);
+            final loadedPrevious = await StorageService.getPreviousExercises(templateId: id, before: inst.date);
             if (!ctx.mounted || selectedTemplateId != id) return;
             setDialogState(() => previousExercises = loadedPrevious);
           }
@@ -343,7 +343,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     finished: inst.finished,
                   );
 
-                  await SharedPrefsService.saveWorkoutInstance(updated);
+                  await StorageService.saveWorkoutInstance(updated);
                   await _loadAll();
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
@@ -386,7 +386,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       createdAt: inst.createdAt,
       finished: finished,
     );
-    await SharedPrefsService.saveWorkoutInstance(updated);
+    await StorageService.saveWorkoutInstance(updated);
     await _loadAll();
   }
 
@@ -462,7 +462,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             children: [
               TextButton(
                 onPressed: () async {
-                  await SharedPrefsService.deleteWorkoutInstance(inst.id, inst.date);
+                  await StorageService.deleteWorkoutInstance(inst.id);
                   await _loadAll();
                 },
                 child: const Text('Delete'),
@@ -501,7 +501,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           Future<void> deleteExercise() async {
             final updatedExercises = inst.exercises.where((e) => e.id != ex.id).toList();
             final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
-            await SharedPrefsService.saveWorkoutInstance(updatedInstance);
+            await StorageService.saveWorkoutInstance(updatedInstance);
             await _loadAll();
             if (ctx.mounted) Navigator.of(ctx).pop();
           }
@@ -561,7 +561,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
                   final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
 
-                  await SharedPrefsService.saveWorkoutInstance(updatedInstance);
+                  await StorageService.saveWorkoutInstance(updatedInstance);
                   await _loadAll();
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },

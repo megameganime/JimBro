@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
@@ -43,56 +43,30 @@ class WeightChartState extends State<WeightChart> {
   }
 
   Future<void> _fetchUnitPref() async {
-    final useLbs = await SharedPrefsService.getUseLbs();
+    final useLbs = await StorageService.getUseLbs();
     if (mounted) setState(() => _useLbs = useLbs);
   }
 
-  // Fetch weight goal from SharedPreferences (stored as kg)
+  // Fetch weight goal (stored as kg)
   Future<void> _fetchWeightGoal() async {
-    try {
-      final goal = await SharedPrefsService.getWeightGoal();
-      if (mounted) {
-        setState(() {
-        weightGoal = goal; // keep as kg internally
-        _loading = false;
-        _showPrompt = false;
-      });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-        _loading = false;
-        _showPrompt = true;
-      });
-      }
-    }
+    final goal = await StorageService.getWeightGoal();
+    if (!mounted) return;
+    setState(() {
+      weightGoal = goal ?? 0.0;
+      _loading = false;
+      _showPrompt = goal == null;
+    });
   }
 
-  // getWeeklyWeight from SharedPreferences (assumed returns List<WeightEntry> with kg)
+  // Fetch the last 7 weights (stored as kg)
   Future<void> _fetchWeeklyWeight() async {
-    try {
-      final weights = await SharedPrefsService.getWeeklyWeight();
-      final startWeight = await SharedPrefsService.getStartWeight();
-      if (mounted) {
-        setState(() {
-        weightData = weights;
-        _startWeight = startWeight;
-      });
-      }
-    } catch (error) {
-      // fallback/mock weight data for the past 7 days
-      // final List<WeightEntry> weightData = List.generate(7, (i) {
-      //   final date = DateTime.now().subtract(Duration(days: 6 - i));
-      //   final weight =
-      //       75.0 + (i * 0.1) - (i % 2 == 0 ? 0.2 : 0.0); // Example weights
-      //   return WeightEntry(date, weight);
-      // });
-      // if (mounted) {
-      //   setState(() {
-      //     this.weightData = weightData;
-      //   });
-      // }
-    }
+    final weights = await StorageService.getWeeklyWeight();
+    final startWeight = await StorageService.getStartWeight();
+    if (!mounted) return;
+    setState(() {
+      weightData = weights;
+      _startWeight = startWeight;
+    });
   }
 
   // Public refresh to be called by parent route observer
@@ -109,7 +83,7 @@ class WeightChartState extends State<WeightChart> {
     // ensure we have 7 days (or available), map index -> weight (converted if needed)
     final list = weightData;
     return List.generate(list.length, (i) {
-      final displayY = _useLbs ? SharedPrefsService.kgToLbs(list[i].weight) : list[i].weight;
+      final displayY = _useLbs ? StorageService.kgToLbs(list[i].weight) : list[i].weight;
       return FlSpot(i.toDouble(), displayY);
     });
   }
@@ -152,7 +126,7 @@ class WeightChartState extends State<WeightChart> {
     // Convert goal to display units (chartWeights are already in display units)
     final double? goalDisplay = weightGoal == 0.0 // if goal is 0, dont do anything
         ? null
-        : (_useLbs ? SharedPrefsService.kgToLbs(weightGoal) : weightGoal);
+        : (_useLbs ? StorageService.kgToLbs(weightGoal) : weightGoal);
 
     // use the helper functions so they are not unused
     final minY = chartWeights.isNotEmpty ? _weightChartMinY(goalDisplay) : 0.0;
@@ -197,7 +171,7 @@ class WeightChartState extends State<WeightChart> {
                                   fontWeight: FontWeight.w600,
                                 ),
                                 // show formatted goal using current unit preference
-                                labelResolver: (hl) => SharedPrefsService.formatWeight(
+                                labelResolver: (hl) => StorageService.formatWeight(
                                     weightGoal, useLbs: _useLbs, decimals: 1),
                               ),
                             ),
@@ -270,7 +244,7 @@ class WeightChartState extends State<WeightChart> {
               const SizedBox(width: 6),
               Text(
                 // display the goal converted if needed
-                SharedPrefsService.formatWeight(weightGoal, useLbs: _useLbs, decimals: 1),
+                StorageService.formatWeight(weightGoal, useLbs: _useLbs, decimals: 1),
                 style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.bold),
               ),
             ],
@@ -286,7 +260,7 @@ class WeightChartState extends State<WeightChart> {
     final start = _startWeight ?? current;
     final distance = weightGoal - start;
     final progress = distance == 0 ? 1.0 : ((current - start) / distance).clamp(0.0, 1.0);
-    final display = _useLbs ? SharedPrefsService.kgToLbs(current) : current;
+    final display = _useLbs ? StorageService.kgToLbs(current) : current;
     final labelStyle = TextStyle(fontSize: 12, color: context.palette.muted);
 
     return Column(
@@ -312,12 +286,12 @@ class WeightChartState extends State<WeightChart> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Start ${SharedPrefsService.formatWeight(start, useLbs: _useLbs)}', style: labelStyle),
+            Text('Start ${StorageService.formatWeight(start, useLbs: _useLbs)}', style: labelStyle),
             Text(
               '${(progress * 100).round()}% to goal',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
             ),
-            Text('Goal ${SharedPrefsService.formatWeight(weightGoal, useLbs: _useLbs)}', style: labelStyle),
+            Text('Goal ${StorageService.formatWeight(weightGoal, useLbs: _useLbs)}', style: labelStyle),
           ],
         ),
       ],
@@ -390,12 +364,12 @@ class WeightChartState extends State<WeightChart> {
                 if (weight != null) {
                     final today = DateTime.now();
                     _showPrompt = false;
-                  await SharedPrefsService.upsertDatedWeight(WeightEntry(today, weight));
+                  await StorageService.upsertDatedWeight(WeightEntry(today, weight));
                   await _fetchWeeklyWeight(); // show the new weight right away
                 }
                 final double? goal = double.tryParse(goalController.text);
                 if (goal != null) {
-                  await SharedPrefsService.saveWeightGoal(goal);
+                  await StorageService.saveWeightGoal(goal);
                   setState(() {
                     weightGoal = goal;
                     _showPrompt = false;

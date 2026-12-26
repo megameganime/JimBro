@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/theme/theme.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 
 class ThemeProvider with ChangeNotifier {
   ThemeData _themeData = darkMode;
@@ -10,8 +10,7 @@ class ThemeProvider with ChangeNotifier {
   }
 
   Future<void> _getStoredTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    _themeData = prefs.getBool("isDarkMode") ?? true ? darkMode : lightMode;
+    _themeData = await StorageService.getDarkMode() ? darkMode : lightMode;
     notifyListeners();
   }
 
@@ -27,8 +26,7 @@ class ThemeProvider with ChangeNotifier {
   }
 
   Future<void> setDarkMode(bool makeDark) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool("isDarkMode", makeDark);
+    await StorageService.setDarkMode(makeDark);
   }
 
   void toggleTheme(bool makeDark) {

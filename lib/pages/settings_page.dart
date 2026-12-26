@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsPage extends StatefulWidget {
 
@@ -29,12 +28,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _loadUnitPref() async {
-    final useLbs = await SharedPrefsService.getUseLbs();
+    final useLbs = await StorageService.getUseLbs();
     if (mounted) setState(() => _useLbs = useLbs);
   }
 
   Future<void> _setUseLbs(bool value) async {
-    await SharedPrefsService.setUseLbs(value);
+    await StorageService.setUseLbs(value);
 
     if (!mounted) return;
 
@@ -52,7 +51,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Clear app data'),
-        content: const Text('This will remove all stored preferences. Continue?'),
+        content: const Text('This permanently deletes all your workouts, templates, weights and settings. Continue?'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Clear')),
@@ -64,8 +63,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
     setState(() => _processing = true);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
+      await StorageService.clearAll();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('App data cleared.')),

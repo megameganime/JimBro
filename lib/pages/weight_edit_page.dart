@@ -2,9 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
-import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
@@ -33,46 +32,11 @@ class _WeightEditPageState extends State<WeightEditPage> {
     _loadAll();
   }
 
-  // helper to serialize an entry for storage
-  String _serializeEntry(WeightEntry e) => '${e.date.toIso8601String()},${e.weight}';
-
-  // helper to parse stored string into WeightEntry (returns null on failure)
-  WeightEntry? _parseStored(String s) {
-    final parts = s.split(',');
-    if (parts.length < 2) return null;
-    try {
-      final d = DateTime.parse(parts[0]);
-      final w = double.parse(parts[1]);
-      return WeightEntry(d, w);
-    } catch (_) {
-      return null;
-    }
-  }
-
   Future<void> _loadAll() async {
     setState(() => _loading = true);
-    final prefs = await SharedPreferences.getInstance();
-
-    // load unit pref
-    _useLbs = await SharedPrefsService.getUseLbs();
-
-    final raw = prefs.getStringList('datedWeights') ?? [];
-    final list = <WeightEntry>[];
-    for (final s in raw) {
-      final e = _parseStored(s);
-      if (e != null) list.add(e);
-    }
-
-    // ensure entries are ordered oldest -> newest
-    list.sort((a, b) => a.date.compareTo(b.date));
-
-    // if stored order/content differs from sorted order, rewrite prefs to keep canonical order
-    final orderedStrings = list.map(_serializeEntry).toList();
-    final rawJoined = raw.join('|');
-    final orderedJoined = orderedStrings.join('|');
-    if (rawJoined != orderedJoined) {
-      await prefs.setStringList('datedWeights', orderedStrings);
-    }
+    _useLbs = await StorageService.getUseLbs();
+    final list = await StorageService.getWeights();
+    if (!mounted) return;
 
     setState(() {
       _entries = list;
@@ -84,82 +48,25 @@ class _WeightEditPageState extends State<WeightEditPage> {
   }
 
   Future<void> _upsertEntry(WeightEntry entry) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'datedWeights';
-    final list = prefs.getStringList(key) ?? [];
-
-    final newLine = _serializeEntry(entry);
-
-    final idx = list.indexWhere((s) {
-      final parts = s.split(',');
-      if (parts.isEmpty) return false;
-      try {
-        final d = DateTime.parse(parts[0]);
-        return d.year == entry.date.year && d.month == entry.date.month && d.day == entry.date.day;
-      } catch (_) {
-        return false;
-      }
-    });
-
-    if (idx != -1) {
-      list[idx] = newLine;
-    } else {
-      list.add(newLine);
-    }
-
-    // normalize: parse, sort, and save canonical ordered list
-    final parsed = <WeightEntry>[];
-    for (final s in list) {
-      final e = _parseStored(s);
-      if (e != null) parsed.add(e);
-    }
-    parsed.sort((a, b) => a.date.compareTo(b.date));
-    final orderedStrings = parsed.map(_serializeEntry).toList();
-    await prefs.setStringList(key, orderedStrings);
-
+    await StorageService.upsertDatedWeight(entry);
     await _loadAll();
   }
 
   Future<void> _deleteEntry(DateTime date) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'datedWeights';
-    final list = prefs.getStringList(key) ?? [];
-
-    list.removeWhere((s) {
-      final parts = s.split(',');
-      if (parts.isEmpty) return false;
-      try {
-        final d = DateTime.parse(parts[0]);
-        return d.year == date.year && d.month == date.month && d.day == date.day;
-      } catch (_) {
-        return false;
-      }
-    });
-
-    // normalize remaining entries before saving
-    final remaining = <WeightEntry>[];
-    for (final s in list) {
-      final e = _parseStored(s);
-      if (e != null) remaining.add(e);
-    }
-    remaining.sort((a, b) => a.date.compareTo(b.date));
-    final orderedStrings = remaining.map(_serializeEntry).toList();
-    await prefs.setStringList(key, orderedStrings);
-
+    await StorageService.deleteDatedWeight(date);
     await _loadAll();
   }
 
-
   String _formatWeightDisplay(double kg) {
     return _useLbs
-        ? '${SharedPrefsService.kgToLbs(kg).toStringAsFixed(1)} lb'
+        ? '${StorageService.kgToLbs(kg).toStringAsFixed(1)} lb'
         : '${kg.toStringAsFixed(1)} kg';
   }
 
   Future<void> _showEditDialog({required int index}) async {
     if (index < 0 || index >= _entries.length) return;
     final entry = _entries[index];
-    final displayVal = _useLbs ? SharedPrefsService.kgToLbs(entry.weight) : entry.weight;
+    final displayVal = _useLbs ? StorageService.kgToLbs(entry.weight) : entry.weight;
     final controller = TextEditingController(text: displayVal.toStringAsFixed(1));
 
     await showGlassDialog<void>(
@@ -177,7 +84,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
             onPressed: () async {
               final parsed = double.tryParse(controller.text);
               if (parsed != null) {
-                final kg = _useLbs ? SharedPrefsService.lbsToKg(parsed) : parsed;
+                final kg = _useLbs ? StorageService.lbsToKg(parsed) : parsed;
                 await _upsertEntry(WeightEntry(entry.date, kg));
               }
               if (ctx.mounted) {
@@ -250,7 +157,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
               onPressed: () async {
                 final parsed = double.tryParse(weightController.text);
                 if (parsed != null) {
-                  final kg = _useLbs ? SharedPrefsService.lbsToKg(parsed) : parsed;
+                  final kg = _useLbs ? StorageService.lbsToKg(parsed) : parsed;
                   await _upsertEntry(WeightEntry(chosen, kg));
                 }
                 if (ctx2.mounted) {
@@ -287,7 +194,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
     // drawing lines outside the viewport. We remap x -> 0..n-1 for visible entries.
     final visibleSpots = List<FlSpot>.generate(visibleEntries.length, (i) {
       final display = _useLbs
-          ? SharedPrefsService.kgToLbs(visibleEntries[i].weight)
+          ? StorageService.kgToLbs(visibleEntries[i].weight)
           : visibleEntries[i].weight;
       return FlSpot(i.toDouble(), display);
     });

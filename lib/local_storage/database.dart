@@ -1,0 +1,147 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:jim_bro/local_storage/legacy_import.dart';
+import 'package:path_provider/path_provider.dart';
+
+part 'database.g.dart';
+
+// Calendar days are stored as 'YYYY-MM-DD' text, so they sort by date and never
+// shift when the time zone changes. All weights are stored in kilograms.
+
+/// App settings, always exactly one row.
+@DataClassName('SettingsRow')
+class Settings extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  BoolColumn get darkMode => boolean().withDefault(const Constant(true))();
+  BoolColumn get useLbs => boolean().withDefault(const Constant(false))();
+  RealColumn get weightGoalKg => real().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One body weight per day.
+@DataClassName('WeightRow')
+class Weights extends Table {
+  TextColumn get day => text()();
+  RealColumn get weightKg => real()();
+
+  @override
+  Set<Column> get primaryKey => {day};
+}
+
+@DataClassName('TemplateRow')
+class Templates extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('TemplateExerciseRow')
+class TemplateExercises extends Table {
+  TextColumn get templateId => text().references(Templates, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  TextColumn get exerciseId => text()();
+  TextColumn get name => text()();
+
+  @override
+  Set<Column> get primaryKey => {templateId, position};
+}
+
+@DataClassName('WorkoutRow')
+@TableIndex(name: 'workouts_by_day', columns: {#day})
+@TableIndex(name: 'workouts_by_template', columns: {#templateId, #day})
+class Workouts extends Table {
+  TextColumn get id => text()();
+  // not a foreign key: logged workouts outlive the template they were made from
+  TextColumn get templateId => text().nullable()();
+  TextColumn get day => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  BoolColumn get finished => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('WorkoutExerciseRow')
+class WorkoutExercises extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get workoutId => text().references(Workouts, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  // shared by the same exercise across all workouts of a template
+  TextColumn get exerciseId => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {workoutId, position},
+      ];
+}
+
+@DataClassName('WorkoutSetRow')
+class WorkoutSets extends Table {
+  IntColumn get workoutExerciseId => integer().references(WorkoutExercises, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  RealColumn get weightKg => real()();
+  IntColumn get reps => integer()();
+  IntColumn get durationSeconds => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {workoutExerciseId, position};
+}
+
+@DriftDatabase(tables: [Settings, Weights, Templates, TemplateExercises, Workouts, WorkoutExercises, WorkoutSets])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+
+  static AppDatabase? _instance;
+
+  /// The database used by the whole app, opened on first use.
+  static AppDatabase get instance => _instance ??= AppDatabase();
+
+  /// Replaces the shared database, for example with an in-memory one.
+  static set instance(AppDatabase database) => _instance = database;
+
+  @override
+  int get schemaVersion => 1;
+
+  // keeps sub-second precision
+  @override
+  DriftDatabaseOptions get options => const DriftDatabaseOptions(storeDateTimeAsText: true);
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await _enforceForeignKeys();
+          // All or nothing, version number included: if the first launch is interrupted,
+          // the next one starts over.
+          await transaction(() async {
+            await m.createAll();
+            await importLegacyData(this);
+            await customStatement('PRAGMA user_version = $schemaVersion');
+          });
+        },
+        beforeOpen: (details) => _enforceForeignKeys(),
+      );
+
+  Future<void> _enforceForeignKeys() => customStatement('PRAGMA foreign_keys = ON');
+
+  /// Deletes everything and restores the default settings.
+  Future<void> clearAll() => transaction(() async {
+        for (final table in allTables.toList().reversed) {
+          await delete(table).go();
+        }
+        await into(settings).insert(const SettingsCompanion());
+      });
+
+  static QueryExecutor _open() => driftDatabase(
+        name: 'jim_bro',
+        native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
+        // both files live in web/ and come from the drift release matching pubspec.lock
+        web: DriftWebOptions(sqlite3Wasm: Uri.parse('sqlite3.wasm'), driftWorker: Uri.parse('drift_worker.js')),
+      );
+}
