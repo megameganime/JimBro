@@ -1,8 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/glass.dart';
 
 class WeightEditPage extends StatefulWidget {
   const WeightEditPage({super.key});
@@ -158,7 +162,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
     final displayVal = _useLbs ? SharedPrefsService.kgToLbs(entry.weight) : entry.weight;
     final controller = TextEditingController(text: displayVal.toStringAsFixed(1));
 
-    await showDialog<void>(
+    await showGlassDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Edit weight — ${entry.date.month}/${entry.date.day}/${entry.date.year}'),
@@ -185,7 +189,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
           TextButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
-              final confirm = await showDialog<bool>(
+              final confirm = await showGlassDialog<bool>(
                 context: context,
                 builder: (c2) => AlertDialog(
                   title: const Text('Delete entry?'),
@@ -200,7 +204,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                 await _deleteEntry(entry.date);
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text('Delete', style: TextStyle(color: context.palette.red)),
           ),
         ],
       ),
@@ -210,7 +214,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
   Future<void> _showAddDialog() async {
     DateTime chosen = DateTime.now();
     final weightController = TextEditingController();
-    await showDialog<void>(
+    await showGlassDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx2, setSt) {
         return AlertDialog(
@@ -263,8 +267,6 @@ class _WeightEditPageState extends State<WeightEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     // clamp view indices to valid range
     if (_entries.isNotEmpty) {
       _viewStart = _viewStart.clamp(0, _entries.length - 1);
@@ -295,9 +297,14 @@ class _WeightEditPageState extends State<WeightEditPage> {
     final minY = yValues.isNotEmpty ? yValues.reduce((a, b) => a < b ? a : b) - 1.0 : 0.0;
     final maxY = yValues.isNotEmpty ? yValues.reduce((a, b) => a > b ? a : b) + 1.0 : 10.0;
     final xCount = visibleSpots.length;
+    final yRange = maxY - minY;
+    final yInterval = yRange > 0 ? yRange / 4.0 : 1.0;
+    // at most 7 date labels, so they don't run into each other
+    final labelStep = max(1, (xCount / 7).ceil());
 
-    return Scaffold(
-      appBar: AppBar(
+    return GlassScaffold(
+      appBar: glassAppBar(
+        context,
         title: const Text('Edit Weights'),
         actions: [
           IconButton(icon: const Icon(Icons.add), onPressed: _showAddDialog),
@@ -309,15 +316,13 @@ class _WeightEditPageState extends State<WeightEditPage> {
           : _entries.isEmpty
               ? Center(
                   child: Text('No weight entries yet. Tap + to add one.',
-                      style: TextStyle(color: isDark ? Colors.grey[300] : Colors.grey[700])),
+                      style: TextStyle(color: context.palette.ink2)),
                 )
-              : Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 32, 12, 12),
+              : Builder(
+                  builder: (context) => SingleChildScrollView(
+                    padding: glassPagePadding(context),
+                    child: GlassCard(
+                      padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -331,22 +336,19 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                 maxX: (xCount > 0) ? (xCount - 1).toDouble() : 0.0,
                                 minY: minY,
                                 maxY: maxY,
-                                gridData: FlGridData(show: true),
+                                gridData: chartGrid(context, interval: yInterval),
+                                borderData: FlBorderData(show: false),
                                 titlesData: FlTitlesData(
                                   // show LEFT axis numbers (using the same styling/interval previously on the right)
                                   leftTitles: AxisTitles(
                                     sideTitles: SideTitles(
                                       showTitles: true,
-                                      interval: (() {
-                                        final range = (maxY - minY).abs();
-                                        return range > 0 ? range / 4.0 : 1.0;
-                                      })(),
+                                      interval: yInterval,
+                                      minIncluded: false,
+                                      maxIncluded: false,
                                       getTitlesWidget: (value, meta) => Text(
                                         value.toStringAsFixed(1),
-                                        style: TextStyle(
-                                          color: isDark ? Colors.grey[300] : Colors.grey[700],
-                                          fontSize: 10,
-                                        ),
+                                        style: chartLabelStyle(context),
                                       ),
                                       reservedSize: 44,
                                     ),
@@ -360,30 +362,21 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       interval: 1,
                                       getTitlesWidget: (value, meta) {
                                         final rounded = value.round();
-                                        if (rounded < 0 || rounded >= visibleEntries.length) return const SizedBox.shrink();
+                                        if (rounded < 0 || rounded >= visibleEntries.length || rounded % labelStep != 0) return const SizedBox.shrink();
                                         final originalIdx = _viewStart + rounded;
                                         final d = _entries[originalIdx].date;
-                                        return Text(
-                                          '${d.month}/${d.day}',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: isDark ? Colors.grey[300] : Colors.grey[700],
-                                          ),
+                                        return SideTitleWidget(
+                                          meta: meta,
+                                          child: Text('${d.month}/${d.day}', style: chartLabelStyle(context)),
                                         );
                                       },
                                     ),
                                   ),
                                 ),
                                 lineBarsData: [
-                                  LineChartBarData(
-                                    // use only visible spots remapped to 0..n-1 so the line does not
-                                    // connect across hidden data
-                                    spots: visibleSpots,
-                                    isCurved: true,
-                                    barWidth: 2,
-                                    color: Colors.indigoAccent[700],
-                                    dotData: FlDotData(show: true),
-                                  ),
+                                  // use only visible spots remapped to 0..n-1 so the line does not
+                                  // connect across hidden data
+                                  gradientChartLine(context, visibleSpots),
                                 ],
                                 lineTouchData: LineTouchData(
                                   // only trigger edit on explicit tap (click), not on hover/pan
@@ -485,10 +478,10 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                 ),
                                 IconButton(
                                   tooltip: 'Delete selected',
-                                  icon: const Icon(Icons.delete, color: Colors.red),
+                                  icon: Icon(Icons.delete, color: context.palette.red),
                                   onPressed: (_selectedIndex >= 0 && _selectedIndex < _entries.length)
                                       ? () async {
-                                          final confirm = await showDialog<bool>(
+                                          final confirm = await showGlassDialog<bool>(
                                             context: context,
                                             builder: (c) => AlertDialog(
                                               title: const Text('Delete entry?'),

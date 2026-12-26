@@ -1,0 +1,331 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:jim_bro/theme/theme.dart';
+
+/// Page scaffold with the colored backdrop. Content scrolls behind the frosted app bar
+/// and bottom bar, so bodies should use [glassPagePadding].
+class GlassScaffold extends StatelessWidget {
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final Widget? bottomNavigationBar;
+
+  const GlassScaffold({super.key, this.appBar, required this.body, this.bottomNavigationBar});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BackdropPainter(context.palette)))),
+        // panels in a BackdropGroup share one blur pass, which keeps scrolling cheap
+        BackdropGroup(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            extendBody: true,
+            extendBodyBehindAppBar: true,
+            appBar: appBar,
+            body: body,
+            bottomNavigationBar: bottomNavigationBar,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Padding that clears the app and bottom bars and centers content on wide screens.
+/// Call it with a context from inside the scaffold body.
+EdgeInsets glassPagePadding(BuildContext context, {double maxWidth = 1180}) {
+  final insets = MediaQuery.paddingOf(context);
+  final side = max(16.0, (MediaQuery.sizeOf(context).width - maxWidth) / 2);
+  return EdgeInsets.fromLTRB(side + insets.left, insets.top + 16, side + insets.right, insets.bottom + 16);
+}
+
+class _BackdropPainter extends CustomPainter {
+  final AppPalette palette;
+
+  _BackdropPainter(this.palette);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = palette.bg);
+
+    // sunset wash fading down from the top
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF4B2386).withValues(alpha: palette.glow * 0.55),
+            const Color(0xFFE0337F).withValues(alpha: palette.glow * 0.3),
+            const Color(0xFFFF7A4D).withValues(alpha: palette.glow * 0.12),
+            palette.bg.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.35, 0.6, 0.85],
+        ).createShader(rect),
+    );
+
+    void disc(double x, double y, double radius, List<Color> colors) {
+      final circle = Rect.fromCircle(center: Offset(size.width * x, size.height * y), radius: radius);
+      canvas.drawOval(
+        circle,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [for (final color in colors) color.withValues(alpha: palette.glow)],
+          ).createShader(circle),
+      );
+    }
+
+    final unit = sqrt(size.width * size.height);
+    disc(0.88, 0.2, unit * 0.2, const [Color(0xFFFFC56E), Color(0xFFFF5C6E), Color(0xFFFF2E7E)]);
+    disc(0.06, 0.5, unit * 0.24, const [Color(0xFF7A5CFF), Color(0xFF2F8CFF)]);
+    disc(0.95, 0.86, unit * 0.22, const [Color(0xFF00C2A8), Color(0xFF2F8CFF)]);
+  }
+
+  @override
+  bool shouldRepaint(_BackdropPainter old) => old.palette != palette;
+}
+
+/// Frosted app bar.
+AppBar glassAppBar(BuildContext context, {required Widget title, List<Widget>? actions}) {
+  return AppBar(title: title, actions: actions, flexibleSpace: const GlassBar(edge: AxisDirection.down));
+}
+
+/// Frosted strip behind the app bar or bottom navigation, with a hairline on [edge].
+class GlassBar extends StatelessWidget {
+  final AxisDirection edge;
+  final Widget? child;
+
+  const GlassBar({super.key, required this.edge, this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final line = BorderSide(color: p.glassLine);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: p.nav,
+            border: edge == AxisDirection.down ? Border(bottom: line) : Border(top: line),
+          ),
+          child: child ?? const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Frosted glass panel.
+class GlassCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const GlassCard({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final radius = BorderRadius.circular(24);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        // outer style keeps the shadow from showing through the translucent panel
+        boxShadow: [BoxShadow(color: p.shadow, blurRadius: 24, blurStyle: BlurStyle.outer)],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter.grouped(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: p.glass, borderRadius: radius, border: Border.all(color: p.glassLine)),
+            child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Like [showDialog], but the page behind the dialog is blurred.
+Future<T?> showGlassDialog<T>({required BuildContext context, required WidgetBuilder builder, bool barrierDismissible = true}) {
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    builder: (ctx) => BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
+/// Paints [child] (text or an icon) with a gradient.
+class GradientMask extends StatelessWidget {
+  final Gradient gradient;
+  final Widget child;
+
+  const GradientMask({super.key, this.gradient = AppGradients.accent, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: gradient.createShader, child: child);
+  }
+}
+
+class GradientText extends StatelessWidget {
+  final String text;
+  final double fontSize;
+  final Gradient gradient;
+
+  const GradientText(this.text, {super.key, required this.fontSize, this.gradient = AppGradients.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return GradientMask(
+      gradient: gradient,
+      child: Text(
+        text,
+        style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold, letterSpacing: -fontSize * 0.03, color: Colors.white),
+      ),
+    );
+  }
+}
+
+/// Small uppercase label above a heading or value.
+class Eyebrow extends StatelessWidget {
+  final String text;
+
+  const Eyebrow(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.9, color: context.palette.muted),
+    );
+  }
+}
+
+/// Card heading with an optional eyebrow above it.
+class SectionTitle extends StatelessWidget {
+  final String? eyebrow;
+  final String title;
+
+  const SectionTitle(this.title, {super.key, this.eyebrow});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: 4)],
+        Text(title, style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold, letterSpacing: -0.5, color: context.palette.ink)),
+      ],
+    );
+  }
+}
+
+/// Pill-shaped progress bar. The gradient spans the full track and is revealed up to
+/// [value] (0 to 1). [segments] draws dividers, for example one segment per set.
+class GradientBar extends StatelessWidget {
+  final double value;
+  final double height;
+  final int segments;
+  final String semanticLabel;
+
+  const GradientBar({super.key, required this.value, required this.semanticLabel, this.height = 14, this.segments = 1});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final target = value.clamp(0.0, 1.0);
+    return Semantics(
+      label: semanticLabel,
+      value: '${(target * 100).round()}%',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: target),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, shown, _) => CustomPaint(
+          size: Size(double.infinity, height),
+          painter: _BarPainter(value: shown, segments: segments, track: p.track, divider: p.surface),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarPainter extends CustomPainter {
+  final double value;
+  final int segments;
+  final Color track;
+  final Color divider;
+
+  _BarPainter({required this.value, required this.segments, required this.track, required this.divider});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final radius = Radius.circular(size.height / 2);
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, radius));
+    canvas.drawRect(rect, Paint()..color = track);
+    if (value > 0) {
+      final fill = Rect.fromLTWH(0, 0, max(size.width * value, size.height), size.height);
+      canvas.drawRRect(RRect.fromRectAndRadius(fill, radius), Paint()..shader = AppGradients.accent.createShader(rect));
+    }
+    final dividerPaint = Paint()
+      ..color = divider
+      ..strokeWidth = 2;
+    for (var i = 1; i < segments; i++) {
+      final x = size.width * i / segments;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), dividerPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) =>
+      old.value != value || old.segments != segments || old.track != track || old.divider != divider;
+}
+
+/// Gradient line with a soft fill underneath, shared by all charts.
+LineChartBarData gradientChartLine(BuildContext context, List<FlSpot> spots) {
+  final p = context.palette;
+  return LineChartBarData(
+    spots: spots,
+    isCurved: true,
+    preventCurveOverShooting: true,
+    gradient: AppGradients.accent,
+    barWidth: 4,
+    isStrokeCapRound: true,
+    dotData: FlDotData(
+      getDotPainter: (spot, percent, bar, index) =>
+          FlDotCirclePainter(radius: 4.5, color: p.surface, strokeWidth: 3, strokeColor: const Color(0xFF2F8CFF)),
+    ),
+    belowBarData: BarAreaData(
+      show: true,
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [const Color(0xFF2F8CFF).withValues(alpha: 0.28), const Color(0xFF7A5CFF).withValues(alpha: 0)],
+      ),
+    ),
+  );
+}
+
+/// Horizontal hairlines only. Pass the left axis [interval] when it is set explicitly.
+FlGridData chartGrid(BuildContext context, {double? interval}) {
+  final line = FlLine(color: context.palette.track, strokeWidth: 1);
+  return FlGridData(drawVerticalLine: false, horizontalInterval: interval, getDrawingHorizontalLine: (_) => line);
+}
+
+TextStyle chartLabelStyle(BuildContext context) => TextStyle(color: context.palette.muted, fontSize: 10);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/glass.dart';
 
 // Weight entry model
 class WeightEntry {
@@ -12,9 +14,7 @@ class WeightEntry {
 
 // WeightChart widget
 class WeightChart extends StatefulWidget {
-  final bool isDark;
-
-  const WeightChart({super.key, required this.isDark});
+  const WeightChart({super.key});
 
   @override
   State<WeightChart> createState() => WeightChartState();
@@ -23,6 +23,7 @@ class WeightChart extends StatefulWidget {
 // State for WeightChart
 class WeightChartState extends State<WeightChart> {
   double weightGoal = 0.0; // internal storage in kg
+  double? _startWeight; // oldest logged weight in kg
   bool _loading = true;
   bool _showPrompt = false;
   bool _useLbs = false; // display preference
@@ -71,9 +72,11 @@ class WeightChartState extends State<WeightChart> {
   Future<void> _fetchWeeklyWeight() async {
     try {
       final weights = await SharedPrefsService.getWeeklyWeight();
+      final startWeight = await SharedPrefsService.getStartWeight();
       if (mounted) {
         setState(() {
         weightData = weights;
+        _startWeight = startWeight;
       });
       }
     } catch (error) {
@@ -143,7 +146,7 @@ class WeightChartState extends State<WeightChart> {
       return Center(child: CircularProgressIndicator());
     }
     if (_showPrompt) {
-      return _buildWeightGoalPrompt(widget.isDark);
+      return _buildWeightGoalPrompt();
     }
 
     // Convert goal to display units (chartWeights are already in display units)
@@ -155,57 +158,18 @@ class WeightChartState extends State<WeightChart> {
     final minY = chartWeights.isNotEmpty ? _weightChartMinY(goalDisplay) : 0.0;
     final maxY = chartWeights.isNotEmpty ? _weightChartMaxY(goalDisplay) : 10.0;
 
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
+    return GlassCard(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Weight',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: widget.isDark ? Colors.white : Colors.grey[800],
-                  ),
-                ),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.green.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => _showWeightGoalInputDialog(context, widget.isDark),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.flag, color: Colors.green, size: 14),
-                          SizedBox(width: 8),
-                          Text(
-                            // display the goal converted if needed
-                            SharedPrefsService.formatWeight(weightGoal, useLbs: _useLbs, decimals: 1),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.green,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                const SectionTitle('Weight'),
+                _buildGoalPill(),
               ],
             ),
+            if (weightData.isNotEmpty) _buildProgress(),
 
             SizedBox(height: 20),
 
@@ -221,14 +185,14 @@ class WeightChartState extends State<WeightChart> {
                         ? [
                             HorizontalLine(
                               y: goalDisplay,
-                              color:  Colors.green,
+                              color: context.palette.green,
                               strokeWidth: 2,
                               dashArray: [8, 4],
                               label: HorizontalLineLabel(
                                 show: true,
                                 alignment: Alignment.topRight,
                                 style: TextStyle(
-                                  color: Colors.green,
+                                  color: context.palette.green,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -240,15 +204,17 @@ class WeightChartState extends State<WeightChart> {
                           ]
                         : [],
                   ),
-                  gridData: FlGridData(show: true),
+                  gridData: chartGrid(context),
                   titlesData: FlTitlesData(
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
-                          return Text(_formatAxisLabel(value));
+                          return Text(_formatAxisLabel(value), style: chartLabelStyle(context));
                         },
                         reservedSize: 40,
+                        minIncluded: false,
+                        maxIncluded: false,
                       ),
                     ),
                     bottomTitles: AxisTitles(
@@ -263,11 +229,10 @@ class WeightChartState extends State<WeightChart> {
                           final idx = rounded.toInt();
                           if (idx >= 0 && idx < weightData.length) {
                             final date = weightData[idx].date;
-                            return Text('${date.month}/${date.day}',
-                                style: TextStyle(
-                                  color: widget.isDark ? Colors.grey[300] : Colors.grey[700],
-                                  fontSize: 10,
-                                ));
+                            return SideTitleWidget(
+                              meta: meta,
+                              child: Text('${date.month}/${date.day}', style: chartLabelStyle(context)),
+                            );
                           }
                           return const SizedBox.shrink();
                         },
@@ -276,69 +241,111 @@ class WeightChartState extends State<WeightChart> {
                     topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
                     rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   ),
-                  borderData: FlBorderData(show: true),
+                  borderData: FlBorderData(show: false),
                   lineBarsData: [
-                    LineChartBarData(
-                      spots: chartWeights,
-                      isCurved: true,
-                      color: Colors.blue,
-                      barWidth: 3,
-                      dotData: FlDotData(show: true),
-                    ),
+                    gradientChartLine(context, chartWeights),
                   ],
                 ),
               ),
             ),
           ],
+      ),
+    );
+  }
+
+  Widget _buildGoalPill() {
+    final green = context.palette.green;
+    return Material(
+      color: green.withValues(alpha: 0.14),
+      shape: StadiumBorder(side: BorderSide(color: green.withValues(alpha: 0.35))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _showWeightGoalInputDialog(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.flag, color: green, size: 14),
+              const SizedBox(width: 6),
+              Text(
+                // display the goal converted if needed
+                SharedPrefsService.formatWeight(weightGoal, useLbs: _useLbs, decimals: 1),
+                style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // First card you see when no weights are set at all, gives button to input today's weight and goal
-  Widget _buildWeightGoalPrompt(bool isDark) {
-    final isWideScreen = MediaQuery.of(context).size.width > 800;
-    return Card(
-      child: Container(
-        height: 260,
-        alignment: Alignment.center,
-        padding: EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+  // Current weight and how much of the way from the first logged weight to the goal is done
+  Widget _buildProgress() {
+    final current = weightData.last.weight;
+    final start = _startWeight ?? current;
+    final distance = weightGoal - start;
+    final progress = distance == 0 ? 1.0 : ((current - start) / distance).clamp(0.0, 1.0);
+    final display = _useLbs ? SharedPrefsService.kgToLbs(current) : current;
+    final labelStyle = TextStyle(fontSize: 12, color: context.palette.muted);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isWideScreen) ...[
-              Icon(Icons.flag, color: Colors.green, size: 48),
-              SizedBox(height: 16),
-              Text(
-                'Set Your Weight Goal',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.grey[800],
-                ),
+            GradientText(display.toStringAsFixed(1), fontSize: 52),
+            const SizedBox(width: 4),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _useLbs ? 'lb' : 'kg',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7A5CFF)),
               ),
-              SizedBox(height: 12),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GradientBar(value: progress, height: 18, segments: 5, semanticLabel: 'Progress to weight goal'),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Start ${SharedPrefsService.formatWeight(start, useLbs: _useLbs)}', style: labelStyle),
+            Text(
+              '${(progress * 100).round()}% to goal',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
+            ),
+            Text('Goal ${SharedPrefsService.formatWeight(weightGoal, useLbs: _useLbs)}', style: labelStyle),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // First card you see when no weights are set at all, gives button to input today's weight and goal
+  Widget _buildWeightGoalPrompt() {
+    return GlassCard(
+      padding: const EdgeInsets.all(28),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            const GradientMask(child: Icon(Icons.flag, color: Colors.white, size: 44)),
+            const SizedBox(height: 12),
+            const SectionTitle('Set Your Weight Goal'),
+            const SizedBox(height: 10),
             Text(
               'Enter your current weight and desired goal to see your progress chart.',
-              style: TextStyle(
-                fontSize: 16,
-                color: isDark ? Colors.grey[300] : Colors.grey[700],
-                height: 1.4,
-              ),
+              style: TextStyle(fontSize: 16, color: context.palette.ink2, height: 1.4),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 24),
+            const SizedBox(height: 20),
             ElevatedButton.icon(
-              icon: Icon(Icons.edit),
-              label: Text('Input Weight & Goal'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.indigoAccent[700],
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                _showWeightGoalInputDialog(context, isDark);
-              },
+              icon: const Icon(Icons.edit),
+              label: const Text('Input Weight & Goal'),
+              onPressed: () => _showWeightGoalInputDialog(context),
             ),
           ],
         ),
@@ -346,15 +353,14 @@ class WeightChartState extends State<WeightChart> {
     );
   }
 
-  void _showWeightGoalInputDialog(BuildContext context, bool isDark) {
+  void _showWeightGoalInputDialog(BuildContext context) {
     final TextEditingController weightController = TextEditingController();
     final TextEditingController goalController = TextEditingController();
 
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: isDark ? Colors.grey[900] : Colors.white,
           title: Text('Enter Weight & Goal'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -385,6 +391,7 @@ class WeightChartState extends State<WeightChart> {
                     final today = DateTime.now();
                     _showPrompt = false;
                   await SharedPrefsService.upsertDatedWeight(WeightEntry(today, weight));
+                  await _fetchWeeklyWeight(); // show the new weight right away
                 }
                 final double? goal = double.tryParse(goalController.text);
                 if (goal != null) {

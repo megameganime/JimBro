@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/shared_prefs.dart';
+import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
+import 'package:jim_bro/widgets/glass.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,7 +48,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _confirmAndClearPrefs() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showGlassDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Clear app data'),
@@ -84,57 +86,72 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          SwitchListTile(
-            secondary:  Icon(Provider.of<ThemeProvider>(context).isDarkMode()
-                ? Icons.dark_mode
-                : Icons.light_mode),
-            title: const Text('Dark theme'),
-            value: Provider.of<ThemeProvider>(context).isDarkMode(),
-            onChanged: (value) {
-              Provider.of<ThemeProvider>(context, listen: false).toggleTheme(value);
-            },
-          ),
-
-          const Divider(),
-
-          // Unit preference UI
-          SwitchListTile(
-            value: _useLbs,
-            onChanged: (v) => _setUseLbs(v),
-            title: const Text('Use pounds (lbs)'),
-            subtitle: const Text('Toggle to display weights in lbs instead of kg'),
-            secondary: const Icon(Icons.swap_vert),
-          ),
-
-          const Divider(),
-
-          ListTile(
-            leading: const Icon(Icons.flag),
-            title: const Text('Edit weight details'),
-            onTap: _openWeightEdit,
-          ),
-
-          const Divider(),
-
-          ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.redAccent),
-            title: const Text('Clear app data'),
-            onTap: _processing ? null : _confirmAndClearPrefs,
-          ),
-
-          if (_processing) ...[
-            const SizedBox(height: 12),
-            const Center(child: CircularProgressIndicator()),
+    final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode();
+    return GlassScaffold(
+      appBar: glassAppBar(context, title: const Text('Settings')),
+      body: Builder(
+        builder: (context) => ListView(
+          padding: glassPagePadding(context, maxWidth: 720),
+          children: [
+            _buildGroup('Preferences', [
+              SwitchListTile(
+                secondary: Icon(isDarkMode ? Icons.dark_mode : Icons.light_mode),
+                title: const Text('Dark theme'),
+                value: isDarkMode,
+                onChanged: (value) {
+                  Provider.of<ThemeProvider>(context, listen: false).toggleTheme(value);
+                },
+              ),
+              // Unit preference UI
+              SwitchListTile(
+                value: _useLbs,
+                onChanged: (v) => _setUseLbs(v),
+                title: const Text('Use pounds (lbs)'),
+                subtitle: const Text('Toggle to display weights in lbs instead of kg'),
+                secondary: const Icon(Icons.swap_vert),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            _buildGroup('Data', [
+              ListTile(
+                leading: const Icon(Icons.flag),
+                title: const Text('Edit weight details'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openWeightEdit,
+              ),
+              ListTile(
+                leading: Icon(Icons.delete_forever, color: context.palette.red),
+                title: Text('Clear app data', style: TextStyle(color: context.palette.red)),
+                onTap: _processing ? null : _confirmAndClearPrefs,
+              ),
+            ]),
+            if (_processing) ...[
+              const SizedBox(height: 12),
+              const Center(child: CircularProgressIndicator()),
+            ],
           ],
-        ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildGroup(String label, List<Widget> tiles) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(left: 8, bottom: 8), child: Eyebrow(label)),
+        GlassCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) const Divider(indent: 16, endIndent: 16),
+                tiles[i],
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

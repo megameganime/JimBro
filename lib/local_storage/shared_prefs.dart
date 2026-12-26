@@ -68,6 +68,25 @@ class SharedPrefsService {
     }).toList();
   }
 
+  /// Oldest logged weight in kg, the starting point for progress towards the goal.
+  static Future<double?> getStartWeight() async {
+    final prefs = await SharedPreferences.getInstance();
+    DateTime? firstDate;
+    double? firstWeight;
+    for (final line in prefs.getStringList('datedWeights') ?? <String>[]) {
+      final parts = line.split(',');
+      if (parts.length < 2) continue;
+      final date = DateTime.tryParse(parts[0]);
+      final weight = double.tryParse(parts[1]);
+      if (date == null || weight == null) continue;
+      if (firstDate == null || date.isBefore(firstDate)) {
+        firstDate = date;
+        firstWeight = weight;
+      }
+    }
+    return firstWeight;
+  }
+
   // Unit prefs (store internal data as kilograms; display/entry may be lbs)
   static const String _useLbsKey = 'useLbs';
 

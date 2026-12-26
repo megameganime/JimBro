@@ -1,6 +1,13 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/shared_prefs.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/glass.dart';
+
+/// Preferred width of the workout and exercise dialogs; narrower screens use what they have.
+const double _editorWidth = 440;
 
 class WorkoutsPage extends StatefulWidget {
   const WorkoutsPage({super.key});
@@ -65,7 +72,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     List<ExerciseEditorState> exercises = [];
     List<Exercise> previousExercises = [];
 
-    await showDialog(
+    await showGlassDialog(
       context: context,
       barrierDismissible: false, // a stray tap outside must not discard typed sets
       builder: (ctx) {
@@ -93,6 +100,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             content: SingleChildScrollView(
               child: Column(
                 children: [
+                  const SizedBox(width: _editorWidth),
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
                   const SizedBox(height: 8),
                   Row(
@@ -119,7 +127,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           tooltip: 'Delete template',
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () async {
-                            final shouldDelete = await showDialog<bool>(
+                            final shouldDelete = await showGlassDialog<bool>(
                                   context: ctx,
                                   builder: (confirmContext) => AlertDialog(
                                     title: const Text('Delete template?'),
@@ -235,7 +243,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     }).toList();
     List<Exercise> previousExercises = _previousExercises[inst.id] ?? [];
 
-    await showDialog(
+    await showGlassDialog(
       context: context,
       barrierDismissible: false, // a stray tap outside must not discard typed sets
       builder: (ctx) {
@@ -252,6 +260,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             content: SingleChildScrollView(
               child: Column(
                 children: [
+                  const SizedBox(width: _editorWidth),
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String?>(
@@ -382,18 +391,50 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Widget _buildInstanceTile(WorkoutInstance inst) {
-    return Card(
+    final previousByIndex = [
+      for (final ex in inst.exercises) _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
+    ];
+    // sets logged so far compared to last time; extra sets don't count beyond an exercise's share
+    final previousTotal = previousByIndex.fold(0, (sum, sets) => sum + sets.length);
+    var loggedTotal = 0;
+    for (var i = 0; i < inst.exercises.length; i++) {
+      loggedTotal += min(inst.exercises[i].sets.length, previousByIndex[i].length);
+    }
+
+    return GlassCard(
+      padding: EdgeInsets.zero,
       child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+        childrenPadding: const EdgeInsets.only(bottom: 12),
         title: Text(inst.templateId != null ? 'From template • ${inst.date.toLocal().toIso8601String().substring(0, 10)}' : inst.date.toLocal().toIso8601String().substring(0, 10)),
-        subtitle: Text('${inst.exercises.length} exercise(s)${inst.isFinished ? ' • Finished' : ''}'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${inst.exercises.length} exercise(s)${inst.isFinished ? ' • Finished' : ''}'),
+            if (previousTotal > 0) ...[
+              const SizedBox(height: 10),
+              GradientBar(
+                value: loggedTotal / previousTotal,
+                // too many dividers would hide the bar
+                segments: previousTotal <= 24 ? previousTotal : 1,
+                semanticLabel: 'Sets logged compared to last time',
+              ),
+              const SizedBox(height: 6),
+              Text('$loggedTotal of $previousTotal sets from last time', style: const TextStyle(fontSize: 12)),
+            ],
+          ],
+        ),
         children: [
           for (var i = 0; i < inst.exercises.length; i++)
             (() {
               final idx = i;
               final ex = inst.exercises[idx];
-              final previousSets = _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []);
+              final previousSets = previousByIndex[idx];
               return ListTile(
-                title: Text(ex.name),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                 trailing: IconButton(
                   icon: const Icon(Icons.edit),
                   onPressed: () => _showEditExerciseDialog(inst, ex),
@@ -402,11 +443,17 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (previousSets.isNotEmpty) ...[
-                      _buildPreviousSets(previousSets, _useLbs ? 'lb' : 'kg'),
+                      const SizedBox(height: 4),
+                      GradientBar(value: ex.sets.length / previousSets.length, height: 5, semanticLabel: '${ex.name} sets'),
+                      const SizedBox(height: 6),
+                      _PreviousSets(previousSets, _useLbs ? 'lb' : 'kg'),
                       const SizedBox(height: 6),
                     ],
                     for (final s in ex.sets)
-                      Text('- ${s.reps} reps • ${s.weightKg.toStringAsFixed(1)} ${_useLbs ? 'lb' : 'kg'}${s.durationSeconds != null ? ' • ${s.durationSeconds}s' : ''}'),
+                      Text(
+                        '- ${s.reps} reps • ${s.weightKg.toStringAsFixed(1)} ${_useLbs ? 'lb' : 'kg'}${s.durationSeconds != null ? ' • ${s.durationSeconds}s' : ''}',
+                        style: TextStyle(color: context.palette.ink, fontWeight: FontWeight.bold),
+                      ),
                   ],
                 ),
               );
@@ -446,7 +493,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     // Create editor prefilled with this exercise data
     final editor = ExerciseEditorState(id: ex.id, createdAt: ex.createdAt, name: ex.name, existingSets: ex.sets);
 
-    await showDialog(
+    await showGlassDialog(
       context: context,
       barrierDismissible: false, // a stray tap outside must not discard typed sets
       builder: (ctx) {
@@ -465,6 +512,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  const SizedBox(width: _editorWidth),
                   // ExerciseEditorState exposes buildEditor for full UI
                   editor.buildEditor(
                     setDialogState,
@@ -482,7 +530,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   // delete button in actions (red)
                   await deleteExercise();
                 },
-                child: Text('Delete', style: TextStyle(color: Colors.red[700])),
+                child: Text('Delete', style: TextStyle(color: context.palette.red)),
               ),
               ElevatedButton(
                 onPressed: () async {
@@ -529,12 +577,13 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   @override
   Widget build(BuildContext context) {
     final dateLabel = _selectedDate.toLocal().toIso8601String().substring(0, 10);
-    return Scaffold(
-      appBar: AppBar(
+    return GlassScaffold(
+      appBar: glassAppBar(
+        context,
         title: const Text('Workouts'),
         actions: [
-          IconButton(icon: const Icon(Icons.calendar_today), onPressed: _pickDate),
-          IconButton(icon: const Icon(Icons.fitness_center), onPressed: _showCreateWorkoutDialog),
+          IconButton(tooltip: 'Pick date', icon: const Icon(Icons.calendar_today), onPressed: _pickDate),
+          IconButton(tooltip: 'Create workout', icon: const Icon(Icons.fitness_center), onPressed: _showCreateWorkoutDialog),
           IconButton(
             icon: Icon(_useLbs ? Icons.swap_horiz : Icons.swap_vert),
             tooltip: _useLbs ? 'Units: lbs (tap to switch to kg)' : 'Units: kg (tap to switch to lbs)',
@@ -542,50 +591,52 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
+      body: Builder(
+        builder: (context) => ListView(
+          padding: glassPagePadding(context, maxWidth: 820),
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('Selected date: $dateLabel', style: const TextStyle(fontSize: 16)),
-                const Spacer(),
-                Text(_useLbs ? 'Units: lbs' : 'Units: kg'),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Eyebrow('Selected date'),
+                    GradientText(dateLabel, fontSize: 30, gradient: AppGradients.brand),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(_useLbs ? 'Units: lbs' : 'Units: kg', style: TextStyle(color: context.palette.ink2)),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: _instances.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('No workouts for $dateLabel', style: const TextStyle(fontSize: 18)),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 16,
-                            runSpacing: 12,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 260,
-                                height: 56,
-                                child: ElevatedButton.icon(
-                                  icon: const Icon(Icons.list, size: 20),
-                                  label: const Text('Templates'),
-                                  onPressed: () => _showCreateWorkoutDialog(),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: _instances.length,
-                      itemBuilder: (ctx, i) => _buildInstanceTile(_instances[i]),
+            const SizedBox(height: 16),
+            if (_instances.isEmpty)
+              GlassCard(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+                child: Column(
+                  children: [
+                    const GradientMask(child: Icon(Icons.fitness_center, color: Colors.white, size: 44)),
+                    const SizedBox(height: 14),
+                    Text('No workouts for $dateLabel', style: const TextStyle(fontSize: 18), textAlign: TextAlign.center),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.list, size: 20),
+                      label: const Text('Templates'),
+                      onPressed: _showCreateWorkoutDialog,
                     ),
-            ),
+                  ],
+                ),
+              )
+            else
+              for (final inst in _instances)
+                Padding(
+                  key: ValueKey(inst.id),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _buildInstanceTile(inst),
+                ),
           ],
         ),
       ),
@@ -594,35 +645,44 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 }
 
 /// Read-only box with the sets logged last time for an exercise.
-Widget _buildPreviousSets(List<SetEntry> sets, String unitLabel) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Padding(
-        padding: EdgeInsets.only(top: 4, bottom: 4),
-        child: Text('Previous instance', style: TextStyle(color: Colors.grey, fontSize: 12)),
-      ),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade200,
-          border: Border.all(color: Colors.grey.shade400),
-          borderRadius: BorderRadius.circular(4),
+class _PreviousSets extends StatelessWidget {
+  final List<SetEntry> sets;
+  final String unitLabel;
+
+  const _PreviousSets(this.sets, this.unitLabel);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Text('Previous instance', style: TextStyle(color: p.muted, fontSize: 12)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final set in sets)
-              Text(
-                '${set.reps} reps • ${set.weightKg.toStringAsFixed(1)} $unitLabel${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}',
-                style: TextStyle(color: Colors.grey.shade700),
-              ),
-          ],
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: p.soft,
+            border: Border.all(color: p.track),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final set in sets)
+                Text(
+                  '${set.reps} reps • ${set.weightKg.toStringAsFixed(1)} $unitLabel${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}',
+                  style: TextStyle(color: p.ink2),
+                ),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// helper small editors used inside dialog; kept local for simplicity
@@ -668,7 +728,11 @@ class ExerciseEditorState {
                 IconButton(icon: const Icon(Icons.delete), onPressed: onRemove),
               ],
             ),
-            if (previousSets.isNotEmpty) _buildPreviousSets(previousSets, unitLabel),
+            if (previousSets.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              _PreviousSets(previousSets, unitLabel),
+              const SizedBox(height: 4),
+            ],
             Column(
               children: [
                 for (var i = 0; i < setEditors.length; i++)
@@ -710,18 +774,19 @@ class SetEditorState {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Expanded(child: TextField(controller: repsController, decoration: const InputDecoration(labelText: 'Reps'), keyboardType: TextInputType.number)),
-          const SizedBox(width: 8),
+          Expanded(flex: 5, child: TextField(controller: repsController, decoration: const InputDecoration(labelText: 'Reps', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)), keyboardType: TextInputType.number)),
+          const SizedBox(width: 6),
           Expanded(
+            flex: 6,
             child: TextField(
               controller: weightController,
-              decoration: InputDecoration(labelText: 'Weight ($unitLabel)'),
+              decoration: InputDecoration(labelText: unitLabel, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
               keyboardType: TextInputType.numberWithOptions(decimal: true),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: TextField(controller: durationController, decoration: const InputDecoration(labelText: 'Seconds'), keyboardType: TextInputType.number)),
-          IconButton(icon: const Icon(Icons.delete), onPressed: onRemove),
+          const SizedBox(width: 6),
+          Expanded(flex: 5, child: TextField(controller: durationController, decoration: const InputDecoration(labelText: 'Sec', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)), keyboardType: TextInputType.number)),
+          IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove),
         ],
       ),
     );
