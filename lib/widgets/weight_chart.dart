@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
@@ -172,7 +172,7 @@ class WeightChartState extends State<WeightChart> {
 
           if (weight != null) await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), _unit.toKg(weight)));
           if (goal != null) await StorageService.saveWeightGoal(_unit.toKg(goal));
-          await WeighInReminder.instance.update();
+          await Reminders.instance.update();
           await _load();
           if (ctx.mounted) Navigator.of(ctx).pop();
         }

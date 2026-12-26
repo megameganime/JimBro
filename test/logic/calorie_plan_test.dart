@@ -1,0 +1,127 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/models/body_profile.dart';
+import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/meal.dart';
+
+final _wednesday = DateTime(2026, 12, 23, 12);
+
+CaloriePlan _plan({
+  int? goal = 2000,
+  Map<int, int> eaten = const {}, // by day of the month
+  DateTime? now,
+  BodyProfile profile = const BodyProfile(),
+  double? weightKg,
+  double? goalKg,
+  List<MealTime> meals = MealTime.recommended,
+}) {
+  now ??= _wednesday;
+  return CaloriePlan(
+    analysis: BodyAnalysis(profile: profile, weightKg: weightKg, goalKg: goalKg, now: now),
+    goal: goal,
+    entries: [for (final MapEntry(key: day, value: kcal) in eaten.entries) CalorieEntry(DateTime(2026, 12, day), kcal)],
+    meals: meals,
+    now: now,
+  );
+}
+
+List<(MealKind, int)> _left(CaloriePlan plan) => [for (final (:meal, :kcal) in plan.mealsLeft) (meal.kind, kcal)];
+
+void main() {
+  final adult = BodyProfile(
+    birthDate: DateTime(1996, 1, 1), gender: Gender.male, heightCm: 180, activity: ActivityLevel.moderate);
+
+  group('recommended calories', () {
+    int? recommended({double? weightKg = 80, double? goalKg}) =>
+        _plan(profile: adult, weightKg: weightKg, goalKg: goalKg).analysis.recommendedCalories;
+
+    test('depend on whether the weight should stay, go down or go up', () {
+      // 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1780 at rest, x 1.55
+      expect(recommended(), 2750);
+      expect(recommended(goalKg: 80), 2750);
+      expect(recommended(goalKg: 75), 2100);
+      expect(recommended(goalKg: 85), 3100);
+    });
+
+    test('never lead to an unhealthy weight', () => expect(recommended(goalKg: 50), 2750));
+
+    test('need body details', () => expect(recommended(weightKg: null), isNull));
+
+    test('are only used without an own goal', () {
+      expect(_plan(goal: null, profile: adult, weightKg: 80).target, 2750);
+      expect(_plan(goal: 2000, profile: adult, weightKg: 80).target, 2000);
+      expect(_plan(goal: null).target, isNull);
+    });
+  });
+
+  group('meals', () {
+    test('share the goal on a normal day', () {
+      final plan = _plan();
+      expect([for (final meal in plan.meals) plan.plannedFor(meal)], [500, 700, 200, 600]);
+    });
+
+    test('that are still ahead share what is left', () {
+      expect(_left(_plan(eaten: {23: 500})), [(MealKind.lunch, 700), (MealKind.snack, 200), (MealKind.dinner, 600)]);
+      expect(_left(_plan(eaten: {23: 900}, now: DateTime(2026, 12, 23, 18))), [(MealKind.dinner, 900)]);
+    });
+
+    test('that were eaten early are not suggested again', () {
+      expect(_left(_plan(eaten: {23: 1200})), [(MealKind.snack, 200), (MealKind.dinner, 600)]);
+      // dinner is still far away
+      expect(_left(_plan(eaten: {23: 1800})), [(MealKind.snack, 50), (MealKind.dinner, 150)]);
+    });
+
+    test('do not get everything when little was logged', () {
+      expect(_left(_plan(now: DateTime(2026, 12, 23, 19))), [(MealKind.dinner, 900)]);
+    });
+
+    test('are replaced by one more when all are over', () {
+      final late = DateTime(2026, 12, 23, 22);
+      expect(_left(_plan(eaten: {23: 1700}, now: late)), [(MealKind.snack, 300)]);
+      expect(_left(_plan(eaten: {23: 1000}, now: late)), [(MealKind.dinner, 900)]);
+    });
+
+    test('end when the goal is reached', () {
+      expect(_plan(eaten: {23: 1980}).mealsLeft, isEmpty);
+      expect(_plan(eaten: {23: 2600}).left, -600);
+      expect(_plan(eaten: {23: 2600}).mealsLeft, isEmpty);
+    });
+
+    test('of an own schedule share the goal too', () {
+      const meals = [MealTime(MealKind.lunch, 720), MealTime(MealKind.lunch, 1080)];
+      final plan = _plan(meals: meals);
+      expect([for (final meal in meals) plan.plannedFor(meal)], [1000, 1000]);
+    });
+  });
+
+  group('going over the goal', () {
+    test('counts for the day', () {
+      expect(_plan(eaten: {23: 2350}).overOn(_wednesday), 350);
+      expect(_plan(eaten: {23: 2000}).overOn(_wednesday), 0);
+      expect(_plan(eaten: {23: 2049}).overOn(_wednesday), 0, reason: 'not worth mentioning');
+      expect(_plan(goal: null, eaten: {23: 9000}).overOn(_wednesday), 0);
+    });
+
+    test('is balanced by other days of the same week', () {
+      // Sunday the 20th belongs to the week before
+      expect(_plan(eaten: {20: 5000, 21: 2600, 22: 1800}).overInWeekOf(_wednesday), 400);
+      expect(_plan(eaten: {21: 2300, 22: 1500}).overInWeekOf(_wednesday), 0);
+      expect(_plan(eaten: {21: 2300, 23: 2300}).overInWeekOf(_wednesday), 600);
+    });
+
+    test('is not balanced by today until it is over', () {
+      final plan = _plan(eaten: {21: 2300, 23: 400});
+      expect(plan.overInWeekOf(_wednesday), 300);
+      expect(plan.overInWeekOf(_wednesday, todayIsOver: true), 0);
+    });
+
+    test('does not matter for minors and underweight people', () {
+      final minor = _plan(eaten: {23: 3000}, profile: BodyProfile(birthDate: DateTime(2011, 1, 1)));
+      final underweight = _plan(eaten: {23: 3000}, profile: adult, weightKg: 50);
+      for (final plan in [minor, underweight]) {
+        expect([plan.overOn(_wednesday), plan.overInWeekOf(_wednesday)], [0, 0]);
+      }
+    });
+  });
+}

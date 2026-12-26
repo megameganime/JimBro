@@ -4,7 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,11 +21,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> save(WidgetTester tester) async {
+    await tap(tester, find.text('Save'));
+    await waitUntil(tester, () => find.byType(Dialog).evaluate().isEmpty);
+  }
+
   Future<void> openDatabase() async => AppDatabase.instance = AppDatabase.named('jim_bro_integration_test');
 
   testWidgets('everything that was logged is still there after a restart', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    WeighInReminder.instance = WeighInReminder(FakeNotifications());
+    Reminders.instance = Reminders(FakeNotifications());
     await openDatabase();
     await StorageService.clearAll();
     await start(tester);
@@ -33,11 +38,23 @@ void main() {
     await tap(tester, find.text('Input Weight & Goal'));
     await type(tester, field('Current Weight (kg)'), '80.5');
     await type(tester, field('Weight Goal (kg)'), '75');
-    await tap(tester, find.text('Save'));
+    await save(tester);
 
     await tap(tester, find.byTooltip('Log calories'));
     await type(tester, field('Calories eaten (kcal)'), '1450');
-    await tap(tester, find.text('Save'));
+    await save(tester);
+
+    await tap(tester, find.text('Set goal'));
+    await type(tester, field('Per day (kcal)'), '2400');
+    await save(tester);
+
+    await tap(tester, find.text('What to eat'));
+    await tap(tester, find.byIcon(Icons.add_circle_outline).first);
+    await waitUntil(tester, () => find.text('Undo').evaluate().isNotEmpty);
+    final eaten = (await StorageService.getCalories()).single.kcal;
+    expect(eaten, greaterThan(1450));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tap(tester, find.text('Workouts'));
     await tap(tester, find.byTooltip('Create workout'));
@@ -48,23 +65,32 @@ void main() {
     await tester.tap(template.last);
     await tester.pumpAndSettle();
     await tap(tester, find.text('Add Workout'));
+    await waitUntil(tester, () => find.byType(Dialog).evaluate().isEmpty);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
     await tap(tester, find.byIcon(Icons.settings));
     await tap(tester, find.text('Use pounds (lb)'));
+    await tap(tester, find.text('Meals'));
+    final remove = find.byTooltip(RegExp('^Remove snack'));
+    await tap(tester, remove);
+    await waitUntil(tester, () => remove.evaluate().isEmpty);
 
     await tester.pumpWidget(const SizedBox());
     await AppDatabase.instance.close();
     await openDatabase();
     await start(tester);
 
-    expect(find.text('1450'), findsWidgets);
+    await waitUntil(tester, () => find.text('177.5').evaluate().isNotEmpty && find.text('$eaten').evaluate().isNotEmpty);
+    expect(find.text('$eaten'), findsWidgets);
+    expect(await StorageService.getMealTimes(), hasLength(3));
     expect(find.text('177.5'), findsOneWidget, reason: '80.5 kg in pounds');
     expect(find.text('Goal 165.3 lb'), findsOneWidget);
     final workout = (await StorageService.getWorkoutInstancesForDate(DateTime.now())).single;
     await tap(tester, find.text('Workouts'));
-    expect(find.text('${workout.exercises.length} exercise(s)'), findsOneWidget);
+    final card = find.text('${workout.exercises.length} exercise(s)');
+    await waitUntil(tester, () => card.evaluate().isNotEmpty);
+    expect(card, findsOneWidget);
 
     await StorageService.clearAll();
   });

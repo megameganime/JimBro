@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -18,21 +20,22 @@ void main() {
     expect(await StorageService.getUnit(), WeightUnit.kg);
     expect(await StorageService.getWeightGoal(), isNull);
     expect(await StorageService.getCalorieGoal(), isNull);
-    expect(await StorageService.getReminderMinutes(), isNull);
+    expect((await StorageService.getReminders()).isEmpty, isTrue);
     expect(await StorageService.getAiFeatures(), isTrue);
 
     await StorageService.setDarkMode(false);
     await StorageService.setUnit(WeightUnit.lb);
     await StorageService.saveWeightGoal(75);
     await StorageService.saveCalorieGoal(2200);
-    await StorageService.saveReminderMinutes(450);
+    await StorageService.saveReminders(const ReminderSettings(weighIn: 450, meals: true, burn: 600));
     await StorageService.setAiFeatures(false);
 
     expect(await StorageService.getDarkMode(), isFalse);
     expect(await StorageService.getUnit(), WeightUnit.lb);
     expect(await StorageService.getWeightGoal(), 75);
     expect(await StorageService.getCalorieGoal(), 2200);
-    expect(await StorageService.getReminderMinutes(), 450);
+    final reminders = await StorageService.getReminders();
+    expect([reminders.weighIn, reminders.meals, reminders.burn], [450, true, 600]);
     expect(await StorageService.getAiFeatures(), isFalse);
   });
 
@@ -183,13 +186,23 @@ void main() {
     await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 80));
     await StorageService.saveCalories(CalorieEntry(daysAgo(0), 2000));
     await StorageService.saveProfile(const BodyProfile(heightCm: 180));
-    await StorageService.saveReminderMinutes(480);
+    await StorageService.saveReminders(const ReminderSettings(weighIn: 480));
+    await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
     await StorageService.clearAll();
     expect(await StorageService.getWorkoutDays(), isEmpty);
     expect(await StorageService.getWorkoutTemplates(), isEmpty);
     expect(await StorageService.getWeights(), isEmpty);
     expect(await StorageService.getCalories(), isEmpty);
     expect((await StorageService.getProfile()).isEmpty, isTrue);
-    expect(await StorageService.getReminderMinutes(), isNull);
+    expect((await StorageService.getReminders()).isEmpty, isTrue);
+    expect(await StorageService.getMealTimes(), MealTime.recommended);
+  });
+
+  test('the recommended meals are used until there is an own schedule', () async {
+    expect(await StorageService.getMealTimes(), MealTime.recommended);
+    await StorageService.saveMealTimes(const [MealTime(MealKind.dinner, 1200), MealTime(MealKind.lunch, 720)]);
+    expect(await StorageService.getMealTimes(), const [MealTime(MealKind.lunch, 720), MealTime(MealKind.dinner, 1200)]);
+    await StorageService.saveMealTimes(const []);
+    expect(await StorageService.getMealTimes(), MealTime.recommended);
   });
 }

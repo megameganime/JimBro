@@ -8,6 +8,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,7 +32,15 @@ List<String> _oldDatabase(int version) {
       'CREATE TABLE "custom_exercises" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "muscle" TEXT NOT NULL, "description" TEXT NOT NULL DEFAULT \'\', "video_url" TEXT NULL, PRIMARY KEY ("id"))',
       "INSERT INTO custom_exercises (id, name, muscle) VALUES ('own', 'Plate pinch', 'Grip')",
     ],
-    'INSERT INTO settings VALUES (1, 0, 1, 75.5)',
+    if (version >= 3) ...[
+      'CREATE TABLE "calories" ("day" TEXT NOT NULL, "kcal" INTEGER NOT NULL, PRIMARY KEY ("day"))',
+      'CREATE TABLE "profiles" ("id" INTEGER NOT NULL DEFAULT 1, "birth_day" TEXT NULL, "gender" TEXT NULL, "height_cm" REAL NULL, "neck_cm" REAL NULL, "chest_cm" REAL NULL, "waist_cm" REAL NULL, "hips_cm" REAL NULL, "arm_cm" REAL NULL, "thigh_cm" REAL NULL, "body_fat_percent" REAL NULL, "activity" TEXT NULL, "training" TEXT NULL, PRIMARY KEY ("id"))',
+      'ALTER TABLE "settings" ADD COLUMN "calorie_goal" INTEGER NULL',
+      'ALTER TABLE "settings" ADD COLUMN "reminder_minutes" INTEGER NULL',
+      'ALTER TABLE "settings" ADD COLUMN "ai_features" INTEGER NOT NULL DEFAULT 1 CHECK ("ai_features" IN (0, 1))',
+    ],
+    'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
+    if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
     "INSERT INTO weights VALUES ('2026-12-01', 82.4), ('2026-12-08', 81.3)",
     "INSERT INTO templates VALUES ('push', 'Push', '2026-12-01T10:00:00.000')",
     "INSERT INTO template_exercises (template_id, position, exercise_id, name) VALUES ('push', 0, 'bench', 'Bench')",
@@ -49,7 +58,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2]) {
+  for (final version in [1, 2, 3]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -67,7 +76,11 @@ void main() {
       // everything added since then works on the old data
       expect(await StorageService.getCustomExercises(), hasLength(version == 1 ? 0 : 1));
       expect(await StorageService.getAiFeatures(), isTrue);
-      expect(await StorageService.getReminderMinutes(), isNull);
+      final reminders = await StorageService.getReminders();
+      expect([reminders.weighIn, reminders.meals, reminders.burn], [version == 3 ? 450 : null, false, null]);
+      expect(await StorageService.getMealTimes(), MealTime.recommended);
+      await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
+      expect(await StorageService.getMealTimes(), const [MealTime(MealKind.lunch, 720)]);
       await StorageService.saveCustomExercise(const ExerciseInfo(id: 'new', name: 'New', muscle: 'Grip', isCustom: true));
       await StorageService.saveCalorieGoal(2200);
       await StorageService.saveCalories(CalorieEntry(DateTime(2026, 12, 10), 2000));

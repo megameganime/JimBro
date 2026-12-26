@@ -3,7 +3,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -116,7 +116,6 @@ class _ProfileFormState extends State<_ProfileForm> {
     final weight = _weight.value;
     if (_weight.changed && weight != null) {
       await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), weight));
-      await WeighInReminder.instance.update();
     }
     await StorageService.saveProfile(BodyProfile(
       birthDate: _birthDate,
@@ -132,6 +131,7 @@ class _ProfileFormState extends State<_ProfileForm> {
       activity: _activity,
       training: _training,
     ));
+    await Reminders.instance.update();
     if (mounted) Navigator.of(context).pop(true);
   }
 

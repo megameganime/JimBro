@@ -3,7 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
@@ -50,7 +50,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
 
   Future<void> _upsertEntry(WeightEntry entry) async {
     await StorageService.upsertDatedWeight(entry);
-    await WeighInReminder.instance.update();
+    await Reminders.instance.update();
     await _loadAll();
   }
 

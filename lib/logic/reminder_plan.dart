@@ -1,0 +1,121 @@
+import 'package:jim_bro/data/activities.dart';
+import 'package:jim_bro/data/dishes.dart';
+import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/models/meal.dart';
+
+/// What a reminder is about. Phones let the user mute each of these in their settings.
+enum ReminderKind {
+  weighIn('weigh_in', 'Weigh-in'),
+  meal('meals', 'Meals'),
+  burn('burn_calories', 'Burn calories');
+
+  const ReminderKind(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
+/// A notification at [time]. When it [repeats], it comes back every week.
+class PlannedReminder {
+  final ReminderKind kind;
+  final DateTime time;
+  final String title;
+  final String body;
+  final bool repeats;
+
+  const PlannedReminder(this.kind, this.time, this.title, this.body, {this.repeats = false});
+}
+
+/// The reminders the user turned on. Times are in minutes after midnight, null when off.
+class ReminderSettings {
+  final int? weighIn;
+  final bool meals;
+  final int? burn;
+
+  const ReminderSettings({this.weighIn, this.meals = false, this.burn});
+
+  bool get isEmpty => weighIn == null && !meals && burn == null;
+}
+
+/// All reminders for today and the [days] after it, sorted by time.
+///
+/// With [weekly], the days after today repeat every week, so they keep coming when the app isn't
+/// opened. Today's can't: systems ignore the start date of something that repeats, so a reminder
+/// that is skipped today would come anyway.
+List<PlannedReminder> planReminders({
+  required ReminderSettings settings,
+  required CaloriePlan plan,
+  required bool weighedToday,
+  required int days,
+  bool weekly = false,
+}) {
+  final now = plan.now;
+  final reminders = <PlannedReminder>[];
+
+  void add(ReminderKind kind, int daysAhead, int minutes, String title, String body, {bool canRepeat = true}) {
+    final time = _at(now, daysAhead, minutes);
+    if (!time.isAfter(now)) return;
+    // next week's is planned once if repeating it would already start later today
+    final startsToday = daysAhead == 7 && _at(now, 0, minutes).isAfter(now);
+    final repeats = weekly && canRepeat && daysAhead > 0 && !startsToday;
+    reminders.add(PlannedReminder(kind, time, title, body, repeats: repeats));
+  }
+
+  for (var day = 0; day <= days; day++) {
+    if (settings.weighIn case final minutes? when day > 0 || !weighedToday) {
+      add(ReminderKind.weighIn, day, minutes, 'Good morning!', 'Time for your weigh-in.');
+    }
+    if (settings.meals) {
+      for (final meal in plan.meals) {
+        if (_describeMeal(plan, meal, day) case final body?) {
+          add(ReminderKind.meal, day, meal.minutes, meal.kind == MealKind.snack ? 'Time for a snack' : 'Time for ${_inSentence(meal.kind.label)}', body);
+        }
+      }
+    }
+  }
+
+  // The day after going over the goal, when the total is final. On Mondays it's about the week.
+  if (settings.burn case final minutes?) {
+    for (final daysAhead in [0, 1]) {
+      final eatenDay = _at(now, daysAhead - 1, 0);
+      final week = eatenDay.weekday == DateTime.sunday ? plan.overInWeekOf(eatenDay, todayIsOver: true) : 0;
+      final over = week > 0 ? week : plan.overOn(eatenDay);
+      if (over == 0) continue;
+      add(
+        ReminderKind.burn,
+        daysAhead,
+        minutes,
+        '$over kcal over your goal ${week > 0 ? 'last week' : 'yesterday'}',
+        _describeBurning(plan.analysis.weightKg, over),
+        canRepeat: false,
+      );
+    }
+  }
+  return reminders..sort((a, b) => a.time.compareTo(b.time));
+}
+
+DateTime _at(DateTime now, int daysAhead, int minutes) =>
+    DateTime(now.year, now.month, now.day + daysAhead, minutes ~/ 60, minutes % 60);
+
+/// Null when [meal] was already eaten today, or when there is nothing left to eat.
+String? _describeMeal(CaloriePlan plan, MealTime meal, int daysAhead) {
+  int? kcal;
+  if (daysAhead > 0) {
+    kcal = plan.plannedFor(meal);
+  } else if (plan.target != null) {
+    kcal = plan.mealsLeft.where((left) => left.meal == meal).firstOrNull?.kcal;
+    if (kcal == null) return null;
+  }
+  if (kcal == null) return 'Set a calorie goal to see how much to eat.';
+  final dish = suggestDishes(meal.kind, kcal, _at(plan.now, daysAhead, 0), count: 1).firstOrNull;
+  return 'About $kcal kcal${dish == null ? '' : ', for example ${_inSentence(dish.name)}'}.';
+}
+
+String _describeBurning(double? weightKg, int kcal) {
+  if (weightKg == null) return 'Log your weight to see how long it takes to burn that.';
+  String take(Activity activity) =>
+      '${formatSessions(activity.minutesFor(kcal, weightKg: weightKg))} of ${_inSentence(activity.name)}';
+  return '${take(jogging)} or ${take(briskWalking)} burns that.';
+}
+
+String _inSentence(String name) => name.startsWith('Greek') ? name : name[0].toLowerCase() + name.substring(1);

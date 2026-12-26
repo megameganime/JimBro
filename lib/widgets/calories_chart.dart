@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/calorie_stats.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/widgets/calorie_goal_dialog.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
@@ -15,10 +18,8 @@ class CaloriesChart extends StatefulWidget {
 }
 
 class CaloriesChartState extends State<CaloriesChart> {
-  List<CalorieEntry> _entries = []; // all logged days, oldest first
-  int? _goal;
+  CaloriePlan? _plan;
   bool _weekly = false;
-  bool _loading = true;
 
   @override
   void initState() {
@@ -27,26 +28,20 @@ class CaloriesChartState extends State<CaloriesChart> {
   }
 
   Future<void> refresh() async {
-    final entries = await StorageService.getCalories();
-    final goal = await StorageService.getCalorieGoal();
-    if (!mounted) return;
-    setState(() {
-      _entries = entries;
-      _goal = goal;
-      _loading = false;
-    });
+    final plan = await StorageService.getCaloriePlan();
+    if (mounted) setState(() => _plan = plan);
   }
-
-  int _totalOn(DateTime day) => _entries.where((entry) => DateUtils.isSameDay(entry.date, day)).firstOrNull?.kcal ?? 0;
 
   static String _format(num kcal) => '${kcal.round()} kcal';
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    final today = _totalOn(DateTime.now());
-    final goal = _goal;
-    final shown = _weekly ? weeklyAverages(_entries) : lastDays(_entries);
+    final plan = _plan;
+    if (plan == null) return const Center(child: CircularProgressIndicator());
+    final today = plan.eatenToday;
+    final goal = plan.goal;
+    final shown = _weekly ? weeklyAverages(plan.entries) : lastDays(plan.entries);
+    final canBurn = plan.overOn(plan.now) > 0 || plan.overInWeekOf(plan.now) > 0;
 
     return GlassCard(
       child: Column(
@@ -56,8 +51,8 @@ class CaloriesChartState extends State<CaloriesChart> {
             title: 'Calories',
             logTooltip: 'Log calories',
             goal: goal == null ? null : _format(goal),
-            onLog: _showLogDialog,
-            onGoal: _showGoalDialog,
+            onLog: () => _showLogDialog(plan),
+            onGoal: () => _showGoalDialog(plan),
           ),
           TrendValue(value: '$today', unit: 'kcal today'),
           if (goal != null)
@@ -68,7 +63,17 @@ class CaloriesChartState extends State<CaloriesChart> {
               state: today <= goal ? '${_format(goal - today)} left' : '${_format(today - goal)} over',
               end: 'Goal ${_format(goal)}',
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (goal == null || today < goal)
+                _buildLink(Icons.restaurant, 'What to eat', '/meals'),
+              if (canBurn) _buildLink(Icons.local_fire_department, 'Burn it off', '/burn'),
+            ],
+          ),
+          const SizedBox(height: 12),
           SegmentedButton<bool>(
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -92,7 +97,14 @@ class CaloriesChartState extends State<CaloriesChart> {
     );
   }
 
-  Future<void> _showLogDialog() async {
+  // the home page refreshes this card when the user comes back
+  Widget _buildLink(IconData icon, String label, String route) => OutlinedButton.icon(
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        onPressed: () => Navigator.of(context).pushNamed(route),
+      );
+
+  Future<void> _showLogDialog(CaloriePlan plan) async {
     var day = DateTime.now();
     final addController = TextEditingController();
     final totalController = TextEditingController();
@@ -100,11 +112,11 @@ class CaloriesChartState extends State<CaloriesChart> {
     String? totalError;
 
     // the last amounts first
-    final recent = {for (final entry in _entries.reversed.take(20)) '${entry.kcal}'}.toList();
+    final recent = {for (final entry in plan.entries.reversed.take(20)) '${entry.kcal}'}.toList();
 
     void showDay(DateTime value) {
       day = value;
-      final total = _totalOn(value);
+      final total = plan.eatenOn(value);
       totalController.text = total == 0 ? '' : '$total';
     }
 
@@ -113,7 +125,7 @@ class CaloriesChartState extends State<CaloriesChart> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final hasTotal = _totalOn(day) > 0;
+          final hasTotal = plan.eatenOn(day) > 0;
 
           Future<void> save() async {
             final addText = addController.text.trim(), totalText = totalController.text.trim();
@@ -125,6 +137,7 @@ class CaloriesChartState extends State<CaloriesChart> {
             });
             if (addError != null || totalError != null) return;
             await StorageService.saveCalories(CalorieEntry(day, total! + add!));
+            await Reminders.instance.update();
             await refresh();
             if (ctx.mounted) Navigator.of(ctx).pop();
           }
@@ -161,34 +174,7 @@ class CaloriesChartState extends State<CaloriesChart> {
     );
   }
 
-  Future<void> _showGoalDialog() async {
-    final controller = TextEditingController(text: _goal?.toString());
-    String? error;
-    await showGlassDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => GlassDialog(
-          title: const Text('Calorie Goal'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: 'Per day (kcal)', errorText: error),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                final goal = tryParseCalories(controller.text) ?? 0;
-                if (goal == 0) return setDialogState(() => error = 'Enter a valid number');
-                await StorageService.saveCalorieGoal(goal);
-                await refresh();
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _showGoalDialog(CaloriePlan plan) async {
+    if (await showCalorieGoalDialog(context, goal: plan.goal, recommended: plan.analysis.recommendedCalories)) await refresh();
   }
 }

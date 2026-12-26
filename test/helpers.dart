@@ -11,7 +11,7 @@ import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/workout_models.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,7 +49,7 @@ FakeNotifications useEmptyApp() {
   SharedPreferences.setMockInitialValues({});
   AppDatabase.instance = AppDatabase(NativeDatabase.memory());
   final notifications = FakeNotifications();
-  WeighInReminder.instance = WeighInReminder(notifications);
+  Reminders.instance = Reminders(notifications);
   return notifications;
 }
 

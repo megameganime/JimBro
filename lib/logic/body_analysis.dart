@@ -147,6 +147,14 @@ class BodyAnalysis {
     return (min: maintenance + gain.min * _kcalPerKg / 7, max: maintenance + gain.max * _kcalPerKg / 7);
   }();
 
+  /// Daily calories to get to the goal at a healthy pace, or to keep the weight without one.
+  late final int? recommendedCalories = () {
+    final maintenance = maintenanceCalories;
+    if (maintenance == null) return null;
+    final range = weeksToGoal == null ? null : (goalKg! < weightKg! ? lossCalories : gainCalories);
+    return ((range == null ? maintenance : (range.min + range.max) / 2) / 50).round() * 50;
+  }();
+
   /// Muscle that can be built per month with regular training and enough food.
   late final Range? monthlyMuscleKg = () {
     final weight = weightKg, training = profile.training;

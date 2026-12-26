@@ -31,6 +31,9 @@ enum WeightUnit {
   /// Converts [kg] to this unit and formats it.
   String formatKg(double kg) => format(fromKg(kg));
 
+  /// Formats the [grams] of something to eat, in grams or ounces.
+  String formatFood(double grams) => this == kg ? '${grams.round()} g' : '${(grams / 28.349523).toStringAsFixed(1)} oz';
+
   /// Reads a weight typed in this unit. Returns null when [text] is not a valid weight.
   double? tryParse(String text) => tryParseDecimal(text);
 

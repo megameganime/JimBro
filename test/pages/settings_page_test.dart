@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/body_profile.dart';
+import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/notifications.dart';
 
@@ -35,20 +39,84 @@ void main() {
     expect([isOn(tester, 'Use pounds (lb)'), isOn(tester, 'AI features')], [true, false]);
   });
 
-  testWidgets('the reminder can be turned on, moved and turned off', (tester) async {
+  Future<void> pick(WidgetTester tester, String period) async {
+    await tap(tester, find.text(period));
+    await tap(tester, find.text('OK'));
+  }
+
+  testWidgets('the weigh-in reminder can be turned on, moved and turned off', (tester) async {
     await open(tester);
-    expect(find.text('Time'), findsNothing);
+    expect(find.byTooltip('Weigh-in time'), findsNothing);
     await tap(tester, toggle('Daily weigh-in'));
     expect(find.text('8:00 AM'), findsOneWidget);
-    expect(notifications.daily!.hour, 8);
-    await tap(tester, find.text('Time'));
-    await tap(tester, find.text('PM'));
-    await tap(tester, find.text('OK'));
+    expect(notifications.planned.map((reminder) => reminder.time.hour).toSet(), {8});
+    await tap(tester, find.byTooltip('Weigh-in time'));
+    await pick(tester, 'PM');
     expect(find.text('8:00 PM'), findsOneWidget);
-    expect(await StorageService.getReminderMinutes(), 20 * 60);
+    expect((await StorageService.getReminders()).weighIn, 20 * 60);
     await tap(tester, toggle('Daily weigh-in'));
-    expect(await StorageService.getReminderMinutes(), isNull);
-    expect(notifications.daily, isNull);
+    expect((await StorageService.getReminders()).weighIn, isNull);
+    expect(notifications.planned, isEmpty);
+  });
+
+  testWidgets('meals follow the recommended schedule or an own one', (tester) async {
+    await open(tester);
+    expect(find.text('Breakfast'), findsNothing);
+    await tap(tester, toggle('Meals'));
+    for (final time in ['8:30 AM', '1:00 PM', '4:30 PM', '7:30 PM']) {
+      expect(find.text(time), findsOneWidget);
+    }
+    expect(find.text('Use recommended times'), findsNothing);
+
+    await tap(tester, find.byTooltip('Remove snack at 4:30 PM'));
+    await tap(tester, find.text('Breakfast'));
+    await pick(tester, 'PM');
+    expect(await StorageService.getMealTimes(), const [
+      MealTime(MealKind.lunch, 13 * 60),
+      MealTime(MealKind.dinner, 19 * 60 + 30),
+      MealTime(MealKind.breakfast, 20 * 60 + 30),
+    ]);
+    expect(notifications.planned.map((reminder) => reminder.time.hour).toSet(), {13, 19, 20});
+
+    await tap(tester, find.text('Add meal'));
+    await tap(tester, find.text('Snack'));
+    await tap(tester, find.text('OK'));
+    expect(await StorageService.getMealTimes(), hasLength(4));
+    await tap(tester, find.text('Use recommended times'));
+    expect(await StorageService.getMealTimes(), MealTime.recommended);
+    await tap(tester, toggle('Meals'));
+    expect(notifications.planned, isEmpty);
+  });
+
+  testWidgets('one meal always stays, and there is a limit', (tester) async {
+    await StorageService.saveReminders(const ReminderSettings(meals: true));
+    await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
+    await open(tester);
+    expect(find.byIcon(Icons.close), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await StorageService.saveMealTimes([for (var i = 0; i < MealTime.maxPerDay; i++) MealTime(MealKind.snack, 600 + i)]);
+    await open(tester);
+    expect(find.text('Add meal'), findsNothing);
+  });
+
+  testWidgets('the reminder to burn calories comes the next day', (tester) async {
+    await StorageService.saveCalorieGoal(2000);
+    await StorageService.saveCalories(CalorieEntry(DateTime.now(), 2400));
+    await open(tester);
+    await tap(tester, toggle('Burn calories'));
+    final reminder = notifications.planned.single;
+    expect(reminder.title, startsWith('400 kcal over your goal'));
+    expect(StorageService.dayKey(reminder.time), StorageService.dayKey(daysAgo(-1)));
+    await tap(tester, find.byTooltip('Burn calories time'));
+    await pick(tester, 'PM');
+    expect(notifications.planned.single.time.hour, 22);
+  });
+
+  testWidgets('under 18 there is no reminder to burn calories', (tester) async {
+    await StorageService.saveProfile(BodyProfile(birthDate: daysAgo(15 * 365)));
+    await open(tester);
+    expect(find.text('Burn calories'), findsNothing);
+    expect(find.text('Meals'), findsOneWidget);
   });
 
   testWidgets('it explains when notifications are blocked', (tester) async {
@@ -62,7 +130,7 @@ void main() {
   testWidgets('it says when reminders need the app to be open', (tester) async {
     notifications.scheduling = Scheduling.none;
     await open(tester);
-    expect(find.textContaining('Only arrives while JimBro is open'), findsOneWidget);
+    expect(find.textContaining('only arrive while JimBro is open'), findsOneWidget);
   });
 
   testWidgets('clearing data asks first', (tester) async {
@@ -76,6 +144,6 @@ void main() {
     await tap(tester, find.text('Clear'));
     expect(await StorageService.getWeightGoal(), isNull);
     expect(isOn(tester, 'Daily weigh-in'), isFalse);
-    expect(notifications.daily, isNull);
+    expect(notifications.planned, isEmpty);
   });
 }

@@ -1,10 +1,13 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/length_unit.dart';
+import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -26,12 +29,15 @@ class _SettingsPageState extends State<SettingsPage> {
   // unit preference local state
   WeightUnit _unit = WeightUnit.kg;
 
-  // minutes after midnight, null when the reminder is off
-  int? _reminder;
-  bool _reminderBlocked = false;
+  ReminderSettings _reminders = const ReminderSettings();
+  bool _remindersBlocked = false;
+  List<MealTime> _meals = MealTime.recommended;
+  bool _canBurn = true;
   bool _aiFeatures = true;
 
-  static const _defaultReminder = 8 * 60;
+  // minutes after midnight
+  static const _defaultWeighIn = 8 * 60;
+  static const _defaultBurn = 10 * 60;
 
   @override
   void initState() {
@@ -41,39 +47,65 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
-    final reminder = await StorageService.getReminderMinutes();
+    final reminders = await StorageService.getReminders();
+    final plan = await StorageService.getCaloriePlan();
     final aiFeatures = await StorageService.getAiFeatures();
     if (!mounted) return;
     setState(() {
       _unit = unit;
-      _reminder = reminder;
+      _reminders = reminders;
+      _meals = plan.meals;
+      _canBurn = plan.canBurn;
       _aiFeatures = aiFeatures;
     });
   }
 
-  Future<void> _setReminder(int? minutes) async {
-    final reminder = WeighInReminder.instance;
-    var allowed = true;
-    if (minutes == null) {
-      await reminder.turnOff();
-    } else {
-      allowed = await reminder.turnOn(minutes);
-    }
+  Future<void> _setReminders({required int? weighIn, required bool meals, required int? burn}) async {
+    final reminders = ReminderSettings(weighIn: weighIn, meals: meals, burn: burn);
+    final allowed = await Reminders.instance.save(reminders);
     if (!mounted) return;
     setState(() {
-      _reminderBlocked = !allowed;
-      if (allowed) _reminder = minutes;
+      _remindersBlocked = !allowed;
+      if (allowed) _reminders = reminders;
     });
   }
 
-  Future<void> _pickReminderTime() async {
-    final current = _reminder ?? _defaultReminder;
+  Future<void> _setWeighIn(int? minutes) =>
+      _setReminders(weighIn: minutes, meals: _reminders.meals, burn: _reminders.burn);
+
+  Future<void> _setMealReminders(bool on) =>
+      _setReminders(weighIn: _reminders.weighIn, meals: on, burn: _reminders.burn);
+
+  Future<void> _setBurn(int? minutes) =>
+      _setReminders(weighIn: _reminders.weighIn, meals: _reminders.meals, burn: minutes);
+
+  /// Saves the meal schedule. An empty one stands for the recommended times.
+  Future<void> _setMeals(List<MealTime> meals) async {
+    await StorageService.saveMealTimes(meals);
+    await Reminders.instance.update();
+    final saved = await StorageService.getMealTimes();
+    if (mounted) setState(() => _meals = saved);
+  }
+
+  Future<void> _moveMeal(int index) async {
+    final meal = _meals[index];
+    final minutes = await _pickTime(meal.minutes);
+    if (minutes != null) await _setMeals([..._meals]..[index] = MealTime(meal.kind, minutes));
+  }
+
+  Future<void> _addMeal(MealKind kind) async {
+    final minutes = await _pickTime(MealTime.recommended.firstWhere((meal) => meal.kind == kind).minutes);
+    if (minutes != null) await _setMeals([..._meals, MealTime(kind, minutes)]);
+  }
+
+  /// Asks for a time of day, in minutes after midnight.
+  Future<int?> _pickTime(int current) async {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
       builder: (context, child) => _FitTimePicker(child: child!),
     );
-    if (picked != null) await _setReminder(picked.hour * 60 + picked.minute);
+    return picked == null ? null : picked.hour * 60 + picked.minute;
   }
 
   Future<void> _setAiFeatures(bool enabled) async {
@@ -113,7 +145,7 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _processing = true);
     try {
       await StorageService.clearAll();
-      await WeighInReminder.instance.turnOff();
+      await Reminders.instance.update();
       if (!mounted) return;
       await _load();
       if (!mounted) return;
@@ -169,32 +201,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ]),
             const SizedBox(height: 20),
-            _buildGroup('Reminder', [
-              SwitchListTile(
-                value: _reminder != null,
-                onChanged: (on) => _setReminder(on ? _defaultReminder : null),
-                title: const Text('Daily weigh-in'),
-                subtitle: _reminderBlocked
-                    ? Text(
-                        'Notifications are blocked. Allow them for JimBro in your device or browser settings.',
-                        style: TextStyle(color: context.palette.red),
-                      )
-                    : WeighInReminder.instance.worksWhenClosed
-                        ? null
-                        : const Text('Only arrives while JimBro is open on this device.'),
-                secondary: const Icon(Icons.notifications),
-              ),
-              if (_reminder case final minutes?)
-                ListTile(
-                  leading: const Icon(Icons.schedule),
-                  title: const Text('Time'),
-                  trailing: Text(
-                    TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.palette.ink),
-                  ),
-                  onTap: _pickReminderTime,
-                ),
-            ]),
+            _buildGroup('Reminders', _buildReminders()),
             const SizedBox(height: 20),
             _buildGroup('Data', [
               ListTile(
@@ -221,6 +228,101 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  List<Widget> _buildReminders() {
+    final weighIn = _reminders.weighIn, burn = _reminders.burn;
+    return [
+      if (_remindersBlocked)
+        ListTile(
+          leading: Icon(Icons.notifications_off, color: context.palette.red),
+          title: Text(
+            'Notifications are blocked. Allow them for JimBro in your device or browser settings.',
+            style: TextStyle(fontSize: 14, color: context.palette.red),
+          ),
+        )
+      else if (!Reminders.instance.worksWhenClosed)
+        const ListTile(
+          leading: Icon(Icons.info_outline),
+          title: Text('Reminders only arrive while JimBro is open on this device.', style: TextStyle(fontSize: 14)),
+        ),
+      SwitchListTile(
+        value: weighIn != null,
+        onChanged: (on) => _setWeighIn(on ? _defaultWeighIn : null),
+        title: const Text('Daily weigh-in'),
+        secondary: const Icon(Icons.monitor_weight),
+      ),
+      if (weighIn != null) _buildTime('Weigh-in time', weighIn, _setWeighIn),
+      SwitchListTile(
+        value: _reminders.meals,
+        onChanged: _setMealReminders,
+        title: const Text('Meals'),
+        subtitle: const Text('With how much to eat, and a dish that fits'),
+        secondary: const Icon(Icons.restaurant),
+      ),
+      if (_reminders.meals) ...[
+        for (final (i, meal) in _meals.indexed)
+          ListTile(
+            leading: const Icon(Icons.schedule),
+            title: Text(meal.kind.label),
+            subtitle: Text(_formatTime(meal.minutes)),
+            trailing: _meals.length == 1
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: 'Remove ${meal.kind.label.toLowerCase()} at ${_formatTime(meal.minutes)}',
+                    onPressed: () => _setMeals([..._meals]..removeAt(i)),
+                  ),
+            onTap: () => _moveMeal(i),
+          ),
+        if (_meals.length < MealTime.maxPerDay)
+          PopupMenuButton<MealKind>(
+            tooltip: '',
+            onSelected: _addMeal,
+            itemBuilder: (context) => [
+              for (final kind in MealKind.values) PopupMenuItem(value: kind, child: Text(kind.label)),
+            ],
+            child: const ListTile(leading: Icon(Icons.add), title: Text('Add meal')),
+          ),
+        if (!listEquals(_meals, MealTime.recommended))
+          ListTile(
+            leading: const Icon(Icons.restore),
+            title: const Text('Use recommended times'),
+            onTap: () => _setMeals(const []),
+          ),
+      ],
+      // not for people who shouldn't make up for eating more
+      if (_canBurn) ...[
+        SwitchListTile(
+          value: burn != null,
+          onChanged: (on) => _setBurn(on ? _defaultBurn : null),
+          title: const Text('Burn calories'),
+          subtitle: const Text('The day after you went over your calorie goal'),
+          secondary: const Icon(Icons.local_fire_department),
+        ),
+        if (burn != null) _buildTime('Burn calories time', burn, _setBurn),
+      ],
+    ];
+  }
+
+  String _formatTime(int minutes) => TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
+
+  Widget _buildTime(String tooltip, int minutes, Future<void> Function(int) onChanged) {
+    return Tooltip(
+      message: tooltip,
+      child: ListTile(
+        leading: const Icon(Icons.schedule),
+        title: const Text('Time'),
+        trailing: Text(
+          _formatTime(minutes),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.palette.ink),
+        ),
+        onTap: () async {
+          final picked = await _pickTime(minutes);
+          if (picked != null) await onChanged(picked);
+        },
       ),
     );
   }

@@ -1,13 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 /// What the system can do while the app is closed.
 enum Scheduling {
-  /// Repeat a notification every day.
-  repeating,
+  /// Repeat a notification every week.
+  weekly,
 
   /// Show notifications at times planned ahead.
   single,
@@ -21,18 +22,18 @@ class Notifications {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<bool>? _ready;
 
-  static const _details = NotificationDetails(
-    android: AndroidNotificationDetails('weigh_in', 'Weigh-in reminder', importance: Importance.high, priority: Priority.high),
-    iOS: DarwinNotificationDetails(),
-    linux: LinuxNotificationDetails(),
-    windows: WindowsNotificationDetails(),
-    web: WebNotificationDetails(),
-  );
+  static NotificationDetails _detailsOf(ReminderKind kind) => NotificationDetails(
+        android: AndroidNotificationDetails(kind.id, kind.label, importance: Importance.high, priority: Priority.high),
+        iOS: const DarwinNotificationDetails(),
+        linux: const LinuxNotificationDetails(),
+        windows: const WindowsNotificationDetails(),
+        web: const WebNotificationDetails(),
+      );
 
   Scheduling get scheduling {
     if (kIsWeb) return Scheduling.none;
     return switch (defaultTargetPlatform) {
-      TargetPlatform.android || TargetPlatform.iOS => Scheduling.repeating,
+      TargetPlatform.android || TargetPlatform.iOS => Scheduling.weekly,
       TargetPlatform.windows => Scheduling.single,
       _ => Scheduling.none,
     };
@@ -42,7 +43,7 @@ class Notifications {
         final ready = await _plugin.initialize(
           settings: const InitializationSettings(
             android: AndroidInitializationSettings('@drawable/ic_notification'),
-            // permission is asked for when the user turns the reminder on
+            // permission is asked for when the user turns a reminder on
             iOS: DarwinInitializationSettings(
               requestAlertPermission: false,
               requestBadgePermission: false,
@@ -53,12 +54,12 @@ class Notifications {
               appName: 'JimBro',
               appUserModelId: 'com.example.jim_bro',
               guid: '5f0c0b7e-6a0d-4c61-9a5b-2f7d2f7c1e64',
-              groupName: 'weigh_in',
+              groupName: 'reminders',
             ),
             web: WebInitializationSettings(),
           ),
         );
-        if (scheduling == Scheduling.repeating) await _setTimeZone();
+        if (scheduling == Scheduling.weekly) await _setTimeZone();
         return ready ?? true;
       }();
 
@@ -99,43 +100,30 @@ class Notifications {
     }
   }
 
-  Future<void> cancelAll() async {
-    try {
-      if (await _init()) await _plugin.cancelAll();
-    } catch (error) {
-      debugPrint('Notifications not available: $error');
-    }
-  }
-
-  Future<void> show(String title, String body) async {
-    if (await _init()) await _plugin.show(id: 0, title: title, body: body, notificationDetails: _details);
-  }
-
-  /// Shows a notification at the time of [first] on that day and every day after it.
-  Future<void> repeatDaily(DateTime first, String title, String body) async {
+  Future<void> show(PlannedReminder reminder) async {
     if (!await _init()) return;
-    await _plugin.zonedSchedule(
-      id: 0,
-      title: title,
-      body: body,
-      scheduledDate: tz.TZDateTime.from(first, tz.local),
-      notificationDetails: _details,
-      // may be a few minutes late, but needs no extra permission
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
+    await _plugin.show(
+      id: reminder.kind.index,
+      title: reminder.title,
+      body: reminder.body,
+      notificationDetails: _detailsOf(reminder.kind),
     );
   }
 
-  Future<void> scheduleAll(List<DateTime> times, String title, String body) async {
+  /// Plans [reminders] instead of everything that was planned before.
+  Future<void> replaceAll(List<PlannedReminder> reminders) async {
     if (!await _init()) return;
-    for (final (i, time) in times.indexed) {
+    await _plugin.cancelAll();
+    for (final (id, reminder) in reminders.indexed) {
       await _plugin.zonedSchedule(
-        id: i,
-        title: title,
-        body: body,
-        scheduledDate: tz.TZDateTime.from(time, tz.UTC),
-        notificationDetails: _details,
+        id: id,
+        title: reminder.title,
+        body: reminder.body,
+        scheduledDate: tz.TZDateTime.from(reminder.time, scheduling == Scheduling.weekly ? tz.local : tz.UTC),
+        notificationDetails: _detailsOf(reminder.kind),
+        // may be a few minutes late, but needs no extra permission
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: reminder.repeats ? DateTimeComponents.dayOfWeekAndTime : null,
       );
     }
   }

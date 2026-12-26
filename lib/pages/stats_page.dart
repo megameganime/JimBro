@@ -30,19 +30,11 @@ class _StatsPageState extends State<StatsPage> {
 
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
-    final profile = await StorageService.getProfile();
-    final goal = await StorageService.getWeightGoal();
-    final weights = await StorageService.getWeights();
+    final analysis = await StorageService.getBodyAnalysis();
     if (!mounted) return;
     setState(() {
       _unit = unit;
-      _analysis = BodyAnalysis(
-        profile: profile,
-        weightKg: weights.lastOrNull?.weight,
-        goalKg: goal,
-        history: [for (final entry in weights) (day: entry.date, weightKg: entry.weight)],
-        now: DateTime.now(),
-      );
+      _analysis = analysis;
     });
   }
 

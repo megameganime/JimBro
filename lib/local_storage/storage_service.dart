@@ -1,8 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -41,11 +45,34 @@ class StorageService {
   static Future<void> saveCalorieGoal(int kcal) =>
       _db.update(_db.settings).write(SettingsCompanion(calorieGoal: Value(kcal)));
 
-  /// When to remind the user to weigh themselves, in minutes after midnight. Null when off.
-  static Future<int?> getReminderMinutes() async => (await _db.select(_db.settings).getSingle()).reminderMinutes;
+  /// Which reminders are on, and when they come.
+  static Future<ReminderSettings> getReminders() async {
+    final row = await _db.select(_db.settings).getSingle();
+    return ReminderSettings(weighIn: row.reminderMinutes, meals: row.mealReminders, burn: row.burnReminderMinutes);
+  }
 
-  static Future<void> saveReminderMinutes(int? minutes) =>
-      _db.update(_db.settings).write(SettingsCompanion(reminderMinutes: Value(minutes)));
+  static Future<void> saveReminders(ReminderSettings reminders) => _db.update(_db.settings).write(SettingsCompanion(
+        reminderMinutes: Value(reminders.weighIn),
+        mealReminders: Value(reminders.meals),
+        burnReminderMinutes: Value(reminders.burn),
+      ));
+
+  /// The meals of a day by time: the user's own schedule, or the recommended one.
+  static Future<List<MealTime>> getMealTimes() async {
+    final rows = await (_db.select(_db.mealTimes)..orderBy([(row) => OrderingTerm(expression: row.minutes)])).get();
+    if (rows.isEmpty) return MealTime.recommended;
+    return [
+      for (final row in rows) MealTime(MealKind.values.asNameMap()[row.kind] ?? MealKind.snack, row.minutes),
+    ];
+  }
+
+  /// Saves the user's own schedule, or goes back to the recommended one when [meals] is empty.
+  static Future<void> saveMealTimes(List<MealTime> meals) => _db.transaction(() async {
+        await _db.delete(_db.mealTimes).go();
+        for (final meal in meals) {
+          await _db.into(_db.mealTimes).insert(MealTimesCompanion.insert(kind: meal.kind.name, minutes: meal.minutes));
+        }
+      });
 
   /// Whether the user wants AI features. Check this before showing or running any of them.
   static Future<bool> getAiFeatures() async => (await _db.select(_db.settings).getSingle()).aiFeatures;
@@ -103,6 +130,28 @@ class StorageService {
     final rows = await (_db.select(_db.calories)..orderBy([(c) => OrderingTerm.asc(c.day)])).get();
     return [for (final row in rows) CalorieEntry(DateTime.parse(row.day), row.kcal)];
   }
+
+  // ----- Estimates -----
+  /// What can be estimated from the user's body details and weights today.
+  static Future<BodyAnalysis> getBodyAnalysis() async {
+    final weights = await getWeights();
+    return BodyAnalysis(
+      profile: await getProfile(),
+      weightKg: weights.lastOrNull?.weight,
+      goalKg: await getWeightGoal(),
+      history: [for (final entry in weights) (day: entry.date, weightKg: entry.weight)],
+      now: DateTime.now(),
+    );
+  }
+
+  /// What was eaten, compared with the goal.
+  static Future<CaloriePlan> getCaloriePlan() async => CaloriePlan(
+        analysis: await getBodyAnalysis(),
+        goal: await getCalorieGoal(),
+        entries: await getCalories(),
+        meals: await getMealTimes(),
+        now: DateTime.now(),
+      );
 
   /// Deletes all app data, including what older versions left in shared preferences.
   static Future<void> clearAll() async {

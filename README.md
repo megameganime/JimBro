@@ -32,7 +32,9 @@
 **Weight, calories and body**
 - Charts for weight and calories, each with a goal.
 - BMI, body composition, calorie needs and expected progress, with growth charts for ages 5 to 17. These are estimates, not medical advice, and every body detail is optional.
-- A daily reminder to weigh yourself.
+- Suggestions for what to eat, with amounts that fit the calories left today.
+- Ways to burn what you ate above your goal, with the time each one takes at your weight.
+- Reminders to weigh yourself, to eat at recommended or your own times, and to burn calories.
 
 **Everywhere**
 - Kilograms and centimeters, or pounds and inches.
@@ -41,9 +43,9 @@
 
 ## Reminders on each platform
 
-| Platform | When the reminder arrives |
+| Platform | When reminders arrive |
 |---|---|
-| Android, iOS | Every day, also while the app is closed |
+| Android, iOS | Also while the app is closed |
 | Windows | Also while the app is closed, for 30 days after you last opened it |
 | Linux, web | Only while the app is open |
 
@@ -96,7 +98,7 @@ All of this runs on GitHub for every push and pull request.
 To look at every page and dialog on five screen sizes, save pictures of them to `build/screenshots/`:
 
 ```sh
-flutter test --dart-define=SCREENSHOTS=true test/small_screens_test.dart
+flutter test --dart-define=SCREENSHOTS=true test/small_screens
 ```
 
 ## Project structure
@@ -104,11 +106,11 @@ flutter test --dart-define=SCREENSHOTS=true test/small_screens_test.dart
 | Folder | Contents |
 |---|---|
 | `lib/pages`, `lib/widgets` | Pages and the parts they share |
-| `lib/logic` | Scores, body estimates and calorie averages |
+| `lib/logic` | Scores, body estimates, the calorie plan and what reminders say |
 | `lib/models` | Workouts, units, body details |
-| `lib/data` | Built-in exercises and templates |
+| `lib/data` | Built-in exercises, templates, dishes and activities |
 | `lib/local_storage` | The database |
-| `lib/services` | Notifications and the weigh-in reminder |
+| `lib/services` | Notifications and the reminders |
 | `tool` | Creates the app icons |
 
 After changing the tables in `lib/local_storage/database.dart`, raise `schemaVersion`, add the upgrade step and run:

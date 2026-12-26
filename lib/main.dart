@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:jim_bro/pages/burn_page.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/home_page.dart';
+import 'package:jim_bro/pages/meals_page.dart';
 import 'package:jim_bro/pages/settings_page.dart';
 import 'package:jim_bro/pages/stats_page.dart';
 import 'package:jim_bro/pages/weight_edit_page.dart';
 import 'package:jim_bro/pages/workouts_page.dart';
 import 'package:provider/provider.dart';
-import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 
 Future<void> main() async {
@@ -17,7 +19,7 @@ Future<void> main() async {
       child: MyApp(),
     ),
   );
-  await WeighInReminder.instance.update();
+  await Reminders.instance.update();
 }
 
 final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();
@@ -38,6 +40,8 @@ class MyApp extends StatelessWidget {
       '/workouts': (ctx) => WorkoutsPage(),
       '/exercises': (ctx) => const ExerciseLibraryPage(),
       '/stats': (ctx) => const StatsPage(),
+      '/meals': (ctx) => const MealsPage(),
+      '/burn': (ctx) => const BurnPage(),
       },
       debugShowCheckedModeBanner: false,
     );

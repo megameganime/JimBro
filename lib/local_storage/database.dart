@@ -19,6 +19,9 @@ class Settings extends Table {
   // minutes after midnight, or null when the weigh-in reminder is off
   IntColumn get reminderMinutes => integer().nullable()();
   BoolColumn get aiFeatures => boolean().withDefault(const Constant(true))();
+  BoolColumn get mealReminders => boolean().withDefault(const Constant(false))();
+  // minutes after midnight, or null when the reminder to burn calories is off
+  IntColumn get burnReminderMinutes => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -42,6 +45,15 @@ class Calories extends Table {
 
   @override
   Set<Column> get primaryKey => {day};
+}
+
+/// The user's own meal schedule, empty while they use the recommended one.
+@DataClassName('MealTimeRow')
+class MealTimes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get kind => text()();
+  // after midnight
+  IntColumn get minutes => integer()();
 }
 
 /// What the user told about their body, at most one row. Lengths are in centimetres.
@@ -155,6 +167,7 @@ class WorkoutSets extends Table {
   CustomExercises,
   Calories,
   Profiles,
+  MealTimes,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -171,7 +184,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   // keeps sub-second precision
   @override
@@ -201,6 +214,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.calorieGoal);
             await m.addColumn(settings, settings.reminderMinutes);
             await m.addColumn(settings, settings.aiFeatures);
+          }
+          if (from < 4) {
+            await m.createTable(mealTimes);
+            await m.addColumn(settings, settings.mealReminders);
+            await m.addColumn(settings, settings.burnReminderMinutes);
           }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),

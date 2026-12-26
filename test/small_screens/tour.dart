@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/notifications.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
-import 'helpers.dart';
+import '../helpers.dart';
 
 const _sizes = {
   'folded phone': Size(280, 653),
@@ -18,20 +20,18 @@ const _sizes = {
   'unfolded phone': Size(717, 512),
 };
 
-/// Goes through every page and dialog. Anything that is cut off or overflows is reported
-/// together with the step it happened in.
-void main() {
+/// Goes through every page and dialog on every size. Anything that is cut off or overflows is
+/// reported together with the step it happened in.
+void testEverySize({required double textScale}) {
   setUpAll(loadFonts);
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    for (final textScale in [1.0, 1.5]) {
-      final id = '${name.replaceAll(' ', '-')}${textScale == 1 ? '' : '-large-text'}';
-      testWidgets('everything fits on a $name, text x$textScale', (tester) async {
-        // every theme and unit gets its share of the sizes
-        await _fillApp(darkMode: name != 'small phone' && name != 'unfolded phone', unit: name == 'phone' ? WeightUnit.kg : WeightUnit.lb);
-        await _Tour(tester, id, size, textScale).run();
-      });
-    }
+    final id = '${name.replaceAll(' ', '-')}${textScale == 1 ? '' : '-large-text'}';
+    testWidgets('everything fits on a $name, text x$textScale', (tester) async {
+      // every theme and unit gets its share of the sizes
+      await _fillApp(darkMode: name != 'small phone' && name != 'unfolded phone', unit: name == 'phone' ? WeightUnit.kg : WeightUnit.lb);
+      await _Tour(tester, id, size, textScale).run();
+    });
   }
 }
 
@@ -44,7 +44,7 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
   }
   await StorageService.saveWeightGoal(65);
   await StorageService.saveCalorieGoal(2350);
-  await StorageService.saveReminderMinutes(22 * 60 + 30);
+  await StorageService.saveReminders(const ReminderSettings(weighIn: 22 * 60 + 30, meals: true, burn: 22 * 60));
   await StorageService.saveProfile(BodyProfile(
     birthDate: DateTime(1990, 12, 24),
     gender: Gender.male,
@@ -100,6 +100,7 @@ class _Tour {
       await _settings();
     } finally {
       FlutterError.onError = onError;
+      await Reminders.instance.save(const ReminderSettings()); // stops their timer
     }
     expect(_problems, isEmpty);
   }
@@ -159,6 +160,22 @@ class _Tour {
     await cancel();
     await step('home-weight', () => scroll(420));
     await step('home-end', () => scroll(1500));
+
+    await step('meals', () async {
+      await tester.pumpAndSettle();
+      await press(find.text('What to eat'));
+    });
+    await step('meals-end', () => scroll(3000));
+    await back();
+    await StorageService.saveCalories(CalorieEntry(daysAgo(0), 5000));
+    await step('burn', () async {
+      // the page reads the new calories when it opens
+      Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/burn');
+      await tester.pumpAndSettle();
+    });
+    await step('burn-end', () => scroll(3000));
+    await back();
+    await step('home-over', () => scroll(-3000));
   }
 
   Future<void> _workouts() async {
@@ -271,9 +288,14 @@ class _Tour {
 
   Future<void> _settings() async {
     await step('settings', () => press(find.byTooltip('Settings')));
-    await step('settings-end', () => scroll(1000));
-    await step('reminder-time', () => press(find.text('Time')));
+    await step('settings-reminders', () => scroll(400));
+    await step('settings-end', () => scroll(3000));
+    await step('reminder-time', () => press(find.byTooltip('Weigh-in time')));
     await cancel();
+    await step('add-meal', () => press(find.text('Add meal')));
+    await step('add-meal-time', () => press(find.text('Snack').last));
+    await step('meal-added', () => press(find.text('OK')));
+    await scroll(3000);
     await step('clear-data', () => press(find.text('Clear app data')));
     await cancel();
     await step('weights', () => press(find.text('Edit weight details')));

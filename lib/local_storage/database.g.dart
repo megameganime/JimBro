@@ -95,6 +95,31 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _mealRemindersMeta = const VerificationMeta(
+    'mealReminders',
+  );
+  @override
+  late final GeneratedColumn<bool> mealReminders = GeneratedColumn<bool>(
+    'meal_reminders',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("meal_reminders" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _burnReminderMinutesMeta =
+      const VerificationMeta('burnReminderMinutes');
+  @override
+  late final GeneratedColumn<int> burnReminderMinutes = GeneratedColumn<int>(
+    'burn_reminder_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -104,6 +129,8 @@ class $SettingsTable extends Settings
     calorieGoal,
     reminderMinutes,
     aiFeatures,
+    mealReminders,
+    burnReminderMinutes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -165,6 +192,24 @@ class $SettingsTable extends Settings
         aiFeatures.isAcceptableOrUnknown(data['ai_features']!, _aiFeaturesMeta),
       );
     }
+    if (data.containsKey('meal_reminders')) {
+      context.handle(
+        _mealRemindersMeta,
+        mealReminders.isAcceptableOrUnknown(
+          data['meal_reminders']!,
+          _mealRemindersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('burn_reminder_minutes')) {
+      context.handle(
+        _burnReminderMinutesMeta,
+        burnReminderMinutes.isAcceptableOrUnknown(
+          data['burn_reminder_minutes']!,
+          _burnReminderMinutesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -202,6 +247,14 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}ai_features'],
       )!,
+      mealReminders: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}meal_reminders'],
+      )!,
+      burnReminderMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}burn_reminder_minutes'],
+      ),
     );
   }
 
@@ -219,6 +272,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int? calorieGoal;
   final int? reminderMinutes;
   final bool aiFeatures;
+  final bool mealReminders;
+  final int? burnReminderMinutes;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -227,6 +282,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.calorieGoal,
     this.reminderMinutes,
     required this.aiFeatures,
+    required this.mealReminders,
+    this.burnReminderMinutes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -244,6 +301,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       map['reminder_minutes'] = Variable<int>(reminderMinutes);
     }
     map['ai_features'] = Variable<bool>(aiFeatures);
+    map['meal_reminders'] = Variable<bool>(mealReminders);
+    if (!nullToAbsent || burnReminderMinutes != null) {
+      map['burn_reminder_minutes'] = Variable<int>(burnReminderMinutes);
+    }
     return map;
   }
 
@@ -262,6 +323,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? const Value.absent()
           : Value(reminderMinutes),
       aiFeatures: Value(aiFeatures),
+      mealReminders: Value(mealReminders),
+      burnReminderMinutes: burnReminderMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(burnReminderMinutes),
     );
   }
 
@@ -278,6 +343,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       calorieGoal: serializer.fromJson<int?>(json['calorieGoal']),
       reminderMinutes: serializer.fromJson<int?>(json['reminderMinutes']),
       aiFeatures: serializer.fromJson<bool>(json['aiFeatures']),
+      mealReminders: serializer.fromJson<bool>(json['mealReminders']),
+      burnReminderMinutes: serializer.fromJson<int?>(
+        json['burnReminderMinutes'],
+      ),
     );
   }
   @override
@@ -291,6 +360,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'calorieGoal': serializer.toJson<int?>(calorieGoal),
       'reminderMinutes': serializer.toJson<int?>(reminderMinutes),
       'aiFeatures': serializer.toJson<bool>(aiFeatures),
+      'mealReminders': serializer.toJson<bool>(mealReminders),
+      'burnReminderMinutes': serializer.toJson<int?>(burnReminderMinutes),
     };
   }
 
@@ -302,6 +373,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<int?> calorieGoal = const Value.absent(),
     Value<int?> reminderMinutes = const Value.absent(),
     bool? aiFeatures,
+    bool? mealReminders,
+    Value<int?> burnReminderMinutes = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -312,6 +385,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
         ? reminderMinutes.value
         : this.reminderMinutes,
     aiFeatures: aiFeatures ?? this.aiFeatures,
+    mealReminders: mealReminders ?? this.mealReminders,
+    burnReminderMinutes: burnReminderMinutes.present
+        ? burnReminderMinutes.value
+        : this.burnReminderMinutes,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -330,6 +407,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       aiFeatures: data.aiFeatures.present
           ? data.aiFeatures.value
           : this.aiFeatures,
+      mealReminders: data.mealReminders.present
+          ? data.mealReminders.value
+          : this.mealReminders,
+      burnReminderMinutes: data.burnReminderMinutes.present
+          ? data.burnReminderMinutes.value
+          : this.burnReminderMinutes,
     );
   }
 
@@ -342,7 +425,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('weightGoalKg: $weightGoalKg, ')
           ..write('calorieGoal: $calorieGoal, ')
           ..write('reminderMinutes: $reminderMinutes, ')
-          ..write('aiFeatures: $aiFeatures')
+          ..write('aiFeatures: $aiFeatures, ')
+          ..write('mealReminders: $mealReminders, ')
+          ..write('burnReminderMinutes: $burnReminderMinutes')
           ..write(')'))
         .toString();
   }
@@ -356,6 +441,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     calorieGoal,
     reminderMinutes,
     aiFeatures,
+    mealReminders,
+    burnReminderMinutes,
   );
   @override
   bool operator ==(Object other) =>
@@ -367,7 +454,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.weightGoalKg == this.weightGoalKg &&
           other.calorieGoal == this.calorieGoal &&
           other.reminderMinutes == this.reminderMinutes &&
-          other.aiFeatures == this.aiFeatures);
+          other.aiFeatures == this.aiFeatures &&
+          other.mealReminders == this.mealReminders &&
+          other.burnReminderMinutes == this.burnReminderMinutes);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -378,6 +467,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int?> calorieGoal;
   final Value<int?> reminderMinutes;
   final Value<bool> aiFeatures;
+  final Value<bool> mealReminders;
+  final Value<int?> burnReminderMinutes;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -386,6 +477,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.calorieGoal = const Value.absent(),
     this.reminderMinutes = const Value.absent(),
     this.aiFeatures = const Value.absent(),
+    this.mealReminders = const Value.absent(),
+    this.burnReminderMinutes = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -395,6 +488,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.calorieGoal = const Value.absent(),
     this.reminderMinutes = const Value.absent(),
     this.aiFeatures = const Value.absent(),
+    this.mealReminders = const Value.absent(),
+    this.burnReminderMinutes = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -404,6 +499,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<int>? calorieGoal,
     Expression<int>? reminderMinutes,
     Expression<bool>? aiFeatures,
+    Expression<bool>? mealReminders,
+    Expression<int>? burnReminderMinutes,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -413,6 +510,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (calorieGoal != null) 'calorie_goal': calorieGoal,
       if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
       if (aiFeatures != null) 'ai_features': aiFeatures,
+      if (mealReminders != null) 'meal_reminders': mealReminders,
+      if (burnReminderMinutes != null)
+        'burn_reminder_minutes': burnReminderMinutes,
     });
   }
 
@@ -424,6 +524,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<int?>? calorieGoal,
     Value<int?>? reminderMinutes,
     Value<bool>? aiFeatures,
+    Value<bool>? mealReminders,
+    Value<int?>? burnReminderMinutes,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -433,6 +535,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       calorieGoal: calorieGoal ?? this.calorieGoal,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       aiFeatures: aiFeatures ?? this.aiFeatures,
+      mealReminders: mealReminders ?? this.mealReminders,
+      burnReminderMinutes: burnReminderMinutes ?? this.burnReminderMinutes,
     );
   }
 
@@ -460,6 +564,12 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (aiFeatures.present) {
       map['ai_features'] = Variable<bool>(aiFeatures.value);
     }
+    if (mealReminders.present) {
+      map['meal_reminders'] = Variable<bool>(mealReminders.value);
+    }
+    if (burnReminderMinutes.present) {
+      map['burn_reminder_minutes'] = Variable<int>(burnReminderMinutes.value);
+    }
     return map;
   }
 
@@ -472,7 +582,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('weightGoalKg: $weightGoalKg, ')
           ..write('calorieGoal: $calorieGoal, ')
           ..write('reminderMinutes: $reminderMinutes, ')
-          ..write('aiFeatures: $aiFeatures')
+          ..write('aiFeatures: $aiFeatures, ')
+          ..write('mealReminders: $mealReminders, ')
+          ..write('burnReminderMinutes: $burnReminderMinutes')
           ..write(')'))
         .toString();
   }
@@ -3841,6 +3953,254 @@ class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
   }
 }
 
+class $MealTimesTable extends MealTimes
+    with TableInfo<$MealTimesTable, MealTimeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MealTimesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, kind, minutes];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'meal_times';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MealTimeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_minutesMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MealTimeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MealTimeRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      )!,
+    );
+  }
+
+  @override
+  $MealTimesTable createAlias(String alias) {
+    return $MealTimesTable(attachedDatabase, alias);
+  }
+}
+
+class MealTimeRow extends DataClass implements Insertable<MealTimeRow> {
+  final int id;
+  final String kind;
+  final int minutes;
+  const MealTimeRow({
+    required this.id,
+    required this.kind,
+    required this.minutes,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kind'] = Variable<String>(kind);
+    map['minutes'] = Variable<int>(minutes);
+    return map;
+  }
+
+  MealTimesCompanion toCompanion(bool nullToAbsent) {
+    return MealTimesCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      minutes: Value(minutes),
+    );
+  }
+
+  factory MealTimeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MealTimeRow(
+      id: serializer.fromJson<int>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      minutes: serializer.fromJson<int>(json['minutes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kind': serializer.toJson<String>(kind),
+      'minutes': serializer.toJson<int>(minutes),
+    };
+  }
+
+  MealTimeRow copyWith({int? id, String? kind, int? minutes}) => MealTimeRow(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    minutes: minutes ?? this.minutes,
+  );
+  MealTimeRow copyWithCompanion(MealTimesCompanion data) {
+    return MealTimeRow(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealTimeRow(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('minutes: $minutes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, kind, minutes);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MealTimeRow &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.minutes == this.minutes);
+}
+
+class MealTimesCompanion extends UpdateCompanion<MealTimeRow> {
+  final Value<int> id;
+  final Value<String> kind;
+  final Value<int> minutes;
+  const MealTimesCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.minutes = const Value.absent(),
+  });
+  MealTimesCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    required int minutes,
+  }) : kind = Value(kind),
+       minutes = Value(minutes);
+  static Insertable<MealTimeRow> custom({
+    Expression<int>? id,
+    Expression<String>? kind,
+    Expression<int>? minutes,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (minutes != null) 'minutes': minutes,
+    });
+  }
+
+  MealTimesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? kind,
+    Value<int>? minutes,
+  }) {
+    return MealTimesCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      minutes: minutes ?? this.minutes,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealTimesCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('minutes: $minutes')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3859,6 +4219,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $CaloriesTable calories = $CaloriesTable(this);
   late final $ProfilesTable profiles = $ProfilesTable(this);
+  late final $MealTimesTable mealTimes = $MealTimesTable(this);
   late final Index workoutsByDay = Index(
     'workouts_by_day',
     'CREATE INDEX workouts_by_day ON workouts (day)',
@@ -3882,6 +4243,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     customExercises,
     calories,
     profiles,
+    mealTimes,
     workoutsByDay,
     workoutsByTemplate,
   ];
@@ -3920,6 +4282,8 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int?> calorieGoal,
       Value<int?> reminderMinutes,
       Value<bool> aiFeatures,
+      Value<bool> mealReminders,
+      Value<int?> burnReminderMinutes,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -3930,6 +4294,8 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int?> calorieGoal,
       Value<int?> reminderMinutes,
       Value<bool> aiFeatures,
+      Value<bool> mealReminders,
+      Value<int?> burnReminderMinutes,
     });
 
 class $$SettingsTableFilterComposer
@@ -3973,6 +4339,16 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<bool> get aiFeatures => $composableBuilder(
     column: $table.aiFeatures,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get mealReminders => $composableBuilder(
+    column: $table.mealReminders,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get burnReminderMinutes => $composableBuilder(
+    column: $table.burnReminderMinutes,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4020,6 +4396,16 @@ class $$SettingsTableOrderingComposer
     column: $table.aiFeatures,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get mealReminders => $composableBuilder(
+    column: $table.mealReminders,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get burnReminderMinutes => $composableBuilder(
+    column: $table.burnReminderMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -4057,6 +4443,16 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get aiFeatures => $composableBuilder(
     column: $table.aiFeatures,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get mealReminders => $composableBuilder(
+    column: $table.mealReminders,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get burnReminderMinutes => $composableBuilder(
+    column: $table.burnReminderMinutes,
     builder: (column) => column,
   );
 }
@@ -4099,6 +4495,8 @@ class $$SettingsTableTableManager
                 Value<int?> calorieGoal = const Value.absent(),
                 Value<int?> reminderMinutes = const Value.absent(),
                 Value<bool> aiFeatures = const Value.absent(),
+                Value<bool> mealReminders = const Value.absent(),
+                Value<int?> burnReminderMinutes = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -4107,6 +4505,8 @@ class $$SettingsTableTableManager
                 calorieGoal: calorieGoal,
                 reminderMinutes: reminderMinutes,
                 aiFeatures: aiFeatures,
+                mealReminders: mealReminders,
+                burnReminderMinutes: burnReminderMinutes,
               ),
           createCompanionCallback:
               ({
@@ -4117,6 +4517,8 @@ class $$SettingsTableTableManager
                 Value<int?> calorieGoal = const Value.absent(),
                 Value<int?> reminderMinutes = const Value.absent(),
                 Value<bool> aiFeatures = const Value.absent(),
+                Value<bool> mealReminders = const Value.absent(),
+                Value<int?> burnReminderMinutes = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -4125,6 +4527,8 @@ class $$SettingsTableTableManager
                 calorieGoal: calorieGoal,
                 reminderMinutes: reminderMinutes,
                 aiFeatures: aiFeatures,
+                mealReminders: mealReminders,
+                burnReminderMinutes: burnReminderMinutes,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6705,6 +7109,167 @@ typedef $$ProfilesTableProcessedTableManager =
       ProfileRow,
       PrefetchHooks Function()
     >;
+typedef $$MealTimesTableCreateCompanionBuilder =
+    MealTimesCompanion Function({
+      Value<int> id,
+      required String kind,
+      required int minutes,
+    });
+typedef $$MealTimesTableUpdateCompanionBuilder =
+    MealTimesCompanion Function({
+      Value<int> id,
+      Value<String> kind,
+      Value<int> minutes,
+    });
+
+class $$MealTimesTableFilterComposer
+    extends Composer<_$AppDatabase, $MealTimesTable> {
+  $$MealTimesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MealTimesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MealTimesTable> {
+  $$MealTimesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MealTimesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MealTimesTable> {
+  $$MealTimesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+}
+
+class $$MealTimesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MealTimesTable,
+          MealTimeRow,
+          $$MealTimesTableFilterComposer,
+          $$MealTimesTableOrderingComposer,
+          $$MealTimesTableAnnotationComposer,
+          $$MealTimesTableCreateCompanionBuilder,
+          $$MealTimesTableUpdateCompanionBuilder,
+          (
+            MealTimeRow,
+            BaseReferences<_$AppDatabase, $MealTimesTable, MealTimeRow>,
+          ),
+          MealTimeRow,
+          PrefetchHooks Function()
+        > {
+  $$MealTimesTableTableManager(_$AppDatabase db, $MealTimesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MealTimesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MealTimesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MealTimesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> minutes = const Value.absent(),
+              }) => MealTimesCompanion(id: id, kind: kind, minutes: minutes),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String kind,
+                required int minutes,
+              }) => MealTimesCompanion.insert(
+                id: id,
+                kind: kind,
+                minutes: minutes,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MealTimesTable, MealTimeRow>(table),
+                  BaseReferences<_$AppDatabase, $MealTimesTable, MealTimeRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MealTimesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MealTimesTable,
+      MealTimeRow,
+      $$MealTimesTableFilterComposer,
+      $$MealTimesTableOrderingComposer,
+      $$MealTimesTableAnnotationComposer,
+      $$MealTimesTableCreateCompanionBuilder,
+      $$MealTimesTableUpdateCompanionBuilder,
+      (
+        MealTimeRow,
+        BaseReferences<_$AppDatabase, $MealTimesTable, MealTimeRow>,
+      ),
+      MealTimeRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6729,4 +7294,6 @@ class $AppDatabaseManager {
       $$CaloriesTableTableManager(_db, _db.calories);
   $$ProfilesTableTableManager get profiles =>
       $$ProfilesTableTableManager(_db, _db.profiles);
+  $$MealTimesTableTableManager get mealTimes =>
+      $$MealTimesTableTableManager(_db, _db.mealTimes);
 }
