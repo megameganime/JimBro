@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/workout_score.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
+import 'package:jim_bro/widgets/score_badge.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/workout_calendar.dart';
 
@@ -28,6 +30,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   List<WorkoutInstance> _instances = [];
   // what was done last time, by workout instance id
   Map<String, List<Exercise>> _previousExercises = {};
+  // what the scores are compared to, by workout instance id
+  Map<String, ({List<Exercise> exercises, int? workoutScore})> _comparisons = {};
   List<String> _usedNames = [];
   // the user's own templates, followed by the built-in ones
   List<WorkoutTemplate> _templates = builtInTemplates;
@@ -46,11 +50,20 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     final usedNames = await StorageService.getUsedExerciseNames();
-    // finished workouts no longer show what was done last time
-    final previousExercises = {
-      for (final inst in instances.where((inst) => !inst.isFinished))
-        inst.id: await StorageService.getPreviousExercises(templateId: inst.templateId, before: inst.date),
-    };
+    final previousExercises = <String, List<Exercise>>{};
+    final comparisons = <String, ({List<Exercise> exercises, int? workoutScore})>{};
+    for (final inst in instances) {
+      final previous = await StorageService.getPreviousExercises(templateId: inst.templateId, before: inst.date);
+      // finished workouts no longer show what was done last time, only how they compare
+      if (!inst.isFinished) previousExercises[inst.id] = previous;
+      final names = inst.exercises.map((exercise) => exercise.name);
+      final previousWorkout = await StorageService.getPreviousWorkout(templateId: inst.templateId, before: inst.date);
+      comparisons[inst.id] = (
+        // the same template first, then any other workout
+        exercises: [...previous, ...await StorageService.getEarlierExercises(names: names, before: inst.date)],
+        workoutScore: previousWorkout == null ? null : scoreWorkout(previousWorkout, unit),
+      );
+    }
     if (!mounted) return;
     setState(() {
       _unit = unit;
@@ -58,6 +71,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       _library = library;
       _instances = instances;
       _previousExercises = previousExercises;
+      _comparisons = comparisons;
       _usedNames = usedNames;
     });
   }
@@ -500,6 +514,9 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       loggedTotal += min(inst.exercises[i].sets.length, previousByIndex[i].length);
     }
 
+    final comparison = _comparisons[inst.id];
+    final score = scoreWorkout(inst, _unit);
+
     return GlassCard(
       padding: EdgeInsets.zero,
       child: ExpansionTile(
@@ -512,6 +529,10 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${inst.exercises.length} exercise(s)${inst.isFinished ? ' • Finished' : ''}'),
+            if (score > 0) ...[
+              const SizedBox(height: 6),
+              ScoreBadge(score: score, previous: comparison?.workoutScore, inProgress: !inst.isFinished),
+            ],
             if (previousTotal > 0) ...[
               const SizedBox(height: 10),
               GradientBar(
@@ -531,6 +552,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               final idx = i;
               final ex = inst.exercises[idx];
               final previousSets = previousByIndex[idx];
+              final lastSets = _previousSetsForExercise(ex.id, ex.name, comparison?.exercises ?? []);
+              final exerciseScore = scoreSets(ex.sets, _unit);
               return ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 title: Row(
@@ -556,6 +579,15 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (ex.target != null) _TargetText(ex.target!),
+                    if (exerciseScore > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: ScoreBadge(
+                          score: exerciseScore,
+                          previous: lastSets.isEmpty ? null : scoreSets(lastSets, _unit),
+                          inProgress: !inst.isFinished && ex.sets.length < lastSets.length,
+                        ),
+                      ),
                     if (previousSets.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       GradientBar(value: ex.sets.length / previousSets.length, height: 5, semanticLabel: '${ex.name} sets'),
