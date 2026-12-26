@@ -517,7 +517,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> deleteExercise() async {
-            final updatedExercises = inst.exercises.where((e) => e.id != ex.id).toList();
+            final updatedExercises = inst.exercises.where((e) => !identical(e, ex)).toList();
             final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
             await StorageService.saveWorkoutInstance(updatedInstance);
             await _loadAll();
@@ -560,20 +560,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
                   final updatedExercise = Exercise(id: ex.id, name: editor.nameController.text.trim().isEmpty ? ex.name : editor.nameController.text.trim(), sets: updatedSets, createdAt: ex.createdAt);
 
-                  // Replace exercise in instance by index (safer than id-match in case of duplicates)
-                  final idx = inst.exercises.indexWhere((e) => e.id == ex.id);
-                  final updatedExercises = List<Exercise>.from(inst.exercises);
-                  if (idx != -1) {
-                    updatedExercises[idx] = updatedExercise;
-                  } else {
-                    // fallback - replace first occurrence with same name, otherwise append
-                    final byName = updatedExercises.indexWhere((e) => e.name == ex.name);
-                    if (byName != -1) {
-                      updatedExercises[byName] = updatedExercise;
-                    } else {
-                      updatedExercises.add(updatedExercise);
-                    }
-                  }
+                  final updatedExercises = [for (final e in inst.exercises) identical(e, ex) ? updatedExercise : e];
 
                   final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
 
