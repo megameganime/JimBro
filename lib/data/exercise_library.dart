@@ -1,0 +1,84 @@
+import 'package:jim_bro/data/built_in_exercises.dart';
+import 'package:jim_bro/data/preset_templates.dart';
+import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/workout_models.dart';
+
+/// The built-in exercises together with the ones the user created.
+class ExerciseLibrary {
+  final List<ExerciseInfo> exercises;
+
+  ExerciseLibrary([List<ExerciseInfo> custom = const []]) : exercises = [...custom, ...builtInExercises];
+
+  /// Muscle groups in display order: the built-in ones, then the user's own.
+  late final List<String> muscles = {
+    for (final exercise in builtInExercises) exercise.muscle,
+    for (final exercise in exercises) exercise.muscle,
+  }.toList();
+
+  late final Map<String, ExerciseInfo> _byName = {
+    for (final exercise in exercises.reversed) _key(exercise.name): exercise,
+  };
+
+  static String _key(String name) => name.trim().toLowerCase();
+
+  ExerciseInfo? find(String name) => _byName[_key(name)];
+
+  /// Exercises that can take the place of [exercise] in a workout.
+  List<ExerciseInfo> alternativesFor(ExerciseInfo exercise) =>
+      (_alternatives[exercise.name] ?? const <String>{}).map(find).nonNulls.toList();
+
+  // every exercise in a template slot can replace the others in that slot
+  static final Map<String, Set<String>> _alternatives = () {
+    final result = <String, Set<String>>{};
+    for (final slot in presetTemplates.expand((template) => template.exercises)) {
+      final names = [slot.name, ...slot.alternatives];
+      for (final name in names) {
+        result.putIfAbsent(name, () => {}).addAll(names.where((other) => other != name));
+      }
+    }
+    return result;
+  }();
+
+  /// Exercises whose name or muscles contain every word of [query], optionally only those
+  /// of one [muscle] group.
+  List<ExerciseInfo> search(String query, {String? muscle}) {
+    final words = _searchable(query).split(' ').where((word) => word.isNotEmpty);
+    return exercises.where((exercise) {
+      if (muscle != null && exercise.muscle != muscle) return false;
+      final text = _searchText(exercise);
+      return words.every(text.contains);
+    }).toList();
+  }
+
+  static String _searchable(String text) => text.toLowerCase().replaceAll(RegExp('[^\\p{L}\\p{N}]+', unicode: true), ' ');
+
+  static String _searchText(ExerciseInfo exercise) {
+    final text = _searchable('${exercise.name} ${exercise.muscle} ${exercise.area ?? ''}');
+    return [
+      text,
+      // other words people search for
+      if (text.contains('db ')) 'dumbbell',
+      if (text.contains('rdl')) 'romanian deadlift',
+      if (const {'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Inner thighs'}.contains(exercise.muscle)) 'legs',
+      if (exercise.muscle == 'Biceps' || exercise.muscle == 'Triceps') 'arms',
+      if (exercise.muscle == 'Abs') 'core',
+      text.replaceAll(' ', ''), // 'pullup' finds 'pull-up'
+    ].join(' ');
+  }
+}
+
+/// The workout templates that come with the app.
+final List<WorkoutTemplate> builtInTemplates = () {
+  final library = ExerciseLibrary();
+  return [
+    for (final preset in presetTemplates)
+      WorkoutTemplate(
+        id: preset.id,
+        name: preset.name,
+        exerciseNames: [for (final slot in preset.exercises) slot.name],
+        exerciseIds: [for (final slot in preset.exercises) library.find(slot.name)!.id],
+        exerciseTargets: [for (final slot in preset.exercises) slot.target],
+        isBuiltIn: true,
+      ),
+  ];
+}();
