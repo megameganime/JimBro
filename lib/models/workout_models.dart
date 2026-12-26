@@ -66,6 +66,8 @@ class WorkoutInstance {
   final DateTime date;
   final List<Exercise> exercises;
   final DateTime createdAt;
+  // set when the user taps "Finish workout"
+  final bool finished;
 
   WorkoutInstance({
     required this.id,
@@ -73,7 +75,17 @@ class WorkoutInstance {
     required this.date,
     required this.exercises,
     DateTime? createdAt,
+    this.finished = false,
   }) : createdAt = createdAt ?? DateTime.now();
+
+  /// True once the day of the workout is over.
+  bool get isPastDay {
+    final now = DateTime.now();
+    return DateTime(date.year, date.month, date.day).isBefore(DateTime(now.year, now.month, now.day));
+  }
+
+  /// A workout is finished when the user says so, or when a new day has started.
+  bool get isFinished => finished || isPastDay;
 
   factory WorkoutInstance.create({String? templateId, required DateTime date, required List<Exercise> exercises}) {
     return WorkoutInstance(
@@ -91,6 +103,7 @@ class WorkoutInstance {
         'date': date.toIso8601String(),
         'exercises': exercises.map((e) => e.toJson()).toList(),
         'createdAt': createdAt.toIso8601String(),
+        'finished': finished,
       };
 
   factory WorkoutInstance.fromJson(Map<String, dynamic> json) {
@@ -102,6 +115,7 @@ class WorkoutInstance {
           .map((e) => Exercise.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
         createdAt: _createdAtFromJson(json['createdAt'], json['id'] as String?),
+        finished: json['finished'] as bool? ?? false,
     );
   }
 }

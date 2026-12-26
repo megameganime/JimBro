@@ -12,6 +12,8 @@ class WorkoutsPage extends StatefulWidget {
 class WorkoutsPageState extends State<WorkoutsPage> {
   DateTime _selectedDate = DateTime.now();
   List<WorkoutInstance> _instances = [];
+  // what was done last time, by workout instance id
+  Map<String, List<Exercise>> _previousExercises = {};
   List<WorkoutTemplate> _templates = [];
   bool _useLbs = false;
 
@@ -25,10 +27,17 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final useLbs = await SharedPrefsService.getUseLbs();
     final templates = await SharedPrefsService.getWorkoutTemplates();
     final instances = await SharedPrefsService.getWorkoutInstancesForDate(_selectedDate);
+    // finished workouts no longer show what was done last time
+    final previousExercises = {
+      for (final inst in instances.where((inst) => !inst.isFinished))
+        inst.id: await SharedPrefsService.getPreviousExercises(templateId: inst.templateId, before: inst.date),
+    };
+    if (!mounted) return;
     setState(() {
       _useLbs = useLbs;
       _templates = templates;
       _instances = instances;
+      _previousExercises = previousExercises;
     });
   }
 
@@ -41,8 +50,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     );
     if (d != null) {
       setState(() => _selectedDate = d);
-      final instances = await SharedPrefsService.getWorkoutInstancesForDate(d);
-      setState(() => _instances = instances);
+      await _loadAll();
     }
   }
 
@@ -55,10 +63,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final nameCtrl = TextEditingController();
     String? selectedTemplateId;
     List<ExerciseEditorState> exercises = [];
-    WorkoutInstance? latestInstance;
+    List<Exercise> previousExercises = [];
 
     await showDialog(
       context: context,
+      barrierDismissible: false, // a stray tap outside must not discard typed sets
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> loadTemplate(String id) async {
@@ -71,11 +80,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   name: t.exerciseNames[i],
                 ),
             ];
-            final previousInstance = await SharedPrefsService.getLatestWorkoutInstance(templateId: id);
+            final loadedPrevious = await SharedPrefsService.getPreviousExercises(templateId: id, before: _selectedDate);
             if (selectedTemplateId != id) return;
             setDialogState(() {
               exercises = loadedExercises;
-              latestInstance = previousInstance;
+              previousExercises = loadedPrevious;
             });
           }
 
@@ -99,7 +108,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           onChanged: (v) => setDialogState(() {
                             selectedTemplateId = v;
                             exercises = [];
-                            latestInstance = null;
+                            previousExercises = [];
                             if (v != null) loadTemplate(v);
                           }),
                           decoration: const InputDecoration(labelText: 'Load template'),
@@ -133,7 +142,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                               _templates = templates;
                               selectedTemplateId = null;
                               exercises = [];
-                              latestInstance = null;
+                              previousExercises = [];
                               nameCtrl.clear();
                             });
                           },
@@ -149,7 +158,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           return exercises[idx].buildEditor(
                             setDialogState,
                             onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                            previousSets: _previousSetsForExercise(exercises[idx].id, latestInstance),
+                            previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
                             showAddSet: selectedTemplateId != null,
                             unitLabel: _useLbs ? 'lb' : 'kg',
                           );
@@ -224,11 +233,20 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       final ee = ExerciseEditorState(id: e.id, createdAt: e.createdAt, name: e.name, existingSets: e.sets);
       return ee;
     }).toList();
+    List<Exercise> previousExercises = _previousExercises[inst.id] ?? [];
 
     await showDialog(
       context: context,
+      barrierDismissible: false, // a stray tap outside must not discard typed sets
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
+          Future<void> loadPrevious(String? id) async {
+            if (inst.isFinished) return;
+            final loadedPrevious = await SharedPrefsService.getPreviousExercises(templateId: id, before: inst.date);
+            if (!ctx.mounted || selectedTemplateId != id) return;
+            setDialogState(() => previousExercises = loadedPrevious);
+          }
+
           return AlertDialog(
             title: const Text('Edit Workout'),
             content: SingleChildScrollView(
@@ -244,10 +262,18 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     ],
                     onChanged: (v) => setDialogState(() {
                       selectedTemplateId = v;
+                      previousExercises = [];
+                      loadPrevious(v);
                       if (v != null) {
                         final t = _templates.firstWhere((tt) => tt.id == v);
                         // replace exercises with template exercise names (no sets)
-                        final replaced = t.exerciseNames.map((n) => ExerciseEditorState(name: n)).toList();
+                        final replaced = [
+                          for (var i = 0; i < t.exerciseNames.length; i++)
+                            ExerciseEditorState(
+                              id: i < t.exerciseIds.length ? t.exerciseIds[i] : null,
+                              name: t.exerciseNames[i],
+                            ),
+                        ];
                         exercises.clear();
                         exercises.addAll(replaced);
                         nameCtrl.text = t.name;
@@ -261,7 +287,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       for (var i = 0; i < exercises.length; i++)
                         (() {
                           final idx = i;
-                          return exercises[idx].buildEditor(setDialogState, onRemove: () => setDialogState(() => exercises.removeAt(idx)), unitLabel: _useLbs ? 'lb' : 'kg');
+                          return exercises[idx].buildEditor(
+                            setDialogState,
+                            onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                            previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                            unitLabel: _useLbs ? 'lb' : 'kg',
+                          );
                         })(),
                       TextButton.icon(
                         onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
@@ -300,6 +331,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     date: inst.date,
                     exercises: exList,
                     createdAt: inst.createdAt,
+                    finished: inst.finished,
                   );
 
                   await SharedPrefsService.saveWorkoutInstance(updated);
@@ -322,26 +354,44 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     return t.first.name;
   }
 
-  List<SetEntry> _previousSetsForExercise(String exerciseId, WorkoutInstance? instance) {
-    if (instance == null) return [];
-    for (final exercise in instance.exercises) {
-      if (exercise.id == exerciseId && exercise.sets.isNotEmpty) {
-        return exercise.sets;
-      }
+  /// [previous] is ordered newest first. Falls back to the name because workouts
+  /// saved by older versions may have different exercise ids than their template.
+  List<SetEntry> _previousSetsForExercise(String exerciseId, String exerciseName, List<Exercise> previous) {
+    for (final exercise in previous) {
+      if (exercise.id == exerciseId) return exercise.sets;
+    }
+    final name = exerciseName.trim().toLowerCase();
+    if (name.isEmpty) return [];
+    for (final exercise in previous) {
+      if (exercise.name.trim().toLowerCase() == name) return exercise.sets;
     }
     return [];
+  }
+
+  Future<void> _setFinished(WorkoutInstance inst, bool finished) async {
+    final updated = WorkoutInstance(
+      id: inst.id,
+      templateId: inst.templateId,
+      date: inst.date,
+      exercises: inst.exercises,
+      createdAt: inst.createdAt,
+      finished: finished,
+    );
+    await SharedPrefsService.saveWorkoutInstance(updated);
+    await _loadAll();
   }
 
   Widget _buildInstanceTile(WorkoutInstance inst) {
     return Card(
       child: ExpansionTile(
         title: Text(inst.templateId != null ? 'From template • ${inst.date.toLocal().toIso8601String().substring(0, 10)}' : inst.date.toLocal().toIso8601String().substring(0, 10)),
-        subtitle: Text('${inst.exercises.length} exercise(s)'),
+        subtitle: Text('${inst.exercises.length} exercise(s)${inst.isFinished ? ' • Finished' : ''}'),
         children: [
           for (var i = 0; i < inst.exercises.length; i++)
             (() {
               final idx = i;
               final ex = inst.exercises[idx];
+              final previousSets = _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []);
               return ListTile(
                 title: Text(ex.name),
                 trailing: IconButton(
@@ -351,6 +401,10 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (previousSets.isNotEmpty) ...[
+                      _buildPreviousSets(previousSets, _useLbs ? 'lb' : 'kg'),
+                      const SizedBox(height: 6),
+                    ],
                     for (final s in ex.sets)
                       Text('- ${s.reps} reps • ${s.weightKg.toStringAsFixed(1)} ${_useLbs ? 'lb' : 'kg'}${s.durationSeconds != null ? ' • ${s.durationSeconds}s' : ''}'),
                   ],
@@ -370,6 +424,17 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 onPressed: () => _showEditWorkoutDialog(inst),
                 child: const Text('Edit'),
               ),
+              // past days are finished automatically, so there is nothing to toggle
+              if (!inst.isPastDay)
+                inst.finished
+                    ? TextButton(
+                        onPressed: () => _setFinished(inst, false),
+                        child: const Text('Resume workout'),
+                      )
+                    : FilledButton(
+                        onPressed: () => _setFinished(inst, true),
+                        child: const Text('Finish workout'),
+                      ),
             ],
           ),
         ],
@@ -383,11 +448,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
     await showDialog(
       context: context,
+      barrierDismissible: false, // a stray tap outside must not discard typed sets
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> deleteExercise() async {
             final updatedExercises = inst.exercises.where((e) => e.id != ex.id).toList();
-            final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt);
+            final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
             await SharedPrefsService.saveWorkoutInstance(updatedInstance);
             await _loadAll();
             if (ctx.mounted) Navigator.of(ctx).pop();
@@ -400,7 +466,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // ExerciseEditorState exposes buildEditor for full UI
-                  editor.buildEditor(setDialogState, onRemove: () { deleteExercise(); }, unitLabel: _useLbs ? 'lb' : 'kg'),
+                  editor.buildEditor(
+                    setDialogState,
+                    onRemove: () { deleteExercise(); },
+                    previousSets: _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
+                    unitLabel: _useLbs ? 'lb' : 'kg',
+                  ),
                 ],
               ),
             ),
@@ -440,7 +511,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     }
                   }
 
-                  final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt);
+                  final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
 
                   await SharedPrefsService.saveWorkoutInstance(updatedInstance);
                   await _loadAll();
@@ -522,6 +593,38 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 }
 
+/// Read-only box with the sets logged last time for an exercise.
+Widget _buildPreviousSets(List<SetEntry> sets, String unitLabel) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Padding(
+        padding: EdgeInsets.only(top: 4, bottom: 4),
+        child: Text('Previous instance', style: TextStyle(color: Colors.grey, fontSize: 12)),
+      ),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade200,
+          border: Border.all(color: Colors.grey.shade400),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final set in sets)
+              Text(
+                '${set.reps} reps • ${set.weightKg.toStringAsFixed(1)} $unitLabel${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}',
+                style: TextStyle(color: Colors.grey.shade700),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
 /// helper small editors used inside dialog; kept local for simplicity
 class ExerciseEditorState {
   final String id;
@@ -565,36 +668,7 @@ class ExerciseEditorState {
                 IconButton(icon: const Icon(Icons.delete), onPressed: onRemove),
               ],
             ),
-            if (previousSets.isNotEmpty) ...[
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(top: 4, bottom: 4),
-                  child: Text('Previous instance', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                ),
-              ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  border: Border.all(color: Colors.grey.shade400),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Column(
-                  children: [
-                    for (final set in previousSets)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${set.reps} reps • ${set.weightKg.toStringAsFixed(1)} $unitLabel${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}',
-                          style: TextStyle(color: Colors.grey.shade700),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+            if (previousSets.isNotEmpty) _buildPreviousSets(previousSets, unitLabel),
             Column(
               children: [
                 for (var i = 0; i < setEditors.length; i++)

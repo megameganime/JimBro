@@ -146,29 +146,38 @@ class SharedPrefsService {
     await prefs.setStringList(_workoutTemplatesKey, list);
   }
 
-  static Future<WorkoutInstance?> getLatestWorkoutInstance({String? templateId}) async {
+  /// Exercises with logged sets from workouts of [templateId] on days before [before],
+  /// newest first. Workouts on the same day are excluded, so an unfinished workout never
+  /// hides what was done last time. Weights are returned in the user's display unit.
+  static Future<List<Exercise>> getPreviousExercises({required String? templateId, required DateTime before}) async {
+    if (templateId == null) return [];
     final prefs = await SharedPreferences.getInstance();
-    WorkoutInstance? latest;
+    final useLbs = await getUseLbs();
+    final beforeKey = _instancesKeyForDate(before);
+    // keys end in YYYY-MM-DD, so sorting them sorts by date
+    final keys = prefs.getKeys().where((key) => key.startsWith('workoutInstances_') && key.compareTo(beforeKey) < 0).toList()
+      ..sort((a, b) => b.compareTo(a));
 
-    for (final key in prefs.getKeys().where((key) => key.startsWith('workoutInstances_'))) {
-      final list = prefs.getStringList(key) ?? [];
-      for (final encoded in list) {
-        final instance = WorkoutInstance.fromJson(jsonDecode(encoded) as Map<String, dynamic>);
-        if (templateId != null && instance.templateId != templateId) continue;
-        if (latest == null || instance.createdAt.isAfter(latest.createdAt)) {
-          latest = instance;
-        }
+    final previous = <Exercise>[];
+    for (final key in keys) {
+      final instances = (prefs.getStringList(key) ?? [])
+          .map((s) => WorkoutInstance.fromJson(jsonDecode(s) as Map<String, dynamic>))
+          .where((instance) => instance.templateId == templateId)
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      for (final exercise in instances.expand((instance) => instance.exercises)) {
+        if (exercise.sets.isEmpty) continue;
+        final sets = exercise.sets
+            .map((set) => SetEntry(
+                  weightKg: useLbs ? kgToLbs(set.weightKg) : set.weightKg,
+                  reps: set.reps,
+                  durationSeconds: set.durationSeconds,
+                ))
+            .toList();
+        previous.add(Exercise(id: exercise.id, name: exercise.name, sets: sets, createdAt: exercise.createdAt));
       }
     }
-
-    if (latest == null || !(await getUseLbs())) return latest;
-    final convertedExercises = latest.exercises.map((exercise) {
-      final convertedSets = exercise.sets
-          .map((set) => SetEntry(weightKg: kgToLbs(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds))
-          .toList();
-      return Exercise(id: exercise.id, name: exercise.name, sets: convertedSets, createdAt: exercise.createdAt);
-    }).toList();
-    return WorkoutInstance(id: latest.id, templateId: latest.templateId, date: latest.date, exercises: convertedExercises, createdAt: latest.createdAt);
+    return previous;
   }
 
   /// Instances are stored per-date under key 'workoutInstances_YYYY-MM-DD'
@@ -235,7 +244,7 @@ class SharedPrefsService {
           }).toList();
           return Exercise(id: ex.id, name: ex.name, sets: convSets, createdAt: ex.createdAt);
         }).toList();
-        return WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: convExercises, createdAt: inst.createdAt);
+        return WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: convExercises, createdAt: inst.createdAt, finished: inst.finished);
       }
       return inst;
     }).toList();
