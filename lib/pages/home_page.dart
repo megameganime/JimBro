@@ -1,10 +1,10 @@
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/calories_chart.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightChart, WeightChartState;
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 class HomePage extends StatefulWidget {
@@ -16,9 +16,9 @@ class HomePage extends StatefulWidget {
 class HomePageState extends State<HomePage> with RouteAware {
   int _selectedIndex = 0;
   String _recommendation = '';
-  bool _isWeeklyView = false; // false = daily, true = weekly
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
- 
+  final GlobalKey<CaloriesChartState> _caloriesChartKey = GlobalKey<CaloriesChartState>();
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +56,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     // refresh charts when returning to Home
     _weightChartKey.currentState?.refresh();
+    _caloriesChartKey.currentState?.refresh();
     _loadRecommendation();
   }
 
@@ -65,24 +66,6 @@ class HomePageState extends State<HomePage> with RouteAware {
     // initial load/refresh (optional)
     _weightChartKey.currentState?.refresh();
   }
-
-  // Sample data for charts
-  final List<FlSpot> caloriesDataDaily = [
-    FlSpot(0, 1800),
-    FlSpot(1, 2100),
-    FlSpot(2, 1950),
-    FlSpot(3, 2300),
-    FlSpot(4, 1750),
-    FlSpot(5, 2050),
-    FlSpot(6, 2200),
-  ];
-
-  final List<FlSpot> caloriesDataWeekly = [
-    FlSpot(0, 14500),
-    FlSpot(1, 15200),
-    FlSpot(2, 14800),
-    FlSpot(3, 15800),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +175,7 @@ class HomePageState extends State<HomePage> with RouteAware {
         padding: glassPagePadding(context),
         child: Column(
           children: [
-            _buildCaloriesChart(),
+            CaloriesChart(key: _caloriesChartKey),
             const SizedBox(height: 16),
             // pass the GlobalKey so we can call refresh() from didPopNext
             WeightChart(key: _weightChartKey),
@@ -202,71 +185,6 @@ class HomePageState extends State<HomePage> with RouteAware {
             _buildRecommendations(),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildCaloriesChart() {
-    final labels = _isWeeklyView ? const ['W1', 'W2', 'W3', 'W4'] : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: SectionTitle('Calories Consumed', eyebrow: _isWeeklyView ? 'Weekly View' : 'Daily View'),
-              ),
-              Switch(
-                value: _isWeeklyView,
-                onChanged: (value) {
-                  setState(() {
-                    _isWeeklyView = value;
-                  });
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: chartHeight(context, 200),
-            child: LineChart(
-              LineChartData(
-                gridData: chartGrid(context),
-                titlesData: FlTitlesData(
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 40,
-                      minIncluded: false,
-                      maxIncluded: false,
-                      getTitlesWidget: (value, meta) => ChartLabel(value.toInt().toString()),
-                    ),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      interval: 1, // one label per data point
-                      getTitlesWidget: (value, meta) {
-                        final index = value.toInt();
-                        if (index < 0 || index >= labels.length) return const SizedBox.shrink();
-                        return SideTitleWidget(
-                          meta: meta,
-                          child: ChartLabel(labels[index]),
-                        );
-                      },
-                    ),
-                  ),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                ),
-                borderData: FlBorderData(show: false),
-                lineBarsData: [gradientChartLine(context, _isWeeklyView ? caloriesDataWeekly : caloriesDataDaily)],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
