@@ -191,6 +191,8 @@ class GlassDialog extends StatelessWidget {
     final compact = height < 420;
     final narrow = MediaQuery.sizeOf(context).width < 360;
     final side = narrow ? 16.0 : 24.0;
+    // no room to keep the buttons in view, so they scroll with the content
+    final tiny = height < MediaQuery.textScalerOf(context).scale(140);
     return AlertDialog(
       scrollable: true,
       insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 20, vertical: compact ? 6 : 24),
@@ -198,8 +200,24 @@ class GlassDialog extends StatelessWidget {
       contentPadding: EdgeInsets.fromLTRB(side, 16, side, 24),
       actionsPadding: EdgeInsets.fromLTRB(side, compact ? 4 : 0, side, compact ? 8 : 24),
       title: title,
-      content: content,
-      actions: actions,
+      // the content keeps its place in the tree, so typing isn't interrupted when the keyboard opens
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          content,
+          if (tiny)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
+                children: actions,
+              ),
+            ),
+        ],
+      ),
+      actions: tiny ? null : actions,
     );
   }
 }
