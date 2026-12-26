@@ -58,8 +58,53 @@ class $SettingsTable extends Settings
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _calorieGoalMeta = const VerificationMeta(
+    'calorieGoal',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, darkMode, useLbs, weightGoalKg];
+  late final GeneratedColumn<int> calorieGoal = GeneratedColumn<int>(
+    'calorie_goal',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderMinutesMeta = const VerificationMeta(
+    'reminderMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> reminderMinutes = GeneratedColumn<int>(
+    'reminder_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _aiFeaturesMeta = const VerificationMeta(
+    'aiFeatures',
+  );
+  @override
+  late final GeneratedColumn<bool> aiFeatures = GeneratedColumn<bool>(
+    'ai_features',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ai_features" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    darkMode,
+    useLbs,
+    weightGoalKg,
+    calorieGoal,
+    reminderMinutes,
+    aiFeatures,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -96,6 +141,30 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('calorie_goal')) {
+      context.handle(
+        _calorieGoalMeta,
+        calorieGoal.isAcceptableOrUnknown(
+          data['calorie_goal']!,
+          _calorieGoalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_minutes')) {
+      context.handle(
+        _reminderMinutesMeta,
+        reminderMinutes.isAcceptableOrUnknown(
+          data['reminder_minutes']!,
+          _reminderMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ai_features')) {
+      context.handle(
+        _aiFeaturesMeta,
+        aiFeatures.isAcceptableOrUnknown(data['ai_features']!, _aiFeaturesMeta),
+      );
+    }
     return context;
   }
 
@@ -121,6 +190,18 @@ class $SettingsTable extends Settings
         DriftSqlType.double,
         data['${effectivePrefix}weight_goal_kg'],
       ),
+      calorieGoal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}calorie_goal'],
+      ),
+      reminderMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_minutes'],
+      ),
+      aiFeatures: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ai_features'],
+      )!,
     );
   }
 
@@ -135,11 +216,17 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final bool darkMode;
   final bool useLbs;
   final double? weightGoalKg;
+  final int? calorieGoal;
+  final int? reminderMinutes;
+  final bool aiFeatures;
   const SettingsRow({
     required this.id,
     required this.darkMode,
     required this.useLbs,
     this.weightGoalKg,
+    this.calorieGoal,
+    this.reminderMinutes,
+    required this.aiFeatures,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -150,6 +237,13 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     if (!nullToAbsent || weightGoalKg != null) {
       map['weight_goal_kg'] = Variable<double>(weightGoalKg);
     }
+    if (!nullToAbsent || calorieGoal != null) {
+      map['calorie_goal'] = Variable<int>(calorieGoal);
+    }
+    if (!nullToAbsent || reminderMinutes != null) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes);
+    }
+    map['ai_features'] = Variable<bool>(aiFeatures);
     return map;
   }
 
@@ -161,6 +255,13 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       weightGoalKg: weightGoalKg == null && nullToAbsent
           ? const Value.absent()
           : Value(weightGoalKg),
+      calorieGoal: calorieGoal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(calorieGoal),
+      reminderMinutes: reminderMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderMinutes),
+      aiFeatures: Value(aiFeatures),
     );
   }
 
@@ -174,6 +275,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       darkMode: serializer.fromJson<bool>(json['darkMode']),
       useLbs: serializer.fromJson<bool>(json['useLbs']),
       weightGoalKg: serializer.fromJson<double?>(json['weightGoalKg']),
+      calorieGoal: serializer.fromJson<int?>(json['calorieGoal']),
+      reminderMinutes: serializer.fromJson<int?>(json['reminderMinutes']),
+      aiFeatures: serializer.fromJson<bool>(json['aiFeatures']),
     );
   }
   @override
@@ -184,6 +288,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'darkMode': serializer.toJson<bool>(darkMode),
       'useLbs': serializer.toJson<bool>(useLbs),
       'weightGoalKg': serializer.toJson<double?>(weightGoalKg),
+      'calorieGoal': serializer.toJson<int?>(calorieGoal),
+      'reminderMinutes': serializer.toJson<int?>(reminderMinutes),
+      'aiFeatures': serializer.toJson<bool>(aiFeatures),
     };
   }
 
@@ -192,11 +299,19 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     bool? darkMode,
     bool? useLbs,
     Value<double?> weightGoalKg = const Value.absent(),
+    Value<int?> calorieGoal = const Value.absent(),
+    Value<int?> reminderMinutes = const Value.absent(),
+    bool? aiFeatures,
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
     useLbs: useLbs ?? this.useLbs,
     weightGoalKg: weightGoalKg.present ? weightGoalKg.value : this.weightGoalKg,
+    calorieGoal: calorieGoal.present ? calorieGoal.value : this.calorieGoal,
+    reminderMinutes: reminderMinutes.present
+        ? reminderMinutes.value
+        : this.reminderMinutes,
+    aiFeatures: aiFeatures ?? this.aiFeatures,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -206,6 +321,15 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       weightGoalKg: data.weightGoalKg.present
           ? data.weightGoalKg.value
           : this.weightGoalKg,
+      calorieGoal: data.calorieGoal.present
+          ? data.calorieGoal.value
+          : this.calorieGoal,
+      reminderMinutes: data.reminderMinutes.present
+          ? data.reminderMinutes.value
+          : this.reminderMinutes,
+      aiFeatures: data.aiFeatures.present
+          ? data.aiFeatures.value
+          : this.aiFeatures,
     );
   }
 
@@ -215,13 +339,24 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('id: $id, ')
           ..write('darkMode: $darkMode, ')
           ..write('useLbs: $useLbs, ')
-          ..write('weightGoalKg: $weightGoalKg')
+          ..write('weightGoalKg: $weightGoalKg, ')
+          ..write('calorieGoal: $calorieGoal, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('aiFeatures: $aiFeatures')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, darkMode, useLbs, weightGoalKg);
+  int get hashCode => Object.hash(
+    id,
+    darkMode,
+    useLbs,
+    weightGoalKg,
+    calorieGoal,
+    reminderMinutes,
+    aiFeatures,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -229,7 +364,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.id == this.id &&
           other.darkMode == this.darkMode &&
           other.useLbs == this.useLbs &&
-          other.weightGoalKg == this.weightGoalKg);
+          other.weightGoalKg == this.weightGoalKg &&
+          other.calorieGoal == this.calorieGoal &&
+          other.reminderMinutes == this.reminderMinutes &&
+          other.aiFeatures == this.aiFeatures);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -237,29 +375,44 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<bool> darkMode;
   final Value<bool> useLbs;
   final Value<double?> weightGoalKg;
+  final Value<int?> calorieGoal;
+  final Value<int?> reminderMinutes;
+  final Value<bool> aiFeatures;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
     this.useLbs = const Value.absent(),
     this.weightGoalKg = const Value.absent(),
+    this.calorieGoal = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.aiFeatures = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
     this.useLbs = const Value.absent(),
     this.weightGoalKg = const Value.absent(),
+    this.calorieGoal = const Value.absent(),
+    this.reminderMinutes = const Value.absent(),
+    this.aiFeatures = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<bool>? darkMode,
     Expression<bool>? useLbs,
     Expression<double>? weightGoalKg,
+    Expression<int>? calorieGoal,
+    Expression<int>? reminderMinutes,
+    Expression<bool>? aiFeatures,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (darkMode != null) 'dark_mode': darkMode,
       if (useLbs != null) 'use_lbs': useLbs,
       if (weightGoalKg != null) 'weight_goal_kg': weightGoalKg,
+      if (calorieGoal != null) 'calorie_goal': calorieGoal,
+      if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
+      if (aiFeatures != null) 'ai_features': aiFeatures,
     });
   }
 
@@ -268,12 +421,18 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<bool>? darkMode,
     Value<bool>? useLbs,
     Value<double?>? weightGoalKg,
+    Value<int?>? calorieGoal,
+    Value<int?>? reminderMinutes,
+    Value<bool>? aiFeatures,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
       darkMode: darkMode ?? this.darkMode,
       useLbs: useLbs ?? this.useLbs,
       weightGoalKg: weightGoalKg ?? this.weightGoalKg,
+      calorieGoal: calorieGoal ?? this.calorieGoal,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+      aiFeatures: aiFeatures ?? this.aiFeatures,
     );
   }
 
@@ -292,6 +451,15 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (weightGoalKg.present) {
       map['weight_goal_kg'] = Variable<double>(weightGoalKg.value);
     }
+    if (calorieGoal.present) {
+      map['calorie_goal'] = Variable<int>(calorieGoal.value);
+    }
+    if (reminderMinutes.present) {
+      map['reminder_minutes'] = Variable<int>(reminderMinutes.value);
+    }
+    if (aiFeatures.present) {
+      map['ai_features'] = Variable<bool>(aiFeatures.value);
+    }
     return map;
   }
 
@@ -301,7 +469,10 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('id: $id, ')
           ..write('darkMode: $darkMode, ')
           ..write('useLbs: $useLbs, ')
-          ..write('weightGoalKg: $weightGoalKg')
+          ..write('weightGoalKg: $weightGoalKg, ')
+          ..write('calorieGoal: $calorieGoal, ')
+          ..write('reminderMinutes: $reminderMinutes, ')
+          ..write('aiFeatures: $aiFeatures')
           ..write(')'))
         .toString();
   }
@@ -2711,6 +2882,965 @@ class CustomExercisesCompanion extends UpdateCompanion<CustomExerciseRow> {
   }
 }
 
+class $CaloriesTable extends Calories
+    with TableInfo<$CaloriesTable, CaloriesRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CaloriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kcalMeta = const VerificationMeta('kcal');
+  @override
+  late final GeneratedColumn<int> kcal = GeneratedColumn<int>(
+    'kcal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, kcal];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'calories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CaloriesRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('kcal')) {
+      context.handle(
+        _kcalMeta,
+        kcal.isAcceptableOrUnknown(data['kcal']!, _kcalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kcalMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  CaloriesRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CaloriesRow(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      kcal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}kcal'],
+      )!,
+    );
+  }
+
+  @override
+  $CaloriesTable createAlias(String alias) {
+    return $CaloriesTable(attachedDatabase, alias);
+  }
+}
+
+class CaloriesRow extends DataClass implements Insertable<CaloriesRow> {
+  final String day;
+  final int kcal;
+  const CaloriesRow({required this.day, required this.kcal});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['kcal'] = Variable<int>(kcal);
+    return map;
+  }
+
+  CaloriesCompanion toCompanion(bool nullToAbsent) {
+    return CaloriesCompanion(day: Value(day), kcal: Value(kcal));
+  }
+
+  factory CaloriesRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CaloriesRow(
+      day: serializer.fromJson<String>(json['day']),
+      kcal: serializer.fromJson<int>(json['kcal']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'kcal': serializer.toJson<int>(kcal),
+    };
+  }
+
+  CaloriesRow copyWith({String? day, int? kcal}) =>
+      CaloriesRow(day: day ?? this.day, kcal: kcal ?? this.kcal);
+  CaloriesRow copyWithCompanion(CaloriesCompanion data) {
+    return CaloriesRow(
+      day: data.day.present ? data.day.value : this.day,
+      kcal: data.kcal.present ? data.kcal.value : this.kcal,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CaloriesRow(')
+          ..write('day: $day, ')
+          ..write('kcal: $kcal')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, kcal);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CaloriesRow &&
+          other.day == this.day &&
+          other.kcal == this.kcal);
+}
+
+class CaloriesCompanion extends UpdateCompanion<CaloriesRow> {
+  final Value<String> day;
+  final Value<int> kcal;
+  final Value<int> rowid;
+  const CaloriesCompanion({
+    this.day = const Value.absent(),
+    this.kcal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CaloriesCompanion.insert({
+    required String day,
+    required int kcal,
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       kcal = Value(kcal);
+  static Insertable<CaloriesRow> custom({
+    Expression<String>? day,
+    Expression<int>? kcal,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (kcal != null) 'kcal': kcal,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CaloriesCompanion copyWith({
+    Value<String>? day,
+    Value<int>? kcal,
+    Value<int>? rowid,
+  }) {
+    return CaloriesCompanion(
+      day: day ?? this.day,
+      kcal: kcal ?? this.kcal,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (kcal.present) {
+      map['kcal'] = Variable<int>(kcal.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CaloriesCompanion(')
+          ..write('day: $day, ')
+          ..write('kcal: $kcal, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProfilesTable extends Profiles
+    with TableInfo<$ProfilesTable, ProfileRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProfilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _birthDayMeta = const VerificationMeta(
+    'birthDay',
+  );
+  @override
+  late final GeneratedColumn<String> birthDay = GeneratedColumn<String>(
+    'birth_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _genderMeta = const VerificationMeta('gender');
+  @override
+  late final GeneratedColumn<String> gender = GeneratedColumn<String>(
+    'gender',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _heightCmMeta = const VerificationMeta(
+    'heightCm',
+  );
+  @override
+  late final GeneratedColumn<double> heightCm = GeneratedColumn<double>(
+    'height_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _neckCmMeta = const VerificationMeta('neckCm');
+  @override
+  late final GeneratedColumn<double> neckCm = GeneratedColumn<double>(
+    'neck_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _chestCmMeta = const VerificationMeta(
+    'chestCm',
+  );
+  @override
+  late final GeneratedColumn<double> chestCm = GeneratedColumn<double>(
+    'chest_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _waistCmMeta = const VerificationMeta(
+    'waistCm',
+  );
+  @override
+  late final GeneratedColumn<double> waistCm = GeneratedColumn<double>(
+    'waist_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _hipsCmMeta = const VerificationMeta('hipsCm');
+  @override
+  late final GeneratedColumn<double> hipsCm = GeneratedColumn<double>(
+    'hips_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _armCmMeta = const VerificationMeta('armCm');
+  @override
+  late final GeneratedColumn<double> armCm = GeneratedColumn<double>(
+    'arm_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _thighCmMeta = const VerificationMeta(
+    'thighCm',
+  );
+  @override
+  late final GeneratedColumn<double> thighCm = GeneratedColumn<double>(
+    'thigh_cm',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyFatPercentMeta = const VerificationMeta(
+    'bodyFatPercent',
+  );
+  @override
+  late final GeneratedColumn<double> bodyFatPercent = GeneratedColumn<double>(
+    'body_fat_percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _activityMeta = const VerificationMeta(
+    'activity',
+  );
+  @override
+  late final GeneratedColumn<String> activity = GeneratedColumn<String>(
+    'activity',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _trainingMeta = const VerificationMeta(
+    'training',
+  );
+  @override
+  late final GeneratedColumn<String> training = GeneratedColumn<String>(
+    'training',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    birthDay,
+    gender,
+    heightCm,
+    neckCm,
+    chestCm,
+    waistCm,
+    hipsCm,
+    armCm,
+    thighCm,
+    bodyFatPercent,
+    activity,
+    training,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProfileRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('birth_day')) {
+      context.handle(
+        _birthDayMeta,
+        birthDay.isAcceptableOrUnknown(data['birth_day']!, _birthDayMeta),
+      );
+    }
+    if (data.containsKey('gender')) {
+      context.handle(
+        _genderMeta,
+        gender.isAcceptableOrUnknown(data['gender']!, _genderMeta),
+      );
+    }
+    if (data.containsKey('height_cm')) {
+      context.handle(
+        _heightCmMeta,
+        heightCm.isAcceptableOrUnknown(data['height_cm']!, _heightCmMeta),
+      );
+    }
+    if (data.containsKey('neck_cm')) {
+      context.handle(
+        _neckCmMeta,
+        neckCm.isAcceptableOrUnknown(data['neck_cm']!, _neckCmMeta),
+      );
+    }
+    if (data.containsKey('chest_cm')) {
+      context.handle(
+        _chestCmMeta,
+        chestCm.isAcceptableOrUnknown(data['chest_cm']!, _chestCmMeta),
+      );
+    }
+    if (data.containsKey('waist_cm')) {
+      context.handle(
+        _waistCmMeta,
+        waistCm.isAcceptableOrUnknown(data['waist_cm']!, _waistCmMeta),
+      );
+    }
+    if (data.containsKey('hips_cm')) {
+      context.handle(
+        _hipsCmMeta,
+        hipsCm.isAcceptableOrUnknown(data['hips_cm']!, _hipsCmMeta),
+      );
+    }
+    if (data.containsKey('arm_cm')) {
+      context.handle(
+        _armCmMeta,
+        armCm.isAcceptableOrUnknown(data['arm_cm']!, _armCmMeta),
+      );
+    }
+    if (data.containsKey('thigh_cm')) {
+      context.handle(
+        _thighCmMeta,
+        thighCm.isAcceptableOrUnknown(data['thigh_cm']!, _thighCmMeta),
+      );
+    }
+    if (data.containsKey('body_fat_percent')) {
+      context.handle(
+        _bodyFatPercentMeta,
+        bodyFatPercent.isAcceptableOrUnknown(
+          data['body_fat_percent']!,
+          _bodyFatPercentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('activity')) {
+      context.handle(
+        _activityMeta,
+        activity.isAcceptableOrUnknown(data['activity']!, _activityMeta),
+      );
+    }
+    if (data.containsKey('training')) {
+      context.handle(
+        _trainingMeta,
+        training.isAcceptableOrUnknown(data['training']!, _trainingMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProfileRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProfileRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      birthDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}birth_day'],
+      ),
+      gender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gender'],
+      ),
+      heightCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}height_cm'],
+      ),
+      neckCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}neck_cm'],
+      ),
+      chestCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}chest_cm'],
+      ),
+      waistCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}waist_cm'],
+      ),
+      hipsCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}hips_cm'],
+      ),
+      armCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}arm_cm'],
+      ),
+      thighCm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}thigh_cm'],
+      ),
+      bodyFatPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}body_fat_percent'],
+      ),
+      activity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activity'],
+      ),
+      training: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}training'],
+      ),
+    );
+  }
+
+  @override
+  $ProfilesTable createAlias(String alias) {
+    return $ProfilesTable(attachedDatabase, alias);
+  }
+}
+
+class ProfileRow extends DataClass implements Insertable<ProfileRow> {
+  final int id;
+  final String? birthDay;
+  final String? gender;
+  final double? heightCm;
+  final double? neckCm;
+  final double? chestCm;
+  final double? waistCm;
+  final double? hipsCm;
+  final double? armCm;
+  final double? thighCm;
+  final double? bodyFatPercent;
+  final String? activity;
+  final String? training;
+  const ProfileRow({
+    required this.id,
+    this.birthDay,
+    this.gender,
+    this.heightCm,
+    this.neckCm,
+    this.chestCm,
+    this.waistCm,
+    this.hipsCm,
+    this.armCm,
+    this.thighCm,
+    this.bodyFatPercent,
+    this.activity,
+    this.training,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || birthDay != null) {
+      map['birth_day'] = Variable<String>(birthDay);
+    }
+    if (!nullToAbsent || gender != null) {
+      map['gender'] = Variable<String>(gender);
+    }
+    if (!nullToAbsent || heightCm != null) {
+      map['height_cm'] = Variable<double>(heightCm);
+    }
+    if (!nullToAbsent || neckCm != null) {
+      map['neck_cm'] = Variable<double>(neckCm);
+    }
+    if (!nullToAbsent || chestCm != null) {
+      map['chest_cm'] = Variable<double>(chestCm);
+    }
+    if (!nullToAbsent || waistCm != null) {
+      map['waist_cm'] = Variable<double>(waistCm);
+    }
+    if (!nullToAbsent || hipsCm != null) {
+      map['hips_cm'] = Variable<double>(hipsCm);
+    }
+    if (!nullToAbsent || armCm != null) {
+      map['arm_cm'] = Variable<double>(armCm);
+    }
+    if (!nullToAbsent || thighCm != null) {
+      map['thigh_cm'] = Variable<double>(thighCm);
+    }
+    if (!nullToAbsent || bodyFatPercent != null) {
+      map['body_fat_percent'] = Variable<double>(bodyFatPercent);
+    }
+    if (!nullToAbsent || activity != null) {
+      map['activity'] = Variable<String>(activity);
+    }
+    if (!nullToAbsent || training != null) {
+      map['training'] = Variable<String>(training);
+    }
+    return map;
+  }
+
+  ProfilesCompanion toCompanion(bool nullToAbsent) {
+    return ProfilesCompanion(
+      id: Value(id),
+      birthDay: birthDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(birthDay),
+      gender: gender == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gender),
+      heightCm: heightCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(heightCm),
+      neckCm: neckCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(neckCm),
+      chestCm: chestCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chestCm),
+      waistCm: waistCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(waistCm),
+      hipsCm: hipsCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hipsCm),
+      armCm: armCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(armCm),
+      thighCm: thighCm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(thighCm),
+      bodyFatPercent: bodyFatPercent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyFatPercent),
+      activity: activity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(activity),
+      training: training == null && nullToAbsent
+          ? const Value.absent()
+          : Value(training),
+    );
+  }
+
+  factory ProfileRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProfileRow(
+      id: serializer.fromJson<int>(json['id']),
+      birthDay: serializer.fromJson<String?>(json['birthDay']),
+      gender: serializer.fromJson<String?>(json['gender']),
+      heightCm: serializer.fromJson<double?>(json['heightCm']),
+      neckCm: serializer.fromJson<double?>(json['neckCm']),
+      chestCm: serializer.fromJson<double?>(json['chestCm']),
+      waistCm: serializer.fromJson<double?>(json['waistCm']),
+      hipsCm: serializer.fromJson<double?>(json['hipsCm']),
+      armCm: serializer.fromJson<double?>(json['armCm']),
+      thighCm: serializer.fromJson<double?>(json['thighCm']),
+      bodyFatPercent: serializer.fromJson<double?>(json['bodyFatPercent']),
+      activity: serializer.fromJson<String?>(json['activity']),
+      training: serializer.fromJson<String?>(json['training']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'birthDay': serializer.toJson<String?>(birthDay),
+      'gender': serializer.toJson<String?>(gender),
+      'heightCm': serializer.toJson<double?>(heightCm),
+      'neckCm': serializer.toJson<double?>(neckCm),
+      'chestCm': serializer.toJson<double?>(chestCm),
+      'waistCm': serializer.toJson<double?>(waistCm),
+      'hipsCm': serializer.toJson<double?>(hipsCm),
+      'armCm': serializer.toJson<double?>(armCm),
+      'thighCm': serializer.toJson<double?>(thighCm),
+      'bodyFatPercent': serializer.toJson<double?>(bodyFatPercent),
+      'activity': serializer.toJson<String?>(activity),
+      'training': serializer.toJson<String?>(training),
+    };
+  }
+
+  ProfileRow copyWith({
+    int? id,
+    Value<String?> birthDay = const Value.absent(),
+    Value<String?> gender = const Value.absent(),
+    Value<double?> heightCm = const Value.absent(),
+    Value<double?> neckCm = const Value.absent(),
+    Value<double?> chestCm = const Value.absent(),
+    Value<double?> waistCm = const Value.absent(),
+    Value<double?> hipsCm = const Value.absent(),
+    Value<double?> armCm = const Value.absent(),
+    Value<double?> thighCm = const Value.absent(),
+    Value<double?> bodyFatPercent = const Value.absent(),
+    Value<String?> activity = const Value.absent(),
+    Value<String?> training = const Value.absent(),
+  }) => ProfileRow(
+    id: id ?? this.id,
+    birthDay: birthDay.present ? birthDay.value : this.birthDay,
+    gender: gender.present ? gender.value : this.gender,
+    heightCm: heightCm.present ? heightCm.value : this.heightCm,
+    neckCm: neckCm.present ? neckCm.value : this.neckCm,
+    chestCm: chestCm.present ? chestCm.value : this.chestCm,
+    waistCm: waistCm.present ? waistCm.value : this.waistCm,
+    hipsCm: hipsCm.present ? hipsCm.value : this.hipsCm,
+    armCm: armCm.present ? armCm.value : this.armCm,
+    thighCm: thighCm.present ? thighCm.value : this.thighCm,
+    bodyFatPercent: bodyFatPercent.present
+        ? bodyFatPercent.value
+        : this.bodyFatPercent,
+    activity: activity.present ? activity.value : this.activity,
+    training: training.present ? training.value : this.training,
+  );
+  ProfileRow copyWithCompanion(ProfilesCompanion data) {
+    return ProfileRow(
+      id: data.id.present ? data.id.value : this.id,
+      birthDay: data.birthDay.present ? data.birthDay.value : this.birthDay,
+      gender: data.gender.present ? data.gender.value : this.gender,
+      heightCm: data.heightCm.present ? data.heightCm.value : this.heightCm,
+      neckCm: data.neckCm.present ? data.neckCm.value : this.neckCm,
+      chestCm: data.chestCm.present ? data.chestCm.value : this.chestCm,
+      waistCm: data.waistCm.present ? data.waistCm.value : this.waistCm,
+      hipsCm: data.hipsCm.present ? data.hipsCm.value : this.hipsCm,
+      armCm: data.armCm.present ? data.armCm.value : this.armCm,
+      thighCm: data.thighCm.present ? data.thighCm.value : this.thighCm,
+      bodyFatPercent: data.bodyFatPercent.present
+          ? data.bodyFatPercent.value
+          : this.bodyFatPercent,
+      activity: data.activity.present ? data.activity.value : this.activity,
+      training: data.training.present ? data.training.value : this.training,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileRow(')
+          ..write('id: $id, ')
+          ..write('birthDay: $birthDay, ')
+          ..write('gender: $gender, ')
+          ..write('heightCm: $heightCm, ')
+          ..write('neckCm: $neckCm, ')
+          ..write('chestCm: $chestCm, ')
+          ..write('waistCm: $waistCm, ')
+          ..write('hipsCm: $hipsCm, ')
+          ..write('armCm: $armCm, ')
+          ..write('thighCm: $thighCm, ')
+          ..write('bodyFatPercent: $bodyFatPercent, ')
+          ..write('activity: $activity, ')
+          ..write('training: $training')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    birthDay,
+    gender,
+    heightCm,
+    neckCm,
+    chestCm,
+    waistCm,
+    hipsCm,
+    armCm,
+    thighCm,
+    bodyFatPercent,
+    activity,
+    training,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProfileRow &&
+          other.id == this.id &&
+          other.birthDay == this.birthDay &&
+          other.gender == this.gender &&
+          other.heightCm == this.heightCm &&
+          other.neckCm == this.neckCm &&
+          other.chestCm == this.chestCm &&
+          other.waistCm == this.waistCm &&
+          other.hipsCm == this.hipsCm &&
+          other.armCm == this.armCm &&
+          other.thighCm == this.thighCm &&
+          other.bodyFatPercent == this.bodyFatPercent &&
+          other.activity == this.activity &&
+          other.training == this.training);
+}
+
+class ProfilesCompanion extends UpdateCompanion<ProfileRow> {
+  final Value<int> id;
+  final Value<String?> birthDay;
+  final Value<String?> gender;
+  final Value<double?> heightCm;
+  final Value<double?> neckCm;
+  final Value<double?> chestCm;
+  final Value<double?> waistCm;
+  final Value<double?> hipsCm;
+  final Value<double?> armCm;
+  final Value<double?> thighCm;
+  final Value<double?> bodyFatPercent;
+  final Value<String?> activity;
+  final Value<String?> training;
+  const ProfilesCompanion({
+    this.id = const Value.absent(),
+    this.birthDay = const Value.absent(),
+    this.gender = const Value.absent(),
+    this.heightCm = const Value.absent(),
+    this.neckCm = const Value.absent(),
+    this.chestCm = const Value.absent(),
+    this.waistCm = const Value.absent(),
+    this.hipsCm = const Value.absent(),
+    this.armCm = const Value.absent(),
+    this.thighCm = const Value.absent(),
+    this.bodyFatPercent = const Value.absent(),
+    this.activity = const Value.absent(),
+    this.training = const Value.absent(),
+  });
+  ProfilesCompanion.insert({
+    this.id = const Value.absent(),
+    this.birthDay = const Value.absent(),
+    this.gender = const Value.absent(),
+    this.heightCm = const Value.absent(),
+    this.neckCm = const Value.absent(),
+    this.chestCm = const Value.absent(),
+    this.waistCm = const Value.absent(),
+    this.hipsCm = const Value.absent(),
+    this.armCm = const Value.absent(),
+    this.thighCm = const Value.absent(),
+    this.bodyFatPercent = const Value.absent(),
+    this.activity = const Value.absent(),
+    this.training = const Value.absent(),
+  });
+  static Insertable<ProfileRow> custom({
+    Expression<int>? id,
+    Expression<String>? birthDay,
+    Expression<String>? gender,
+    Expression<double>? heightCm,
+    Expression<double>? neckCm,
+    Expression<double>? chestCm,
+    Expression<double>? waistCm,
+    Expression<double>? hipsCm,
+    Expression<double>? armCm,
+    Expression<double>? thighCm,
+    Expression<double>? bodyFatPercent,
+    Expression<String>? activity,
+    Expression<String>? training,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (birthDay != null) 'birth_day': birthDay,
+      if (gender != null) 'gender': gender,
+      if (heightCm != null) 'height_cm': heightCm,
+      if (neckCm != null) 'neck_cm': neckCm,
+      if (chestCm != null) 'chest_cm': chestCm,
+      if (waistCm != null) 'waist_cm': waistCm,
+      if (hipsCm != null) 'hips_cm': hipsCm,
+      if (armCm != null) 'arm_cm': armCm,
+      if (thighCm != null) 'thigh_cm': thighCm,
+      if (bodyFatPercent != null) 'body_fat_percent': bodyFatPercent,
+      if (activity != null) 'activity': activity,
+      if (training != null) 'training': training,
+    });
+  }
+
+  ProfilesCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? birthDay,
+    Value<String?>? gender,
+    Value<double?>? heightCm,
+    Value<double?>? neckCm,
+    Value<double?>? chestCm,
+    Value<double?>? waistCm,
+    Value<double?>? hipsCm,
+    Value<double?>? armCm,
+    Value<double?>? thighCm,
+    Value<double?>? bodyFatPercent,
+    Value<String?>? activity,
+    Value<String?>? training,
+  }) {
+    return ProfilesCompanion(
+      id: id ?? this.id,
+      birthDay: birthDay ?? this.birthDay,
+      gender: gender ?? this.gender,
+      heightCm: heightCm ?? this.heightCm,
+      neckCm: neckCm ?? this.neckCm,
+      chestCm: chestCm ?? this.chestCm,
+      waistCm: waistCm ?? this.waistCm,
+      hipsCm: hipsCm ?? this.hipsCm,
+      armCm: armCm ?? this.armCm,
+      thighCm: thighCm ?? this.thighCm,
+      bodyFatPercent: bodyFatPercent ?? this.bodyFatPercent,
+      activity: activity ?? this.activity,
+      training: training ?? this.training,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (birthDay.present) {
+      map['birth_day'] = Variable<String>(birthDay.value);
+    }
+    if (gender.present) {
+      map['gender'] = Variable<String>(gender.value);
+    }
+    if (heightCm.present) {
+      map['height_cm'] = Variable<double>(heightCm.value);
+    }
+    if (neckCm.present) {
+      map['neck_cm'] = Variable<double>(neckCm.value);
+    }
+    if (chestCm.present) {
+      map['chest_cm'] = Variable<double>(chestCm.value);
+    }
+    if (waistCm.present) {
+      map['waist_cm'] = Variable<double>(waistCm.value);
+    }
+    if (hipsCm.present) {
+      map['hips_cm'] = Variable<double>(hipsCm.value);
+    }
+    if (armCm.present) {
+      map['arm_cm'] = Variable<double>(armCm.value);
+    }
+    if (thighCm.present) {
+      map['thigh_cm'] = Variable<double>(thighCm.value);
+    }
+    if (bodyFatPercent.present) {
+      map['body_fat_percent'] = Variable<double>(bodyFatPercent.value);
+    }
+    if (activity.present) {
+      map['activity'] = Variable<String>(activity.value);
+    }
+    if (training.present) {
+      map['training'] = Variable<String>(training.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfilesCompanion(')
+          ..write('id: $id, ')
+          ..write('birthDay: $birthDay, ')
+          ..write('gender: $gender, ')
+          ..write('heightCm: $heightCm, ')
+          ..write('neckCm: $neckCm, ')
+          ..write('chestCm: $chestCm, ')
+          ..write('waistCm: $waistCm, ')
+          ..write('hipsCm: $hipsCm, ')
+          ..write('armCm: $armCm, ')
+          ..write('thighCm: $thighCm, ')
+          ..write('bodyFatPercent: $bodyFatPercent, ')
+          ..write('activity: $activity, ')
+          ..write('training: $training')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2727,6 +3857,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CustomExercisesTable customExercises = $CustomExercisesTable(
     this,
   );
+  late final $CaloriesTable calories = $CaloriesTable(this);
+  late final $ProfilesTable profiles = $ProfilesTable(this);
   late final Index workoutsByDay = Index(
     'workouts_by_day',
     'CREATE INDEX workouts_by_day ON workouts (day)',
@@ -2748,6 +3880,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutExercises,
     workoutSets,
     customExercises,
+    calories,
+    profiles,
     workoutsByDay,
     workoutsByTemplate,
   ];
@@ -2783,6 +3917,9 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> darkMode,
       Value<bool> useLbs,
       Value<double?> weightGoalKg,
+      Value<int?> calorieGoal,
+      Value<int?> reminderMinutes,
+      Value<bool> aiFeatures,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -2790,6 +3927,9 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> darkMode,
       Value<bool> useLbs,
       Value<double?> weightGoalKg,
+      Value<int?> calorieGoal,
+      Value<int?> reminderMinutes,
+      Value<bool> aiFeatures,
     });
 
 class $$SettingsTableFilterComposer
@@ -2818,6 +3958,21 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<double> get weightGoalKg => $composableBuilder(
     column: $table.weightGoalKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get calorieGoal => $composableBuilder(
+    column: $table.calorieGoal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get aiFeatures => $composableBuilder(
+    column: $table.aiFeatures,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2850,6 +4005,21 @@ class $$SettingsTableOrderingComposer
     column: $table.weightGoalKg,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get calorieGoal => $composableBuilder(
+    column: $table.calorieGoal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get aiFeatures => $composableBuilder(
+    column: $table.aiFeatures,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -2872,6 +4042,21 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<double> get weightGoalKg => $composableBuilder(
     column: $table.weightGoalKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get calorieGoal => $composableBuilder(
+    column: $table.calorieGoal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderMinutes => $composableBuilder(
+    column: $table.reminderMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get aiFeatures => $composableBuilder(
+    column: $table.aiFeatures,
     builder: (column) => column,
   );
 }
@@ -2911,11 +4096,17 @@ class $$SettingsTableTableManager
                 Value<bool> darkMode = const Value.absent(),
                 Value<bool> useLbs = const Value.absent(),
                 Value<double?> weightGoalKg = const Value.absent(),
+                Value<int?> calorieGoal = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<bool> aiFeatures = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
                 useLbs: useLbs,
                 weightGoalKg: weightGoalKg,
+                calorieGoal: calorieGoal,
+                reminderMinutes: reminderMinutes,
+                aiFeatures: aiFeatures,
               ),
           createCompanionCallback:
               ({
@@ -2923,11 +4114,17 @@ class $$SettingsTableTableManager
                 Value<bool> darkMode = const Value.absent(),
                 Value<bool> useLbs = const Value.absent(),
                 Value<double?> weightGoalKg = const Value.absent(),
+                Value<int?> calorieGoal = const Value.absent(),
+                Value<int?> reminderMinutes = const Value.absent(),
+                Value<bool> aiFeatures = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
                 useLbs: useLbs,
                 weightGoalKg: weightGoalKg,
+                calorieGoal: calorieGoal,
+                reminderMinutes: reminderMinutes,
+                aiFeatures: aiFeatures,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -5012,6 +6209,502 @@ typedef $$CustomExercisesTableProcessedTableManager =
       CustomExerciseRow,
       PrefetchHooks Function()
     >;
+typedef $$CaloriesTableCreateCompanionBuilder =
+    CaloriesCompanion Function({
+      required String day,
+      required int kcal,
+      Value<int> rowid,
+    });
+typedef $$CaloriesTableUpdateCompanionBuilder =
+    CaloriesCompanion Function({
+      Value<String> day,
+      Value<int> kcal,
+      Value<int> rowid,
+    });
+
+class $$CaloriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CaloriesTable> {
+  $$CaloriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get kcal => $composableBuilder(
+    column: $table.kcal,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CaloriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CaloriesTable> {
+  $$CaloriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get kcal => $composableBuilder(
+    column: $table.kcal,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CaloriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CaloriesTable> {
+  $$CaloriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get kcal =>
+      $composableBuilder(column: $table.kcal, builder: (column) => column);
+}
+
+class $$CaloriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CaloriesTable,
+          CaloriesRow,
+          $$CaloriesTableFilterComposer,
+          $$CaloriesTableOrderingComposer,
+          $$CaloriesTableAnnotationComposer,
+          $$CaloriesTableCreateCompanionBuilder,
+          $$CaloriesTableUpdateCompanionBuilder,
+          (
+            CaloriesRow,
+            BaseReferences<_$AppDatabase, $CaloriesTable, CaloriesRow>,
+          ),
+          CaloriesRow,
+          PrefetchHooks Function()
+        > {
+  $$CaloriesTableTableManager(_$AppDatabase db, $CaloriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CaloriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CaloriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CaloriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<int> kcal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CaloriesCompanion(day: day, kcal: kcal, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String day,
+                required int kcal,
+                Value<int> rowid = const Value.absent(),
+              }) =>
+                  CaloriesCompanion.insert(day: day, kcal: kcal, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CaloriesTable, CaloriesRow>(table),
+                  BaseReferences<_$AppDatabase, $CaloriesTable, CaloriesRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CaloriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CaloriesTable,
+      CaloriesRow,
+      $$CaloriesTableFilterComposer,
+      $$CaloriesTableOrderingComposer,
+      $$CaloriesTableAnnotationComposer,
+      $$CaloriesTableCreateCompanionBuilder,
+      $$CaloriesTableUpdateCompanionBuilder,
+      (CaloriesRow, BaseReferences<_$AppDatabase, $CaloriesTable, CaloriesRow>),
+      CaloriesRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ProfilesTableCreateCompanionBuilder =
+    ProfilesCompanion Function({
+      Value<int> id,
+      Value<String?> birthDay,
+      Value<String?> gender,
+      Value<double?> heightCm,
+      Value<double?> neckCm,
+      Value<double?> chestCm,
+      Value<double?> waistCm,
+      Value<double?> hipsCm,
+      Value<double?> armCm,
+      Value<double?> thighCm,
+      Value<double?> bodyFatPercent,
+      Value<String?> activity,
+      Value<String?> training,
+    });
+typedef $$ProfilesTableUpdateCompanionBuilder =
+    ProfilesCompanion Function({
+      Value<int> id,
+      Value<String?> birthDay,
+      Value<String?> gender,
+      Value<double?> heightCm,
+      Value<double?> neckCm,
+      Value<double?> chestCm,
+      Value<double?> waistCm,
+      Value<double?> hipsCm,
+      Value<double?> armCm,
+      Value<double?> thighCm,
+      Value<double?> bodyFatPercent,
+      Value<String?> activity,
+      Value<String?> training,
+    });
+
+class $$ProfilesTableFilterComposer
+    extends Composer<_$AppDatabase, $ProfilesTable> {
+  $$ProfilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get birthDay => $composableBuilder(
+    column: $table.birthDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gender => $composableBuilder(
+    column: $table.gender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get heightCm => $composableBuilder(
+    column: $table.heightCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get neckCm => $composableBuilder(
+    column: $table.neckCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get chestCm => $composableBuilder(
+    column: $table.chestCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get waistCm => $composableBuilder(
+    column: $table.waistCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get hipsCm => $composableBuilder(
+    column: $table.hipsCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get armCm => $composableBuilder(
+    column: $table.armCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get thighCm => $composableBuilder(
+    column: $table.thighCm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get bodyFatPercent => $composableBuilder(
+    column: $table.bodyFatPercent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get activity => $composableBuilder(
+    column: $table.activity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get training => $composableBuilder(
+    column: $table.training,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProfilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProfilesTable> {
+  $$ProfilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get birthDay => $composableBuilder(
+    column: $table.birthDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gender => $composableBuilder(
+    column: $table.gender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get heightCm => $composableBuilder(
+    column: $table.heightCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get neckCm => $composableBuilder(
+    column: $table.neckCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get chestCm => $composableBuilder(
+    column: $table.chestCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get waistCm => $composableBuilder(
+    column: $table.waistCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get hipsCm => $composableBuilder(
+    column: $table.hipsCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get armCm => $composableBuilder(
+    column: $table.armCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get thighCm => $composableBuilder(
+    column: $table.thighCm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get bodyFatPercent => $composableBuilder(
+    column: $table.bodyFatPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get activity => $composableBuilder(
+    column: $table.activity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get training => $composableBuilder(
+    column: $table.training,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProfilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProfilesTable> {
+  $$ProfilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get birthDay =>
+      $composableBuilder(column: $table.birthDay, builder: (column) => column);
+
+  GeneratedColumn<String> get gender =>
+      $composableBuilder(column: $table.gender, builder: (column) => column);
+
+  GeneratedColumn<double> get heightCm =>
+      $composableBuilder(column: $table.heightCm, builder: (column) => column);
+
+  GeneratedColumn<double> get neckCm =>
+      $composableBuilder(column: $table.neckCm, builder: (column) => column);
+
+  GeneratedColumn<double> get chestCm =>
+      $composableBuilder(column: $table.chestCm, builder: (column) => column);
+
+  GeneratedColumn<double> get waistCm =>
+      $composableBuilder(column: $table.waistCm, builder: (column) => column);
+
+  GeneratedColumn<double> get hipsCm =>
+      $composableBuilder(column: $table.hipsCm, builder: (column) => column);
+
+  GeneratedColumn<double> get armCm =>
+      $composableBuilder(column: $table.armCm, builder: (column) => column);
+
+  GeneratedColumn<double> get thighCm =>
+      $composableBuilder(column: $table.thighCm, builder: (column) => column);
+
+  GeneratedColumn<double> get bodyFatPercent => $composableBuilder(
+    column: $table.bodyFatPercent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get activity =>
+      $composableBuilder(column: $table.activity, builder: (column) => column);
+
+  GeneratedColumn<String> get training =>
+      $composableBuilder(column: $table.training, builder: (column) => column);
+}
+
+class $$ProfilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProfilesTable,
+          ProfileRow,
+          $$ProfilesTableFilterComposer,
+          $$ProfilesTableOrderingComposer,
+          $$ProfilesTableAnnotationComposer,
+          $$ProfilesTableCreateCompanionBuilder,
+          $$ProfilesTableUpdateCompanionBuilder,
+          (
+            ProfileRow,
+            BaseReferences<_$AppDatabase, $ProfilesTable, ProfileRow>,
+          ),
+          ProfileRow,
+          PrefetchHooks Function()
+        > {
+  $$ProfilesTableTableManager(_$AppDatabase db, $ProfilesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProfilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProfilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProfilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> birthDay = const Value.absent(),
+                Value<String?> gender = const Value.absent(),
+                Value<double?> heightCm = const Value.absent(),
+                Value<double?> neckCm = const Value.absent(),
+                Value<double?> chestCm = const Value.absent(),
+                Value<double?> waistCm = const Value.absent(),
+                Value<double?> hipsCm = const Value.absent(),
+                Value<double?> armCm = const Value.absent(),
+                Value<double?> thighCm = const Value.absent(),
+                Value<double?> bodyFatPercent = const Value.absent(),
+                Value<String?> activity = const Value.absent(),
+                Value<String?> training = const Value.absent(),
+              }) => ProfilesCompanion(
+                id: id,
+                birthDay: birthDay,
+                gender: gender,
+                heightCm: heightCm,
+                neckCm: neckCm,
+                chestCm: chestCm,
+                waistCm: waistCm,
+                hipsCm: hipsCm,
+                armCm: armCm,
+                thighCm: thighCm,
+                bodyFatPercent: bodyFatPercent,
+                activity: activity,
+                training: training,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String?> birthDay = const Value.absent(),
+                Value<String?> gender = const Value.absent(),
+                Value<double?> heightCm = const Value.absent(),
+                Value<double?> neckCm = const Value.absent(),
+                Value<double?> chestCm = const Value.absent(),
+                Value<double?> waistCm = const Value.absent(),
+                Value<double?> hipsCm = const Value.absent(),
+                Value<double?> armCm = const Value.absent(),
+                Value<double?> thighCm = const Value.absent(),
+                Value<double?> bodyFatPercent = const Value.absent(),
+                Value<String?> activity = const Value.absent(),
+                Value<String?> training = const Value.absent(),
+              }) => ProfilesCompanion.insert(
+                id: id,
+                birthDay: birthDay,
+                gender: gender,
+                heightCm: heightCm,
+                neckCm: neckCm,
+                chestCm: chestCm,
+                waistCm: waistCm,
+                hipsCm: hipsCm,
+                armCm: armCm,
+                thighCm: thighCm,
+                bodyFatPercent: bodyFatPercent,
+                activity: activity,
+                training: training,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProfilesTable, ProfileRow>(table),
+                  BaseReferences<_$AppDatabase, $ProfilesTable, ProfileRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProfilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProfilesTable,
+      ProfileRow,
+      $$ProfilesTableFilterComposer,
+      $$ProfilesTableOrderingComposer,
+      $$ProfilesTableAnnotationComposer,
+      $$ProfilesTableCreateCompanionBuilder,
+      $$ProfilesTableUpdateCompanionBuilder,
+      (ProfileRow, BaseReferences<_$AppDatabase, $ProfilesTable, ProfileRow>),
+      ProfileRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5032,4 +6725,8 @@ class $AppDatabaseManager {
       $$WorkoutSetsTableTableManager(_db, _db.workoutSets);
   $$CustomExercisesTableTableManager get customExercises =>
       $$CustomExercisesTableTableManager(_db, _db.customExercises);
+  $$CaloriesTableTableManager get calories =>
+      $$CaloriesTableTableManager(_db, _db.calories);
+  $$ProfilesTableTableManager get profiles =>
+      $$ProfilesTableTableManager(_db, _db.profiles);
 }

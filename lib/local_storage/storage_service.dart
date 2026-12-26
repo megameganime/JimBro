@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/models/body_profile.dart';
+import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -32,6 +34,75 @@ class StorageService {
 
   static Future<void> saveWeightGoal(double weightKg) =>
       _db.update(_db.settings).write(SettingsCompanion(weightGoalKg: Value(weightKg)));
+
+  /// The daily calorie goal, or null when none is set.
+  static Future<int?> getCalorieGoal() async => (await _db.select(_db.settings).getSingle()).calorieGoal;
+
+  static Future<void> saveCalorieGoal(int kcal) =>
+      _db.update(_db.settings).write(SettingsCompanion(calorieGoal: Value(kcal)));
+
+  /// When to remind the user to weigh themselves, in minutes after midnight. Null when off.
+  static Future<int?> getReminderMinutes() async => (await _db.select(_db.settings).getSingle()).reminderMinutes;
+
+  static Future<void> saveReminderMinutes(int? minutes) =>
+      _db.update(_db.settings).write(SettingsCompanion(reminderMinutes: Value(minutes)));
+
+  /// Whether the user wants AI features. Check this before showing or running any of them.
+  static Future<bool> getAiFeatures() async => (await _db.select(_db.settings).getSingle()).aiFeatures;
+
+  static Future<void> setAiFeatures(bool enabled) =>
+      _db.update(_db.settings).write(SettingsCompanion(aiFeatures: Value(enabled)));
+
+  // ----- Body profile -----
+  static Future<BodyProfile> getProfile() async {
+    final row = await _db.select(_db.profiles).getSingleOrNull();
+    if (row == null) return const BodyProfile();
+    return BodyProfile(
+      birthDate: row.birthDay == null ? null : DateTime.parse(row.birthDay!),
+      gender: Gender.values.asNameMap()[row.gender],
+      heightCm: row.heightCm,
+      neckCm: row.neckCm,
+      chestCm: row.chestCm,
+      waistCm: row.waistCm,
+      hipsCm: row.hipsCm,
+      armCm: row.armCm,
+      thighCm: row.thighCm,
+      bodyFatPercent: row.bodyFatPercent,
+      activity: ActivityLevel.values.asNameMap()[row.activity],
+      training: TrainingLevel.values.asNameMap()[row.training],
+    );
+  }
+
+  static Future<void> saveProfile(BodyProfile profile) => _db.into(_db.profiles).insertOnConflictUpdate(ProfilesCompanion.insert(
+        id: const Value(1),
+        birthDay: Value(profile.birthDate == null ? null : dayKey(profile.birthDate!)),
+        gender: Value(profile.gender?.name),
+        heightCm: Value(profile.heightCm),
+        neckCm: Value(profile.neckCm),
+        chestCm: Value(profile.chestCm),
+        waistCm: Value(profile.waistCm),
+        hipsCm: Value(profile.hipsCm),
+        armCm: Value(profile.armCm),
+        thighCm: Value(profile.thighCm),
+        bodyFatPercent: Value(profile.bodyFatPercent),
+        activity: Value(profile.activity?.name),
+        training: Value(profile.training?.name),
+      ));
+
+  /// The body profile for AI features, or null when the user turned those off.
+  static Future<BodyProfile?> getProfileForAi() async => await getAiFeatures() ? getProfile() : null;
+
+  // ----- Calories -----
+  /// Saves the total for the day of [entry], replacing an earlier one. Zero removes the day.
+  static Future<void> saveCalories(CalorieEntry entry) => entry.kcal > 0
+      ? _db.into(_db.calories).insertOnConflictUpdate(CaloriesCompanion.insert(day: dayKey(entry.date), kcal: entry.kcal))
+      : (_db.delete(_db.calories)..where((c) => c.day.equals(dayKey(entry.date)))).go();
+
+  /// All logged days, oldest first.
+  static Future<List<CalorieEntry>> getCalories() async {
+    final rows = await (_db.select(_db.calories)..orderBy([(c) => OrderingTerm.asc(c.day)])).get();
+    return [for (final row in rows) CalorieEntry(DateTime.parse(row.day), row.kcal)];
+  }
 
   /// Deletes all app data, including what older versions left in shared preferences.
   static Future<void> clearAll() async {
@@ -126,6 +197,24 @@ class StorageService {
     ];
   }
 
+  /// Names of all exercises in the user's workouts and templates, the most used first.
+  static Future<List<String>> getUsedExerciseNames() async {
+    final counts = <String, int>{};
+    Future<void> add(JoinedSelectStatement<Table, Object?> query, Expression<String> name) async {
+      final count = countAll();
+      query
+        ..addColumns([name, count])
+        ..groupBy([name]);
+      for (final row in await query.get()) {
+        counts[row.read(name)!] = (counts[row.read(name)!] ?? 0) + row.read(count)!;
+      }
+    }
+
+    await add(_db.selectOnly(_db.workoutExercises), _db.workoutExercises.name);
+    await add(_db.selectOnly(_db.templateExercises), _db.templateExercises.name);
+    return counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  }
+
   /// Saves an exercise the user created, replacing one with the same id.
   static Future<void> saveCustomExercise(ExerciseInfo exercise) =>
       _db.into(_db.customExercises).insertOnConflictUpdate(CustomExercisesCompanion.insert(
@@ -175,6 +264,40 @@ class StorageService {
       ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)]);
     final workouts = await _load(await query.get());
     return workouts.expand((workout) => workout.exercises).where((exercise) => exercise.sets.isNotEmpty).toList();
+  }
+
+  /// Exercises called one of [names] with logged sets on days before [before], from any
+  /// workout, newest first. Weights are returned in the user's preferred unit.
+  static Future<List<Exercise>> getEarlierExercises({required Iterable<String> names, required DateTime before}) async {
+    final wanted = {for (final name in names) name.trim().toLowerCase()}..remove('');
+    if (wanted.isEmpty) return [];
+    final query = _db.select(_db.workouts)
+      ..where((w) =>
+          w.day.isSmallerThanValue(dayKey(before)) &
+          existsQuery(_db.select(_db.workoutExercises)
+            // SQLite only changes the case of plain letters, so also look for the exact names
+            ..where((e) => e.workoutId.equalsExp(w.id) & (e.name.trim().lower().isIn(wanted) | e.name.isIn(names)))))
+      ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)]);
+    final workouts = await _load(await query.get());
+    return [
+      for (final exercise in workouts.expand((workout) => workout.exercises))
+        if (exercise.sets.isNotEmpty && wanted.contains(exercise.name.trim().toLowerCase())) exercise,
+    ];
+  }
+
+  /// The last workout of [templateId] with logged sets before the day of [before], or null
+  /// when there is none. Weights are returned in the user's preferred unit.
+  static Future<WorkoutInstance?> getPreviousWorkout({required String? templateId, required DateTime before}) async {
+    if (templateId == null) return null;
+    final sets = _db.select(_db.workoutSets).join([
+      innerJoin(_db.workoutExercises, _db.workoutExercises.id.equalsExp(_db.workoutSets.workoutExerciseId)),
+    ])
+      ..where(_db.workoutExercises.workoutId.equalsExp(_db.workouts.id));
+    final query = _db.select(_db.workouts)
+      ..where((w) => w.templateId.equals(templateId) & w.day.isSmallerThanValue(dayKey(before)) & existsQuery(sets))
+      ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)])
+      ..limit(1);
+    return (await _load(await query.get())).firstOrNull;
   }
 
   /// The heaviest set of the most recent workout that has weights, with the weight in the

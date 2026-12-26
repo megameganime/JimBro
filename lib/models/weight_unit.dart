@@ -1,3 +1,10 @@
+/// Reads a number typed with a decimal point or comma. Returns null when [text] is not a
+/// valid number or negative.
+double? tryParseDecimal(String text) {
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
+  return value == null || !value.isFinite || value < 0 ? null : value;
+}
+
 /// The unit weights are shown and entered in. Weights are always stored in kilograms, so
 /// every weight on screen goes through here instead of spelling out a unit.
 enum WeightUnit {
@@ -24,12 +31,8 @@ enum WeightUnit {
   /// Converts [kg] to this unit and formats it.
   String formatKg(double kg) => format(fromKg(kg));
 
-  /// Reads a weight typed in this unit, with a decimal point or comma. Returns null when
-  /// [text] is not a valid weight.
-  double? tryParse(String text) {
-    final value = double.tryParse(text.trim().replaceAll(',', '.'));
-    return value == null || !value.isFinite || value < 0 ? null : value;
-  }
+  /// Reads a weight typed in this unit. Returns null when [text] is not a valid weight.
+  double? tryParse(String text) => tryParseDecimal(text);
 
   /// The next multiple of [step] above [value], both in this unit.
   double nextStep(double value) => (((value + 0.05) / step).floor() + 1) * step;

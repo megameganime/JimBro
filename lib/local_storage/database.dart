@@ -15,6 +15,10 @@ class Settings extends Table {
   BoolColumn get darkMode => boolean().withDefault(const Constant(true))();
   BoolColumn get useLbs => boolean().withDefault(const Constant(false))();
   RealColumn get weightGoalKg => real().nullable()();
+  IntColumn get calorieGoal => integer().nullable()();
+  // minutes after midnight, or null when the weigh-in reminder is off
+  IntColumn get reminderMinutes => integer().nullable()();
+  BoolColumn get aiFeatures => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -28,6 +32,37 @@ class Weights extends Table {
 
   @override
   Set<Column> get primaryKey => {day};
+}
+
+/// Calories eaten per day.
+@DataClassName('CaloriesRow')
+class Calories extends Table {
+  TextColumn get day => text()();
+  IntColumn get kcal => integer()();
+
+  @override
+  Set<Column> get primaryKey => {day};
+}
+
+/// What the user told about their body, at most one row. Lengths are in centimetres.
+@DataClassName('ProfileRow')
+class Profiles extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get birthDay => text().nullable()();
+  TextColumn get gender => text().nullable()();
+  RealColumn get heightCm => real().nullable()();
+  RealColumn get neckCm => real().nullable()();
+  RealColumn get chestCm => real().nullable()();
+  RealColumn get waistCm => real().nullable()();
+  RealColumn get hipsCm => real().nullable()();
+  RealColumn get armCm => real().nullable()();
+  RealColumn get thighCm => real().nullable()();
+  RealColumn get bodyFatPercent => real().nullable()();
+  TextColumn get activity => text().nullable()();
+  TextColumn get training => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 @DataClassName('TemplateRow')
@@ -118,9 +153,14 @@ class WorkoutSets extends Table {
   WorkoutExercises,
   WorkoutSets,
   CustomExercises,
+  Calories,
+  Profiles,
 ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
+
+  /// Opens a separate database, so tests on a real device leave the user's data alone.
+  AppDatabase.named(String name) : super(_open(name));
 
   static AppDatabase? _instance;
 
@@ -131,7 +171,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   // keeps sub-second precision
   @override
@@ -155,6 +195,13 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(templateExercises, templateExercises.target);
             await m.addColumn(workoutExercises, workoutExercises.target);
           }
+          if (from < 3) {
+            await m.createTable(calories);
+            await m.createTable(profiles);
+            await m.addColumn(settings, settings.calorieGoal);
+            await m.addColumn(settings, settings.reminderMinutes);
+            await m.addColumn(settings, settings.aiFeatures);
+          }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),
         beforeOpen: (details) => _enforceForeignKeys(),
@@ -170,8 +217,8 @@ class AppDatabase extends _$AppDatabase {
         await into(settings).insert(const SettingsCompanion());
       });
 
-  static QueryExecutor _open() => driftDatabase(
-        name: 'jim_bro',
+  static QueryExecutor _open(String name) => driftDatabase(
+        name: name,
         native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
         // both files live in web/ and come from the drift release matching pubspec.lock
         web: DriftWebOptions(sqlite3Wasm: Uri.parse('sqlite3.wasm'), driftWorker: Uri.parse('drift_worker.js')),
