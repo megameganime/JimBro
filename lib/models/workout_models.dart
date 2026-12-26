@@ -17,23 +17,34 @@ class WorkoutTemplate {
   final String name;
   final List<String> exerciseNames;
   final List<String> exerciseIds;
+
+  /// What to aim for per exercise, such as '2–3 sets of 8–10 reps', or null.
+  final List<String?> exerciseTargets;
   final DateTime createdAt;
+
+  /// Comes with the app, so it can't be deleted.
+  final bool isBuiltIn;
 
   WorkoutTemplate({
     required this.id,
     required this.name,
     required this.exerciseNames,
     List<String>? exerciseIds,
+    List<String?>? exerciseTargets,
     DateTime? createdAt,
-  })  : exerciseIds = exerciseIds ?? List<String>.generate(exerciseNames.length, (_) => _newId()),
+    this.isBuiltIn = false,
+  })  : exerciseTargets = exerciseTargets ?? List<String?>.filled(exerciseNames.length, null),
+        exerciseIds = exerciseIds ?? List<String>.generate(exerciseNames.length, (_) => _newId()),
         createdAt = createdAt ?? DateTime.now();
 
-  factory WorkoutTemplate.create(String name, [List<String>? exerciseNames, List<String>? exerciseIds]) {
+  factory WorkoutTemplate.create(String name,
+      [List<String>? exerciseNames, List<String>? exerciseIds, List<String?>? exerciseTargets]) {
     return WorkoutTemplate(
       id: _newId(),
       name: name,
       exerciseNames: exerciseNames ?? [],
       exerciseIds: exerciseIds,
+      exerciseTargets: exerciseTargets,
       createdAt: DateTime.now(),
     );
   }
@@ -126,11 +137,15 @@ class Exercise {
   final List<SetEntry> sets;
   final DateTime createdAt;
 
+  /// What to aim for, taken from the template.
+  final String? target;
+
   Exercise({
     required this.id,
     required this.name,
     required this.sets,
     DateTime? createdAt,
+    this.target,
   }) : createdAt = createdAt ?? DateTime.now();
 
   factory Exercise.create(String name) {

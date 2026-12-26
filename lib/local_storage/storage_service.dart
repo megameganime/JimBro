@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -86,6 +87,7 @@ class StorageService {
         name: template.name,
         exerciseNames: own.map((e) => e.name).toList(),
         exerciseIds: own.map((e) => e.exerciseId).toList(),
+        exerciseTargets: own.map((e) => e.target).toList(),
         createdAt: template.createdAt,
       );
     }).toList();
@@ -101,9 +103,42 @@ class StorageService {
     await (db.delete(db.templateExercises)..where((e) => e.templateId.equals(template.id))).go();
     for (final (i, name) in template.exerciseNames.indexed) {
       await db.into(db.templateExercises).insert(TemplateExercisesCompanion.insert(
-          templateId: template.id, position: i, exerciseId: template.exerciseIds[i], name: name));
+          templateId: template.id, position: i, exerciseId: template.exerciseIds[i], name: name, target: Value(template.exerciseTargets[i])));
     }
   }
+
+  // ----- Exercise library -----
+  /// Exercises the user created, sorted by name.
+  static Future<List<ExerciseInfo>> getCustomExercises() async {
+    final rows = await (_db.select(_db.customExercises)
+          ..orderBy([(e) => OrderingTerm.asc(e.name.collate(Collate.noCase))]))
+        .get();
+    return [
+      for (final row in rows)
+        ExerciseInfo(
+          id: row.id,
+          name: row.name,
+          muscle: row.muscle,
+          description: row.description,
+          videoUrl: row.videoUrl,
+          isCustom: true,
+        ),
+    ];
+  }
+
+  /// Saves an exercise the user created, replacing one with the same id.
+  static Future<void> saveCustomExercise(ExerciseInfo exercise) =>
+      _db.into(_db.customExercises).insertOnConflictUpdate(CustomExercisesCompanion.insert(
+            id: exercise.id,
+            name: exercise.name,
+            muscle: exercise.muscle,
+            description: Value(exercise.description),
+            videoUrl: Value(exercise.videoUrl),
+          ));
+
+  /// Removes an exercise from the library. Logged workouts keep it.
+  static Future<void> deleteCustomExercise(String id) =>
+      (_db.delete(_db.customExercises)..where((e) => e.id.equals(id))).go();
 
   // ----- Workouts -----
   /// Saves a workout, replacing one with the same id. Weights are expected in the user's
@@ -182,6 +217,7 @@ class StorageService {
             exerciseId: exercise.id,
             name: exercise.name,
             createdAt: exercise.createdAt,
+            target: Value(exercise.target),
           ));
       for (final (j, set) in exercise.sets.indexed) {
         await db.into(db.workoutSets).insert(WorkoutSetsCompanion.insert(
@@ -210,7 +246,7 @@ class StorageService {
       final set = result.readTableOrNull(_db.workoutSets);
       final exercise = exercises
           .putIfAbsent(row.workoutId, () => {})
-          .putIfAbsent(row.id, () => Exercise(id: row.exerciseId, name: row.name, sets: [], createdAt: row.createdAt));
+          .putIfAbsent(row.id, () => Exercise(id: row.exerciseId, name: row.name, sets: [], createdAt: row.createdAt, target: row.target));
       if (set != null) {
         exercise.sets.add(SetEntry(weightKg: set.weightKg, reps: set.reps, durationSeconds: set.durationSeconds));
       }
@@ -238,7 +274,7 @@ class StorageService {
         finished: workout.finished,
         exercises: [
           for (final exercise in workout.exercises)
-            Exercise(id: exercise.id, name: exercise.name, createdAt: exercise.createdAt, sets: [
+            Exercise(id: exercise.id, name: exercise.name, createdAt: exercise.createdAt, target: exercise.target, sets: [
               for (final set in exercise.sets)
                 SetEntry(weightKg: convert(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds),
             ]),

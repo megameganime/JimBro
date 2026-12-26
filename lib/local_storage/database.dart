@@ -46,9 +46,23 @@ class TemplateExercises extends Table {
   IntColumn get position => integer()();
   TextColumn get exerciseId => text()();
   TextColumn get name => text()();
+  TextColumn get target => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {templateId, position};
+}
+
+/// Exercises the user added to the library.
+@DataClassName('CustomExerciseRow')
+class CustomExercises extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get muscle => text()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get videoUrl => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 @DataClassName('WorkoutRow')
@@ -75,6 +89,7 @@ class WorkoutExercises extends Table {
   TextColumn get exerciseId => text()();
   TextColumn get name => text()();
   DateTimeColumn get createdAt => dateTime()();
+  TextColumn get target => text().nullable()();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -94,7 +109,16 @@ class WorkoutSets extends Table {
   Set<Column> get primaryKey => {workoutExerciseId, position};
 }
 
-@DriftDatabase(tables: [Settings, Weights, Templates, TemplateExercises, Workouts, WorkoutExercises, WorkoutSets])
+@DriftDatabase(tables: [
+  Settings,
+  Weights,
+  Templates,
+  TemplateExercises,
+  Workouts,
+  WorkoutExercises,
+  WorkoutSets,
+  CustomExercises,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
@@ -107,7 +131,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   // keeps sub-second precision
   @override
@@ -125,6 +149,14 @@ class AppDatabase extends _$AppDatabase {
             await customStatement('PRAGMA user_version = $schemaVersion');
           });
         },
+        onUpgrade: (m, from, to) => transaction(() async {
+          if (from < 2) {
+            await m.createTable(customExercises);
+            await m.addColumn(templateExercises, templateExercises.target);
+            await m.addColumn(workoutExercises, workoutExercises.target);
+          }
+          await customStatement('PRAGMA user_version = $schemaVersion');
+        }),
         beforeOpen: (details) => _enforceForeignKeys(),
       );
 

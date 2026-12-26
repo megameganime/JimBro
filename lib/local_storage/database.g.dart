@@ -826,12 +826,22 @@ class $TemplateExercisesTable extends TemplateExercises
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<String> target = GeneratedColumn<String>(
+    'target',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     templateId,
     position,
     exerciseId,
     name,
+    target,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -877,6 +887,12 @@ class $TemplateExercisesTable extends TemplateExercises
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('target')) {
+      context.handle(
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
+      );
+    }
     return context;
   }
 
@@ -902,6 +918,10 @@ class $TemplateExercisesTable extends TemplateExercises
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      target: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target'],
+      ),
     );
   }
 
@@ -917,11 +937,13 @@ class TemplateExerciseRow extends DataClass
   final int position;
   final String exerciseId;
   final String name;
+  final String? target;
   const TemplateExerciseRow({
     required this.templateId,
     required this.position,
     required this.exerciseId,
     required this.name,
+    this.target,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -930,6 +952,9 @@ class TemplateExerciseRow extends DataClass
     map['position'] = Variable<int>(position);
     map['exercise_id'] = Variable<String>(exerciseId);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || target != null) {
+      map['target'] = Variable<String>(target);
+    }
     return map;
   }
 
@@ -939,6 +964,9 @@ class TemplateExerciseRow extends DataClass
       position: Value(position),
       exerciseId: Value(exerciseId),
       name: Value(name),
+      target: target == null && nullToAbsent
+          ? const Value.absent()
+          : Value(target),
     );
   }
 
@@ -952,6 +980,7 @@ class TemplateExerciseRow extends DataClass
       position: serializer.fromJson<int>(json['position']),
       exerciseId: serializer.fromJson<String>(json['exerciseId']),
       name: serializer.fromJson<String>(json['name']),
+      target: serializer.fromJson<String?>(json['target']),
     );
   }
   @override
@@ -962,6 +991,7 @@ class TemplateExerciseRow extends DataClass
       'position': serializer.toJson<int>(position),
       'exerciseId': serializer.toJson<String>(exerciseId),
       'name': serializer.toJson<String>(name),
+      'target': serializer.toJson<String?>(target),
     };
   }
 
@@ -970,11 +1000,13 @@ class TemplateExerciseRow extends DataClass
     int? position,
     String? exerciseId,
     String? name,
+    Value<String?> target = const Value.absent(),
   }) => TemplateExerciseRow(
     templateId: templateId ?? this.templateId,
     position: position ?? this.position,
     exerciseId: exerciseId ?? this.exerciseId,
     name: name ?? this.name,
+    target: target.present ? target.value : this.target,
   );
   TemplateExerciseRow copyWithCompanion(TemplateExercisesCompanion data) {
     return TemplateExerciseRow(
@@ -986,6 +1018,7 @@ class TemplateExerciseRow extends DataClass
           ? data.exerciseId.value
           : this.exerciseId,
       name: data.name.present ? data.name.value : this.name,
+      target: data.target.present ? data.target.value : this.target,
     );
   }
 
@@ -995,13 +1028,15 @@ class TemplateExerciseRow extends DataClass
           ..write('templateId: $templateId, ')
           ..write('position: $position, ')
           ..write('exerciseId: $exerciseId, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('target: $target')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(templateId, position, exerciseId, name);
+  int get hashCode =>
+      Object.hash(templateId, position, exerciseId, name, target);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1009,7 +1044,8 @@ class TemplateExerciseRow extends DataClass
           other.templateId == this.templateId &&
           other.position == this.position &&
           other.exerciseId == this.exerciseId &&
-          other.name == this.name);
+          other.name == this.name &&
+          other.target == this.target);
 }
 
 class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
@@ -1017,12 +1053,14 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
   final Value<int> position;
   final Value<String> exerciseId;
   final Value<String> name;
+  final Value<String?> target;
   final Value<int> rowid;
   const TemplateExercisesCompanion({
     this.templateId = const Value.absent(),
     this.position = const Value.absent(),
     this.exerciseId = const Value.absent(),
     this.name = const Value.absent(),
+    this.target = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TemplateExercisesCompanion.insert({
@@ -1030,6 +1068,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     required int position,
     required String exerciseId,
     required String name,
+    this.target = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : templateId = Value(templateId),
        position = Value(position),
@@ -1040,6 +1079,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     Expression<int>? position,
     Expression<String>? exerciseId,
     Expression<String>? name,
+    Expression<String>? target,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1047,6 +1087,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
       if (position != null) 'position': position,
       if (exerciseId != null) 'exercise_id': exerciseId,
       if (name != null) 'name': name,
+      if (target != null) 'target': target,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1056,6 +1097,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     Value<int>? position,
     Value<String>? exerciseId,
     Value<String>? name,
+    Value<String?>? target,
     Value<int>? rowid,
   }) {
     return TemplateExercisesCompanion(
@@ -1063,6 +1105,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
       position: position ?? this.position,
       exerciseId: exerciseId ?? this.exerciseId,
       name: name ?? this.name,
+      target: target ?? this.target,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1082,6 +1125,9 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (target.present) {
+      map['target'] = Variable<String>(target.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1095,6 +1141,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
           ..write('position: $position, ')
           ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
+          ..write('target: $target, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1540,6 +1587,15 @@ class $WorkoutExercisesTable extends WorkoutExercises
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<String> target = GeneratedColumn<String>(
+    'target',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1548,6 +1604,7 @@ class $WorkoutExercisesTable extends WorkoutExercises
     exerciseId,
     name,
     createdAt,
+    target,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1604,6 +1661,12 @@ class $WorkoutExercisesTable extends WorkoutExercises
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('target')) {
+      context.handle(
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
+      );
+    }
     return context;
   }
 
@@ -1641,6 +1704,10 @@ class $WorkoutExercisesTable extends WorkoutExercises
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      target: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target'],
+      ),
     );
   }
 
@@ -1658,6 +1725,7 @@ class WorkoutExerciseRow extends DataClass
   final String exerciseId;
   final String name;
   final DateTime createdAt;
+  final String? target;
   const WorkoutExerciseRow({
     required this.id,
     required this.workoutId,
@@ -1665,6 +1733,7 @@ class WorkoutExerciseRow extends DataClass
     required this.exerciseId,
     required this.name,
     required this.createdAt,
+    this.target,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1675,6 +1744,9 @@ class WorkoutExerciseRow extends DataClass
     map['exercise_id'] = Variable<String>(exerciseId);
     map['name'] = Variable<String>(name);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || target != null) {
+      map['target'] = Variable<String>(target);
+    }
     return map;
   }
 
@@ -1686,6 +1758,9 @@ class WorkoutExerciseRow extends DataClass
       exerciseId: Value(exerciseId),
       name: Value(name),
       createdAt: Value(createdAt),
+      target: target == null && nullToAbsent
+          ? const Value.absent()
+          : Value(target),
     );
   }
 
@@ -1701,6 +1776,7 @@ class WorkoutExerciseRow extends DataClass
       exerciseId: serializer.fromJson<String>(json['exerciseId']),
       name: serializer.fromJson<String>(json['name']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      target: serializer.fromJson<String?>(json['target']),
     );
   }
   @override
@@ -1713,6 +1789,7 @@ class WorkoutExerciseRow extends DataClass
       'exerciseId': serializer.toJson<String>(exerciseId),
       'name': serializer.toJson<String>(name),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'target': serializer.toJson<String?>(target),
     };
   }
 
@@ -1723,6 +1800,7 @@ class WorkoutExerciseRow extends DataClass
     String? exerciseId,
     String? name,
     DateTime? createdAt,
+    Value<String?> target = const Value.absent(),
   }) => WorkoutExerciseRow(
     id: id ?? this.id,
     workoutId: workoutId ?? this.workoutId,
@@ -1730,6 +1808,7 @@ class WorkoutExerciseRow extends DataClass
     exerciseId: exerciseId ?? this.exerciseId,
     name: name ?? this.name,
     createdAt: createdAt ?? this.createdAt,
+    target: target.present ? target.value : this.target,
   );
   WorkoutExerciseRow copyWithCompanion(WorkoutExercisesCompanion data) {
     return WorkoutExerciseRow(
@@ -1741,6 +1820,7 @@ class WorkoutExerciseRow extends DataClass
           : this.exerciseId,
       name: data.name.present ? data.name.value : this.name,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      target: data.target.present ? data.target.value : this.target,
     );
   }
 
@@ -1752,14 +1832,15 @@ class WorkoutExerciseRow extends DataClass
           ..write('position: $position, ')
           ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('target: $target')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, workoutId, position, exerciseId, name, createdAt);
+      Object.hash(id, workoutId, position, exerciseId, name, createdAt, target);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1769,7 +1850,8 @@ class WorkoutExerciseRow extends DataClass
           other.position == this.position &&
           other.exerciseId == this.exerciseId &&
           other.name == this.name &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.target == this.target);
 }
 
 class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
@@ -1779,6 +1861,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
   final Value<String> exerciseId;
   final Value<String> name;
   final Value<DateTime> createdAt;
+  final Value<String?> target;
   const WorkoutExercisesCompanion({
     this.id = const Value.absent(),
     this.workoutId = const Value.absent(),
@@ -1786,6 +1869,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     this.exerciseId = const Value.absent(),
     this.name = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.target = const Value.absent(),
   });
   WorkoutExercisesCompanion.insert({
     this.id = const Value.absent(),
@@ -1794,6 +1878,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     required String exerciseId,
     required String name,
     required DateTime createdAt,
+    this.target = const Value.absent(),
   }) : workoutId = Value(workoutId),
        position = Value(position),
        exerciseId = Value(exerciseId),
@@ -1806,6 +1891,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     Expression<String>? exerciseId,
     Expression<String>? name,
     Expression<DateTime>? createdAt,
+    Expression<String>? target,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1814,6 +1900,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
       if (exerciseId != null) 'exercise_id': exerciseId,
       if (name != null) 'name': name,
       if (createdAt != null) 'created_at': createdAt,
+      if (target != null) 'target': target,
     });
   }
 
@@ -1824,6 +1911,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     Value<String>? exerciseId,
     Value<String>? name,
     Value<DateTime>? createdAt,
+    Value<String?>? target,
   }) {
     return WorkoutExercisesCompanion(
       id: id ?? this.id,
@@ -1832,6 +1920,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
       exerciseId: exerciseId ?? this.exerciseId,
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
+      target: target ?? this.target,
     );
   }
 
@@ -1856,6 +1945,9 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (target.present) {
+      map['target'] = Variable<String>(target.value);
+    }
     return map;
   }
 
@@ -1867,7 +1959,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
           ..write('position: $position, ')
           ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('target: $target')
           ..write(')'))
         .toString();
   }
@@ -2255,6 +2348,369 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
   }
 }
 
+class $CustomExercisesTable extends CustomExercises
+    with TableInfo<$CustomExercisesTable, CustomExerciseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomExercisesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _muscleMeta = const VerificationMeta('muscle');
+  @override
+  late final GeneratedColumn<String> muscle = GeneratedColumn<String>(
+    'muscle',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _videoUrlMeta = const VerificationMeta(
+    'videoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> videoUrl = GeneratedColumn<String>(
+    'video_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    muscle,
+    description,
+    videoUrl,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_exercises';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomExerciseRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('muscle')) {
+      context.handle(
+        _muscleMeta,
+        muscle.isAcceptableOrUnknown(data['muscle']!, _muscleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_muscleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('video_url')) {
+      context.handle(
+        _videoUrlMeta,
+        videoUrl.isAcceptableOrUnknown(data['video_url']!, _videoUrlMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomExerciseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomExerciseRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      muscle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}muscle'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      videoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}video_url'],
+      ),
+    );
+  }
+
+  @override
+  $CustomExercisesTable createAlias(String alias) {
+    return $CustomExercisesTable(attachedDatabase, alias);
+  }
+}
+
+class CustomExerciseRow extends DataClass
+    implements Insertable<CustomExerciseRow> {
+  final String id;
+  final String name;
+  final String muscle;
+  final String description;
+  final String? videoUrl;
+  const CustomExerciseRow({
+    required this.id,
+    required this.name,
+    required this.muscle,
+    required this.description,
+    this.videoUrl,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['muscle'] = Variable<String>(muscle);
+    map['description'] = Variable<String>(description);
+    if (!nullToAbsent || videoUrl != null) {
+      map['video_url'] = Variable<String>(videoUrl);
+    }
+    return map;
+  }
+
+  CustomExercisesCompanion toCompanion(bool nullToAbsent) {
+    return CustomExercisesCompanion(
+      id: Value(id),
+      name: Value(name),
+      muscle: Value(muscle),
+      description: Value(description),
+      videoUrl: videoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(videoUrl),
+    );
+  }
+
+  factory CustomExerciseRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomExerciseRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      muscle: serializer.fromJson<String>(json['muscle']),
+      description: serializer.fromJson<String>(json['description']),
+      videoUrl: serializer.fromJson<String?>(json['videoUrl']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'muscle': serializer.toJson<String>(muscle),
+      'description': serializer.toJson<String>(description),
+      'videoUrl': serializer.toJson<String?>(videoUrl),
+    };
+  }
+
+  CustomExerciseRow copyWith({
+    String? id,
+    String? name,
+    String? muscle,
+    String? description,
+    Value<String?> videoUrl = const Value.absent(),
+  }) => CustomExerciseRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    muscle: muscle ?? this.muscle,
+    description: description ?? this.description,
+    videoUrl: videoUrl.present ? videoUrl.value : this.videoUrl,
+  );
+  CustomExerciseRow copyWithCompanion(CustomExercisesCompanion data) {
+    return CustomExerciseRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      muscle: data.muscle.present ? data.muscle.value : this.muscle,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      videoUrl: data.videoUrl.present ? data.videoUrl.value : this.videoUrl,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomExerciseRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('muscle: $muscle, ')
+          ..write('description: $description, ')
+          ..write('videoUrl: $videoUrl')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, muscle, description, videoUrl);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomExerciseRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.muscle == this.muscle &&
+          other.description == this.description &&
+          other.videoUrl == this.videoUrl);
+}
+
+class CustomExercisesCompanion extends UpdateCompanion<CustomExerciseRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> muscle;
+  final Value<String> description;
+  final Value<String?> videoUrl;
+  final Value<int> rowid;
+  const CustomExercisesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.muscle = const Value.absent(),
+    this.description = const Value.absent(),
+    this.videoUrl = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomExercisesCompanion.insert({
+    required String id,
+    required String name,
+    required String muscle,
+    this.description = const Value.absent(),
+    this.videoUrl = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       muscle = Value(muscle);
+  static Insertable<CustomExerciseRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? muscle,
+    Expression<String>? description,
+    Expression<String>? videoUrl,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (muscle != null) 'muscle': muscle,
+      if (description != null) 'description': description,
+      if (videoUrl != null) 'video_url': videoUrl,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomExercisesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? muscle,
+    Value<String>? description,
+    Value<String?>? videoUrl,
+    Value<int>? rowid,
+  }) {
+    return CustomExercisesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      muscle: muscle ?? this.muscle,
+      description: description ?? this.description,
+      videoUrl: videoUrl ?? this.videoUrl,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (muscle.present) {
+      map['muscle'] = Variable<String>(muscle.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (videoUrl.present) {
+      map['video_url'] = Variable<String>(videoUrl.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomExercisesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('muscle: $muscle, ')
+          ..write('description: $description, ')
+          ..write('videoUrl: $videoUrl, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2268,6 +2724,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $WorkoutSetsTable workoutSets = $WorkoutSetsTable(this);
+  late final $CustomExercisesTable customExercises = $CustomExercisesTable(
+    this,
+  );
   late final Index workoutsByDay = Index(
     'workouts_by_day',
     'CREATE INDEX workouts_by_day ON workouts (day)',
@@ -2288,6 +2747,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workouts,
     workoutExercises,
     workoutSets,
+    customExercises,
     workoutsByDay,
     workoutsByTemplate,
   ];
@@ -2919,6 +3379,7 @@ typedef $$TemplateExercisesTableCreateCompanionBuilder =
       required int position,
       required String exerciseId,
       required String name,
+      Value<String?> target,
       Value<int> rowid,
     });
 typedef $$TemplateExercisesTableUpdateCompanionBuilder =
@@ -2927,6 +3388,7 @@ typedef $$TemplateExercisesTableUpdateCompanionBuilder =
       Value<int> position,
       Value<String> exerciseId,
       Value<String> name,
+      Value<String?> target,
       Value<int> rowid,
     });
 
@@ -2985,6 +3447,11 @@ class $$TemplateExercisesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$TemplatesTableFilterComposer get templateId {
     final $$TemplatesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -3033,6 +3500,11 @@ class $$TemplateExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TemplatesTableOrderingComposer get templateId {
     final $$TemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3076,6 +3548,9 @@ class $$TemplateExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
 
   $$TemplatesTableAnnotationComposer get templateId {
     final $$TemplatesTableAnnotationComposer composer = $composerBuilder(
@@ -3138,12 +3613,14 @@ class $$TemplateExercisesTableTableManager
                 Value<int> position = const Value.absent(),
                 Value<String> exerciseId = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> target = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateExercisesCompanion(
                 templateId: templateId,
                 position: position,
                 exerciseId: exerciseId,
                 name: name,
+                target: target,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3152,12 +3629,14 @@ class $$TemplateExercisesTableTableManager
                 required int position,
                 required String exerciseId,
                 required String name,
+                Value<String?> target = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateExercisesCompanion.insert(
                 templateId: templateId,
                 position: position,
                 exerciseId: exerciseId,
                 name: name,
+                target: target,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3546,6 +4025,7 @@ typedef $$WorkoutExercisesTableCreateCompanionBuilder =
       required String exerciseId,
       required String name,
       required DateTime createdAt,
+      Value<String?> target,
     });
 typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
     WorkoutExercisesCompanion Function({
@@ -3555,6 +4035,7 @@ typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
       Value<String> exerciseId,
       Value<String> name,
       Value<DateTime> createdAt,
+      Value<String?> target,
     });
 
 final class $$WorkoutExercisesTableReferences
@@ -3637,6 +4118,11 @@ class $$WorkoutExercisesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get target => $composableBuilder(
+    column: $table.target,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3723,6 +4209,11 @@ class $$WorkoutExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutsTableOrderingComposer get workoutId {
     final $$WorkoutsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3772,6 +4263,9 @@ class $$WorkoutExercisesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
 
   $$WorkoutsTableAnnotationComposer get workoutId {
     final $$WorkoutsTableAnnotationComposer composer = $composerBuilder(
@@ -3858,6 +4352,7 @@ class $$WorkoutExercisesTableTableManager
                 Value<String> exerciseId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> target = const Value.absent(),
               }) => WorkoutExercisesCompanion(
                 id: id,
                 workoutId: workoutId,
@@ -3865,6 +4360,7 @@ class $$WorkoutExercisesTableTableManager
                 exerciseId: exerciseId,
                 name: name,
                 createdAt: createdAt,
+                target: target,
               ),
           createCompanionCallback:
               ({
@@ -3874,6 +4370,7 @@ class $$WorkoutExercisesTableTableManager
                 required String exerciseId,
                 required String name,
                 required DateTime createdAt,
+                Value<String?> target = const Value.absent(),
               }) => WorkoutExercisesCompanion.insert(
                 id: id,
                 workoutId: workoutId,
@@ -3881,6 +4378,7 @@ class $$WorkoutExercisesTableTableManager
                 exerciseId: exerciseId,
                 name: name,
                 createdAt: createdAt,
+                target: target,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4297,6 +4795,223 @@ typedef $$WorkoutSetsTableProcessedTableManager =
       WorkoutSetRow,
       PrefetchHooks Function({bool workoutExerciseId})
     >;
+typedef $$CustomExercisesTableCreateCompanionBuilder =
+    CustomExercisesCompanion Function({
+      required String id,
+      required String name,
+      required String muscle,
+      Value<String> description,
+      Value<String?> videoUrl,
+      Value<int> rowid,
+    });
+typedef $$CustomExercisesTableUpdateCompanionBuilder =
+    CustomExercisesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> muscle,
+      Value<String> description,
+      Value<String?> videoUrl,
+      Value<int> rowid,
+    });
+
+class $$CustomExercisesTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomExercisesTable> {
+  $$CustomExercisesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get muscle => $composableBuilder(
+    column: $table.muscle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get videoUrl => $composableBuilder(
+    column: $table.videoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomExercisesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomExercisesTable> {
+  $$CustomExercisesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get muscle => $composableBuilder(
+    column: $table.muscle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get videoUrl => $composableBuilder(
+    column: $table.videoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomExercisesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomExercisesTable> {
+  $$CustomExercisesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get muscle =>
+      $composableBuilder(column: $table.muscle, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get videoUrl =>
+      $composableBuilder(column: $table.videoUrl, builder: (column) => column);
+}
+
+class $$CustomExercisesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomExercisesTable,
+          CustomExerciseRow,
+          $$CustomExercisesTableFilterComposer,
+          $$CustomExercisesTableOrderingComposer,
+          $$CustomExercisesTableAnnotationComposer,
+          $$CustomExercisesTableCreateCompanionBuilder,
+          $$CustomExercisesTableUpdateCompanionBuilder,
+          (
+            CustomExerciseRow,
+            BaseReferences<
+              _$AppDatabase,
+              $CustomExercisesTable,
+              CustomExerciseRow
+            >,
+          ),
+          CustomExerciseRow,
+          PrefetchHooks Function()
+        > {
+  $$CustomExercisesTableTableManager(
+    _$AppDatabase db,
+    $CustomExercisesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomExercisesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomExercisesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomExercisesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> muscle = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String?> videoUrl = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomExercisesCompanion(
+                id: id,
+                name: name,
+                muscle: muscle,
+                description: description,
+                videoUrl: videoUrl,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String muscle,
+                Value<String> description = const Value.absent(),
+                Value<String?> videoUrl = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomExercisesCompanion.insert(
+                id: id,
+                name: name,
+                muscle: muscle,
+                description: description,
+                videoUrl: videoUrl,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomExercisesTable, CustomExerciseRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CustomExercisesTable,
+                    CustomExerciseRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomExercisesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomExercisesTable,
+      CustomExerciseRow,
+      $$CustomExercisesTableFilterComposer,
+      $$CustomExercisesTableOrderingComposer,
+      $$CustomExercisesTableAnnotationComposer,
+      $$CustomExercisesTableCreateCompanionBuilder,
+      $$CustomExercisesTableUpdateCompanionBuilder,
+      (
+        CustomExerciseRow,
+        BaseReferences<_$AppDatabase, $CustomExercisesTable, CustomExerciseRow>,
+      ),
+      CustomExerciseRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4315,4 +5030,6 @@ class $AppDatabaseManager {
       $$WorkoutExercisesTableTableManager(_db, _db.workoutExercises);
   $$WorkoutSetsTableTableManager get workoutSets =>
       $$WorkoutSetsTableTableManager(_db, _db.workoutSets);
+  $$CustomExercisesTableTableManager get customExercises =>
+      $$CustomExercisesTableTableManager(_db, _db.customExercises);
 }
