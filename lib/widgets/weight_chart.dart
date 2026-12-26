@@ -23,60 +23,37 @@ class WeightChart extends StatefulWidget {
 
 // State for WeightChart
 class WeightChartState extends State<WeightChart> {
-  double weightGoal = 0.0; // internal storage in kg
+  double? weightGoal; // in kg, null until one is set
   double? _startWeight; // oldest logged weight in kg
   bool _loading = true;
-  bool _showPrompt = false;
   WeightUnit _unit = WeightUnit.kg; // display preference
-  List<WeightEntry> weightData = [];
+  List<WeightEntry> weightData = []; // the last 7 weights in kg
 
   @override
   void initState() {
     super.initState();
-    _initAll();
+    _load();
   }
 
-  Future<void> _initAll() async {
-    // load unit preference and data
-    await _fetchUnitPref();
-    await _fetchWeightGoal();
-    await _fetchWeeklyWeight();
-  }
-
-  Future<void> _fetchUnitPref() async {
+  Future<void> _load() async {
     final unit = await StorageService.getUnit();
-    if (mounted) setState(() => _unit = unit);
-  }
-
-  // Fetch weight goal (stored as kg)
-  Future<void> _fetchWeightGoal() async {
     final goal = await StorageService.getWeightGoal();
-    if (!mounted) return;
-    setState(() {
-      weightGoal = goal ?? 0.0;
-      _loading = false;
-      _showPrompt = goal == null;
-    });
-  }
-
-  // Fetch the last 7 weights (stored as kg)
-  Future<void> _fetchWeeklyWeight() async {
     final weights = await StorageService.getWeeklyWeight();
     final startWeight = await StorageService.getStartWeight();
     if (!mounted) return;
     setState(() {
+      _unit = unit;
+      weightGoal = goal;
       weightData = weights;
       _startWeight = startWeight;
+      _loading = false;
     });
   }
 
   // Public refresh to be called by parent route observer
   Future<void> refresh() async {
     setState(() => _loading = true);
-    await _fetchUnitPref();
-    await _fetchWeightGoal();
-    await _fetchWeeklyWeight();
-    if (mounted) setState(() => _loading = false);
+    await _load();
   }
 
   // Convert internal WeightEntry list to FlSpot using displayed units.
@@ -119,14 +96,13 @@ class WeightChartState extends State<WeightChart> {
     if (_loading) {
       return Center(child: CircularProgressIndicator());
     }
-    if (_showPrompt) {
+    if (weightGoal == null && weightData.isEmpty) {
       return _buildWeightGoalPrompt();
     }
 
     // Convert goal to display units (chartWeights are already in display units)
-    final double? goalDisplay = weightGoal == 0.0 // if goal is 0, dont do anything
-        ? null
-        : _unit.fromKg(weightGoal);
+    final goal = weightGoal;
+    final double? goalDisplay = goal == null ? null : _unit.fromKg(goal);
 
     // use the helper functions so they are not unused
     final minY = chartWeights.isNotEmpty ? _weightChartMinY(goalDisplay) : 0.0;
@@ -171,7 +147,7 @@ class WeightChartState extends State<WeightChart> {
                                   fontWeight: FontWeight.w600,
                                 ),
                                 // show formatted goal using current unit preference
-                                labelResolver: (hl) => _unit.formatKg(weightGoal),
+                                labelResolver: (hl) => _unit.format(goalDisplay),
                               ),
                             ),
                           ]
@@ -227,6 +203,7 @@ class WeightChartState extends State<WeightChart> {
   }
 
   Widget _buildGoalPill() {
+    final goal = weightGoal;
     final green = context.palette.green;
     return Material(
       color: green.withValues(alpha: 0.14),
@@ -242,8 +219,7 @@ class WeightChartState extends State<WeightChart> {
               Icon(Icons.flag, color: green, size: 14),
               const SizedBox(width: 6),
               Text(
-                // display the goal converted if needed
-                _unit.formatKg(weightGoal),
+                goal == null ? 'Set goal' : _unit.formatKg(goal),
                 style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.bold),
               ),
             ],
@@ -257,7 +233,8 @@ class WeightChartState extends State<WeightChart> {
   Widget _buildProgress() {
     final current = weightData.last.weight;
     final start = _startWeight ?? current;
-    final distance = weightGoal - start;
+    final goal = weightGoal;
+    final distance = (goal ?? start) - start;
     final progress = distance == 0 ? 1.0 : ((current - start) / distance).clamp(0.0, 1.0);
     final labelStyle = TextStyle(fontSize: 12, color: context.palette.muted);
 
@@ -278,20 +255,22 @@ class WeightChartState extends State<WeightChart> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        GradientBar(value: progress, height: 18, segments: 5, semanticLabel: 'Progress to weight goal'),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Start ${_unit.formatKg(start)}', style: labelStyle),
-            Text(
-              '${(progress * 100).round()}% to goal',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
-            ),
-            Text('Goal ${_unit.formatKg(weightGoal)}', style: labelStyle),
-          ],
-        ),
+        if (goal != null) ...[
+          const SizedBox(height: 10),
+          GradientBar(value: progress, height: 18, segments: 5, semanticLabel: 'Progress to weight goal'),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Start ${_unit.formatKg(start)}', style: labelStyle),
+              Text(
+                '${(progress * 100).round()}% to goal',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
+              ),
+              Text('Goal ${_unit.formatKg(goal)}', style: labelStyle),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -326,61 +305,67 @@ class WeightChartState extends State<WeightChart> {
   }
 
   void _showWeightGoalInputDialog(BuildContext context) {
-    final TextEditingController weightController = TextEditingController();
-    final TextEditingController goalController = TextEditingController();
+    final weightController = TextEditingController();
+    final goalController = TextEditingController();
+    final currentGoal = weightGoal;
+    String? weightError;
+    String? goalError;
 
     showGlassDialog(
       context: context,
-      builder: (ctx) {
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
+        Future<void> save() async {
+          final weightText = weightController.text.trim();
+          final goalText = goalController.text.trim();
+          final weight = _unit.tryParse(weightText);
+          final goal = _unit.tryParse(goalText);
+          setDialogState(() {
+            // an empty goal keeps the current one, and the goal can be changed on its own
+            final nothingEntered = weightText.isEmpty && goalText.isEmpty;
+            weightError = nothingEntered
+                ? 'Enter your weight'
+                : (weightText.isNotEmpty && (weight ?? 0) == 0 ? 'Enter a valid weight' : null);
+            goalError = goalText.isNotEmpty && (goal ?? 0) == 0 ? 'Enter a valid weight' : null;
+          });
+          if (weightError != null || goalError != null) return;
+
+          if (weight != null) await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), _unit.toKg(weight)));
+          if (goal != null) await StorageService.saveWeightGoal(_unit.toKg(goal));
+          await _load();
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        }
+
         return AlertDialog(
-          title: Text('Enter Weight & Goal'),
+          title: Text(currentGoal == null ? 'Enter Weight & Goal' : 'Log Weight'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: weightController,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Current Weight (${_unit.label})'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: 'Current Weight (${_unit.label})', errorText: weightError),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               TextField(
                 controller: goalController,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Weight Goal (${_unit.label})'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Weight Goal (${_unit.label})',
+                  helperText: currentGoal == null
+                      ? 'Optional, you can set it later.'
+                      : 'Leave empty to keep ${_unit.formatKg(currentGoal)}.',
+                  helperMaxLines: 2,
+                  errorText: goalError,
+                ),
               ),
             ],
           ),
           actions: [
-            TextButton(
-              child: Text('Cancel'),
-              onPressed: () => Navigator.of(ctx).pop(),
-            ),
-            ElevatedButton(
-              child: Text('Save'),
-              onPressed: () async {
-                final double? weight = _unit.tryParse(weightController.text);
-                if (weight != null) {
-                    final today = DateTime.now();
-                    _showPrompt = false;
-                  await StorageService.upsertDatedWeight(WeightEntry(today, _unit.toKg(weight)));
-                  await _fetchWeeklyWeight(); // show the new weight right away
-                }
-                final double? goal = _unit.tryParse(goalController.text);
-                if (goal != null) {
-                  await StorageService.saveWeightGoal(_unit.toKg(goal));
-                  setState(() {
-                    weightGoal = _unit.toKg(goal);
-                    _showPrompt = false;
-                  });
-                  if (context.mounted) {
-                    Navigator.of(context).pop();
-                  }
-                }
-              },
-            ),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            ElevatedButton(onPressed: save, child: const Text('Save')),
           ],
         );
-      },
+      }),
     );
   }
 }
