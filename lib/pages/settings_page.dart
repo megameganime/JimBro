@@ -29,6 +29,7 @@ class _SettingsPageState extends State<SettingsPage> {
   // minutes after midnight, null when the reminder is off
   int? _reminder;
   bool _reminderBlocked = false;
+  bool _aiFeatures = true;
 
   static const _defaultReminder = 8 * 60;
 
@@ -41,10 +42,12 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
     final reminder = await StorageService.getReminderMinutes();
+    final aiFeatures = await StorageService.getAiFeatures();
     if (!mounted) return;
     setState(() {
       _unit = unit;
       _reminder = reminder;
+      _aiFeatures = aiFeatures;
     });
   }
 
@@ -71,6 +74,11 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, child) => _FitTimePicker(child: child!),
     );
     if (picked != null) await _setReminder(picked.hour * 60 + picked.minute);
+  }
+
+  Future<void> _setAiFeatures(bool enabled) async {
+    await StorageService.setAiFeatures(enabled);
+    if (mounted) setState(() => _aiFeatures = enabled);
   }
 
   Future<void> _setUnit(WeightUnit unit) async {
@@ -151,6 +159,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: Text('Use pounds (${WeightUnit.lb.label})'),
                 subtitle: Text('Also shows body measurements in inches (${LengthUnit.matching(WeightUnit.lb).label})'),
                 secondary: const Icon(Icons.swap_vert),
+              ),
+              SwitchListTile(
+                value: _aiFeatures,
+                onChanged: _setAiFeatures,
+                title: const Text('AI features'),
+                subtitle: const Text('There are none yet. Turn this off to keep future ones hidden.'),
+                secondary: const Icon(Icons.auto_awesome),
               ),
             ]),
             const SizedBox(height: 20),
