@@ -14,7 +14,6 @@ class HomePage extends StatefulWidget {
 }
 
 class HomePageState extends State<HomePage> with RouteAware {
-  int _selectedIndex = 0;
   String _recommendation = '';
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
   final GlobalKey<CaloriesChartState> _caloriesChartKey = GlobalKey<CaloriesChartState>();
@@ -84,13 +83,13 @@ class HomePageState extends State<HomePage> with RouteAware {
       context,
       title: _buildLogo(),
       actions: [
-        _buildNavButton(Icons.home, 'Home', 0),
+        _buildNavButton(Icons.home, 'Home', null),
         const SizedBox(width: 8),
-        _buildNavButton(Icons.fitness_center, 'Workouts', 1),
+        _buildNavButton(Icons.fitness_center, 'Workouts', '/workouts'),
         const SizedBox(width: 8),
-        _buildNavButton(Icons.analytics, 'Stats', 2),
+        _buildNavButton(Icons.analytics, 'Stats', '/stats'),
         const SizedBox(width: 8),
-        _buildNavButton(Icons.settings, 'Settings', 3),
+        _buildNavButton(Icons.settings, 'Settings', '/settings'),
         const SizedBox(width: 16),
       ],
     );
@@ -125,8 +124,9 @@ class HomePageState extends State<HomePage> with RouteAware {
     );
   }
 
-  Widget _buildNavButton(IconData icon, String label, int index) {
-    final isSelected = _selectedIndex == index;
+  /// Opens [route]; the current page has none.
+  Widget _buildNavButton(IconData icon, String label, String? route) {
+    final isSelected = route == null;
     final color = isSelected ? context.palette.ink : context.palette.muted;
     return TextButton.icon(
       style: TextButton.styleFrom(
@@ -134,12 +134,7 @@ class HomePageState extends State<HomePage> with RouteAware {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
       onPressed: () {
-        // don't set selection for navigation-only buttons like Settings (index 3)
-        if (index == 3) {
-          Navigator.of(context).pushNamed('/settings');
-        } else {
-          _onItemTapped(index);
-        }
+        if (route != null) Navigator.of(context).pushNamed(route);
       },
       icon: isSelected ? GradientMask(child: Icon(icon, color: Colors.white)) : Icon(icon, color: color),
       label: Text(
@@ -163,8 +158,10 @@ class HomePageState extends State<HomePage> with RouteAware {
           item(Icons.fitness_center, 'Workouts'),
           item(Icons.analytics, 'Stats'),
         ],
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
+        onTap: (index) {
+          final route = const [null, '/workouts', '/stats'][index];
+          if (route != null) Navigator.of(context).pushNamed(route);
+        },
       ),
     );
   }
@@ -265,29 +262,5 @@ class HomePageState extends State<HomePage> with RouteAware {
         ],
       ),
     );
-  }
-
-  void _onItemTapped(int index) {
-    const bottomNavItemCount = 3; // keep in sync with BottomNavigationBar items
-
-    // Navigate to Workouts page when workouts item tapped
-    if (index == 1) {
-      Navigator.of(context).pushNamed('/workouts');
-      return;
-    }
-
-    if (index >= 0 && index < bottomNavItemCount) {
-      setState(() {
-        _selectedIndex = index;
-      });
-      return;
-    }
-
-    // fallback for any non-bottom nav actions
-    switch (index) {
-      case 3:
-        Navigator.of(context).pushNamed('/settings');
-        break;
-    }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/weigh_in_reminder.dart';
 import 'package:jim_bro/theme/theme.dart';
@@ -91,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => GlassDialog(
         title: const Text('Clear app data'),
-        content: const Text('This permanently deletes all your workouts, templates, exercises, weights and settings. Continue?'),
+        content: const Text('This permanently deletes all your workouts, templates, exercises, weights, calories, body details and settings. Continue?'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Clear')),
@@ -148,7 +149,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 value: _unit == WeightUnit.lb,
                 onChanged: (v) => _setUnit(v ? WeightUnit.lb : WeightUnit.kg),
                 title: Text('Use pounds (${WeightUnit.lb.label})'),
-                subtitle: Text('Show and enter weights in ${WeightUnit.lb.label} instead of ${WeightUnit.kg.label}'),
+                subtitle: Text('Also shows body measurements in inches (${LengthUnit.matching(WeightUnit.lb).label})'),
                 secondary: const Icon(Icons.swap_vert),
               ),
             ]),
@@ -181,6 +182,12 @@ class _SettingsPageState extends State<SettingsPage> {
             ]),
             const SizedBox(height: 20),
             _buildGroup('Data', [
+              ListTile(
+                leading: const Icon(Icons.accessibility_new),
+                title: const Text('Body details'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).pushNamed('/stats'),
+              ),
               ListTile(
                 leading: const Icon(Icons.flag),
                 title: const Text('Edit weight details'),
