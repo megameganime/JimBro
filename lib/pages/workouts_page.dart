@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -70,6 +71,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   Future<void> _showCreateWorkoutDialog() async {
     final nameCtrl = TextEditingController();
     String? selectedTemplateId;
+    WorkoutTemplate? loadedTemplate; // the selected template once its exercises are filled in
     List<ExerciseEditorState> exercises = [];
     List<Exercise> previousExercises = [];
 
@@ -91,140 +93,158 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             final loadedPrevious = await StorageService.getPreviousExercises(templateId: id, before: _selectedDate);
             if (selectedTemplateId != id) return;
             setDialogState(() {
+              loadedTemplate = t;
               exercises = loadedExercises;
               previousExercises = loadedPrevious;
             });
           }
 
-          return AlertDialog(
-            title: const Text('Create Workout'),
-            content: SingleChildScrollView(
-              child: Column(
-                children: [
-                  const SizedBox(width: _editorWidth),
-                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String?>(
-                          initialValue: selectedTemplateId,
-                          items: [
-                            const DropdownMenuItem(value: null, child: Text('None / New')),
-                            ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
-                          ],
-                          onChanged: (v) => setDialogState(() {
-                            selectedTemplateId = v;
-                            exercises = [];
-                            previousExercises = [];
-                            if (v != null) loadTemplate(v);
-                          }),
-                          decoration: const InputDecoration(labelText: 'Load template'),
-                        ),
-                      ),
-                      if (selectedTemplateId != null)
-                        IconButton(
-                          tooltip: 'Delete template',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () async {
-                            final shouldDelete = await showGlassDialog<bool>(
-                                  context: ctx,
-                                  builder: (confirmContext) => AlertDialog(
-                                    title: const Text('Delete template?'),
-                                    content: const Text('This will remove the template from your template list.'),
-                                    actions: [
-                                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
-                                      FilledButton(
-                                        onPressed: () => Navigator.of(confirmContext).pop(true),
-                                        child: const Text('Delete'),
-                                      ),
-                                    ],
-                                  ),
-                                ) ??
-                                false;
-                            if (!shouldDelete || selectedTemplateId == null) return;
-                            await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
-                            final templates = await StorageService.getWorkoutTemplates();
-                            if (!ctx.mounted) return;
-                            setDialogState(() {
-                              _templates = templates;
-                              selectedTemplateId = null;
+          // An unchanged template doesn't need saving again. Sets are not part of a template.
+          bool canSaveTemplate() {
+            if (selectedTemplateId == null) return true;
+            final template = loadedTemplate;
+            if (template == null) return false; // still loading
+            final names = exercises.map((e) => e.nameController.text.trim()).where((name) => name.isNotEmpty).toList();
+            return nameCtrl.text.trim() != template.name.trim() ||
+                !listEquals(names, template.exerciseNames.map((name) => name.trim()).toList());
+          }
+
+          return ListenableBuilder(
+            // typing in a name can change whether the template can be saved
+            listenable: Listenable.merge([nameCtrl, for (final e in exercises) e.nameController]),
+            builder: (ctx, _) => AlertDialog(
+              title: const Text('Create Workout'),
+              content: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    const SizedBox(width: _editorWidth),
+                    TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String?>(
+                            initialValue: selectedTemplateId,
+                            items: [
+                              const DropdownMenuItem(value: null, child: Text('None / New')),
+                              ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
+                            ],
+                            onChanged: (v) => setDialogState(() {
+                              selectedTemplateId = v;
+                              loadedTemplate = null;
                               exercises = [];
                               previousExercises = [];
-                              nameCtrl.clear();
-                            });
-                          },
+                              if (v != null) loadTemplate(v);
+                            }),
+                            decoration: const InputDecoration(labelText: 'Load template'),
+                          ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Column(
-                    children: [
-                      for (var i = 0; i < exercises.length; i++)
-                        (() {
-                          final idx = i;
-                          return exercises[idx].buildEditor(
-                            setDialogState,
-                            onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                            previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
-                            showAddSet: selectedTemplateId != null,
-                            unit: _unit,
-                          );
-                        })(),
-                      TextButton.icon(
-                        onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Exercise'),
-                      ),
-                    ],
-                  ),
-                ],
+                        if (selectedTemplateId != null)
+                          IconButton(
+                            tooltip: 'Delete template',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              final shouldDelete = await showGlassDialog<bool>(
+                                    context: ctx,
+                                    builder: (confirmContext) => AlertDialog(
+                                      title: const Text('Delete template?'),
+                                      content: const Text('This will remove the template from your template list.'),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
+                                        FilledButton(
+                                          onPressed: () => Navigator.of(confirmContext).pop(true),
+                                          child: const Text('Delete'),
+                                        ),
+                                      ],
+                                    ),
+                                  ) ??
+                                  false;
+                              if (!shouldDelete || selectedTemplateId == null) return;
+                              await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
+                              final templates = await StorageService.getWorkoutTemplates();
+                              if (!ctx.mounted) return;
+                              setDialogState(() {
+                                _templates = templates;
+                                selectedTemplateId = null;
+                                loadedTemplate = null;
+                                exercises = [];
+                                previousExercises = [];
+                                nameCtrl.clear();
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Column(
+                      children: [
+                        for (var i = 0; i < exercises.length; i++)
+                          (() {
+                            final idx = i;
+                            return exercises[idx].buildEditor(
+                              setDialogState,
+                              onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                              previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                              showAddSet: selectedTemplateId != null,
+                              unit: _unit,
+                            );
+                          })(),
+                        TextButton.icon(
+                          onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Exercise'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-              ElevatedButton(
-                onPressed: () async {
-                  final workoutName = nameCtrl.text.trim();
-                  if (workoutName.isEmpty) return;
-                  // build instance
-                  final exList = exercises.map((ee) {
-                    final exName = ee.nameController.text.trim().isEmpty ? 'Exercise' : ee.nameController.text.trim();
-                    final sets = ee.setEditors.map((se) {
-                      final reps = int.tryParse(se.repsController.text) ?? 0;
-                      final weight = _unit.tryParse(se.weightController.text) ?? 0.0;
-                      final durationSec = int.tryParse(se.durationController.text);
-                      // still in the user's unit; saveWorkoutInstance converts it
-                      return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
+              actions: [
+                TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+                ElevatedButton(
+                  onPressed: () async {
+                    final workoutName = nameCtrl.text.trim();
+                    if (workoutName.isEmpty) return;
+                    // build instance
+                    final exList = exercises.map((ee) {
+                      final exName = ee.nameController.text.trim().isEmpty ? 'Exercise' : ee.nameController.text.trim();
+                      final sets = ee.setEditors.map((se) {
+                        final reps = int.tryParse(se.repsController.text) ?? 0;
+                        final weight = _unit.tryParse(se.weightController.text) ?? 0.0;
+                        final durationSec = int.tryParse(se.durationController.text);
+                        // still in the user's unit; saveWorkoutInstance converts it
+                        return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
+                      }).toList();
+                      return Exercise(id: ee.id, name: exName, sets: sets, createdAt: ee.createdAt);
                     }).toList();
-                    return Exercise(id: ee.id, name: exName, sets: sets, createdAt: ee.createdAt);
-                  }).toList();
 
-                  final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
-                  await StorageService.saveWorkoutInstance(instance);
-                  await _loadAll();
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-                child: const Text('Add Workout'),
-              ),
-              OutlinedButton(
-                onPressed: () async {
-                  final workoutName = nameCtrl.text.trim();
-                  if (workoutName.isEmpty) return;
-                  final templateExercises = exercises.where((exercise) => exercise.nameController.text.trim().isNotEmpty).toList();
-                  final template = WorkoutTemplate.create(
-                    workoutName,
-                    templateExercises.map((exercise) => exercise.nameController.text.trim()).toList(),
-                    templateExercises.map((exercise) => exercise.id).toList(),
-                  );
-                  await StorageService.saveWorkoutTemplate(template);
-                  await _loadAll();
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-                child: const Text('Save New Template'),
-              ),
-            ],
+                    final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
+                    await StorageService.saveWorkoutInstance(instance);
+                    await _loadAll();
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                  child: const Text('Add Workout'),
+                ),
+                if (canSaveTemplate())
+                  OutlinedButton(
+                    onPressed: () async {
+                      final workoutName = nameCtrl.text.trim();
+                      if (workoutName.isEmpty) return;
+                      final templateExercises = exercises.where((exercise) => exercise.nameController.text.trim().isNotEmpty).toList();
+                      final template = WorkoutTemplate.create(
+                        workoutName,
+                        templateExercises.map((exercise) => exercise.nameController.text.trim()).toList(),
+                        templateExercises.map((exercise) => exercise.id).toList(),
+                      );
+                      await StorageService.saveWorkoutTemplate(template);
+                      await _loadAll();
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    child: const Text('Save New Template'),
+                  ),
+              ],
+            ),
           );
         });
       },
