@@ -112,93 +112,92 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           return ListenableBuilder(
             // typing in a name can change whether the template can be saved
             listenable: Listenable.merge([nameCtrl, for (final e in exercises) e.nameController]),
-            builder: (ctx, _) => AlertDialog(
+            builder: (ctx, _) => GlassDialog(
               title: const Text('Create Workout'),
-              content: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    const SizedBox(width: _editorWidth),
-                    TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String?>(
-                            initialValue: selectedTemplateId,
-                            items: [
-                              const DropdownMenuItem(value: null, child: Text('None / New')),
-                              ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
-                            ],
-                            onChanged: (v) => setDialogState(() {
-                              selectedTemplateId = v;
+              content: Column(
+                children: [
+                  const SizedBox(width: _editorWidth),
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          isExpanded: true, // long names are cut off instead of overflowing
+                          initialValue: selectedTemplateId,
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('None / New')),
+                            ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}', overflow: TextOverflow.ellipsis))),
+                          ],
+                          onChanged: (v) => setDialogState(() {
+                            selectedTemplateId = v;
+                            loadedTemplate = null;
+                            exercises = [];
+                            previousExercises = [];
+                            if (v != null) loadTemplate(v);
+                          }),
+                          decoration: const InputDecoration(labelText: 'Load template'),
+                        ),
+                      ),
+                      if (selectedTemplateId != null)
+                        IconButton(
+                          tooltip: 'Delete template',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            final shouldDelete = await showGlassDialog<bool>(
+                                  context: ctx,
+                                  builder: (confirmContext) => GlassDialog(
+                                    title: const Text('Delete template?'),
+                                    content: const Text('This will remove the template from your template list.'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
+                                      FilledButton(
+                                        onPressed: () => Navigator.of(confirmContext).pop(true),
+                                        child: const Text('Delete'),
+                                      ),
+                                    ],
+                                  ),
+                                ) ??
+                                false;
+                            if (!shouldDelete || selectedTemplateId == null) return;
+                            await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
+                            final templates = await StorageService.getWorkoutTemplates();
+                            if (!ctx.mounted) return;
+                            setDialogState(() {
+                              _templates = templates;
+                              selectedTemplateId = null;
                               loadedTemplate = null;
                               exercises = [];
                               previousExercises = [];
-                              if (v != null) loadTemplate(v);
-                            }),
-                            decoration: const InputDecoration(labelText: 'Load template'),
-                          ),
+                              nameCtrl.clear();
+                            });
+                          },
                         ),
-                        if (selectedTemplateId != null)
-                          IconButton(
-                            tooltip: 'Delete template',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              final shouldDelete = await showGlassDialog<bool>(
-                                    context: ctx,
-                                    builder: (confirmContext) => AlertDialog(
-                                      title: const Text('Delete template?'),
-                                      content: const Text('This will remove the template from your template list.'),
-                                      actions: [
-                                        TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
-                                        FilledButton(
-                                          onPressed: () => Navigator.of(confirmContext).pop(true),
-                                          child: const Text('Delete'),
-                                        ),
-                                      ],
-                                    ),
-                                  ) ??
-                                  false;
-                              if (!shouldDelete || selectedTemplateId == null) return;
-                              await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
-                              final templates = await StorageService.getWorkoutTemplates();
-                              if (!ctx.mounted) return;
-                              setDialogState(() {
-                                _templates = templates;
-                                selectedTemplateId = null;
-                                loadedTemplate = null;
-                                exercises = [];
-                                previousExercises = [];
-                                nameCtrl.clear();
-                              });
-                            },
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Column(
-                      children: [
-                        for (var i = 0; i < exercises.length; i++)
-                          (() {
-                            final idx = i;
-                            return exercises[idx].buildEditor(
-                              setDialogState,
-                              onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                              previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
-                              showAddSet: selectedTemplateId != null,
-                              unit: _unit,
-                            );
-                          })(),
-                        TextButton.icon(
-                          onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Exercise'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Column(
+                    children: [
+                      for (var i = 0; i < exercises.length; i++)
+                        (() {
+                          final idx = i;
+                          return exercises[idx].buildEditor(
+                            setDialogState,
+                            onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                            previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                            showAddSet: selectedTemplateId != null,
+                            unit: _unit,
+                          );
+                        })(),
+                      TextButton.icon(
+                        onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add Exercise'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
               actions: [
                 TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
@@ -275,63 +274,62 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             setDialogState(() => previousExercises = loadedPrevious);
           }
 
-          return AlertDialog(
+          return GlassDialog(
             title: const Text('Edit Workout'),
-            content: SingleChildScrollView(
-              child: Column(
-                children: [
-                  const SizedBox(width: _editorWidth),
-                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: selectedTemplateId,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None / New')),
-                      ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}'))),
-                    ],
-                    onChanged: (v) => setDialogState(() {
-                      selectedTemplateId = v;
-                      previousExercises = [];
-                      loadPrevious(v);
-                      if (v != null) {
-                        final t = _templates.firstWhere((tt) => tt.id == v);
-                        // replace exercises with template exercise names (no sets)
-                        final replaced = [
-                          for (var i = 0; i < t.exerciseNames.length; i++)
-                            ExerciseEditorState(
-                              id: i < t.exerciseIds.length ? t.exerciseIds[i] : null,
-                              name: t.exerciseNames[i],
-                            ),
-                        ];
-                        exercises.clear();
-                        exercises.addAll(replaced);
-                        nameCtrl.text = t.name;
-                      }
-                    }),
-                    decoration: const InputDecoration(labelText: 'Load template'),
-                  ),
-                  const SizedBox(height: 12),
-                  Column(
-                    children: [
-                      for (var i = 0; i < exercises.length; i++)
-                        (() {
-                          final idx = i;
-                          return exercises[idx].buildEditor(
-                            setDialogState,
-                            onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                            previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
-                            unit: _unit,
-                          );
-                        })(),
-                      TextButton.icon(
-                        onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Exercise'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            content: Column(
+              children: [
+                const SizedBox(width: _editorWidth),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String?>(
+                  isExpanded: true, // long names are cut off instead of overflowing
+                  initialValue: selectedTemplateId,
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('None / New')),
+                    ..._templates.map((t) => DropdownMenuItem(value: t.id, child: Text('Template: ${t.name}', overflow: TextOverflow.ellipsis))),
+                  ],
+                  onChanged: (v) => setDialogState(() {
+                    selectedTemplateId = v;
+                    previousExercises = [];
+                    loadPrevious(v);
+                    if (v != null) {
+                      final t = _templates.firstWhere((tt) => tt.id == v);
+                      // replace exercises with template exercise names (no sets)
+                      final replaced = [
+                        for (var i = 0; i < t.exerciseNames.length; i++)
+                          ExerciseEditorState(
+                            id: i < t.exerciseIds.length ? t.exerciseIds[i] : null,
+                            name: t.exerciseNames[i],
+                          ),
+                      ];
+                      exercises.clear();
+                      exercises.addAll(replaced);
+                      nameCtrl.text = t.name;
+                    }
+                  }),
+                  decoration: const InputDecoration(labelText: 'Load template'),
+                ),
+                const SizedBox(height: 12),
+                Column(
+                  children: [
+                    for (var i = 0; i < exercises.length; i++)
+                      (() {
+                        final idx = i;
+                        return exercises[idx].buildEditor(
+                          setDialogState,
+                          onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                          previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                          unit: _unit,
+                        );
+                      })(),
+                    TextButton.icon(
+                      onPressed: () => setDialogState(() => exercises.add(ExerciseEditorState())),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Exercise'),
+                    ),
+                  ],
+                ),
+              ],
             ),
             actions: [
               TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
@@ -526,22 +524,20 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             if (ctx.mounted) Navigator.of(ctx).pop();
           }
 
-          return AlertDialog(
+          return GlassDialog(
             title: const Text('Edit Exercise'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(width: _editorWidth),
-                  // ExerciseEditorState exposes buildEditor for full UI
-                  editor.buildEditor(
-                    setDialogState,
-                    onRemove: () { deleteExercise(); },
-                    previousSets: _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
-                    unit: _unit,
-                  ),
-                ],
-              ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: _editorWidth),
+                // ExerciseEditorState exposes buildEditor for full UI
+                editor.buildEditor(
+                  setDialogState,
+                  onRemove: () { deleteExercise(); },
+                  previousSets: _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
+                  unit: _unit,
+                ),
+              ],
             ),
             actions: [
               TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
@@ -615,12 +611,14 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         builder: (context) => ListView(
           padding: glassPagePadding(context, maxWidth: 820),
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 12,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Eyebrow('Selected date'),
                     GradientText(dateLabel, fontSize: 30, gradient: AppGradients.brand),
@@ -796,22 +794,29 @@ class SetEditorState {
   Widget buildEditor(void Function(void Function()) setState, {required VoidCallback onRemove, required WeightUnit unit}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(flex: 5, child: TextField(controller: repsController, decoration: const InputDecoration(labelText: 'Reps', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)), keyboardType: TextInputType.number)),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 6,
-            child: TextField(
-              controller: weightController,
-              decoration: InputDecoration(labelText: unit.label, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(flex: 5, child: TextField(controller: durationController, decoration: const InputDecoration(labelText: 'Sec', contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)), keyboardType: TextInputType.number)),
-          IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove),
-        ],
+      child: Builder(
+        builder: (context) {
+          // leave room for numbers like 170.5 on the narrowest screens
+          final padding = EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 300 ? 2 : 8, vertical: 8);
+          Widget field(TextEditingController controller, String label, {required int flex, bool decimal = false}) => Expanded(
+                flex: flex,
+                child: TextField(
+                  controller: controller,
+                  decoration: InputDecoration(labelText: label, contentPadding: padding),
+                  keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+                ),
+              );
+          return Row(
+            children: [
+              field(repsController, 'Reps', flex: 5),
+              const SizedBox(width: 6),
+              field(weightController, unit.label, flex: 6, decimal: true),
+              const SizedBox(width: 6),
+              field(durationController, 'Sec', flex: 5),
+              IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove),
+            ],
+          );
+        },
       ),
     );
   }

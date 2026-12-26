@@ -104,7 +104,7 @@ class WeightChartState extends State<WeightChart> {
     final goal = weightGoal;
     final double? goalDisplay = goal == null ? null : _unit.fromKg(goal);
 
-    // use the helper functions so they are not unused
+    final labelStep = chartLabelStep(context, weightData.length);
     final minY = chartWeights.isNotEmpty ? _weightChartMinY(goalDisplay) : 0.0;
     final maxY = chartWeights.isNotEmpty ? _weightChartMaxY(goalDisplay) : 10.0;
 
@@ -112,19 +112,25 @@ class WeightChartState extends State<WeightChart> {
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const SectionTitle('Weight'),
-                _buildGoalPill(),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  const SectionTitle('Weight'),
+                  _buildGoalPill(),
+                ],
+              ),
             ),
             if (weightData.isNotEmpty) _buildProgress(),
 
             SizedBox(height: 20),
 
             SizedBox(
-              height: 200,
+              height: chartHeight(context, 200),
               child: LineChart(
                 LineChartData(
                   minY: minY,
@@ -159,7 +165,7 @@ class WeightChartState extends State<WeightChart> {
                       sideTitles: SideTitles(
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
-                          return Text(_formatAxisLabel(value), style: chartLabelStyle(context));
+                          return ChartLabel(_formatAxisLabel(value));
                         },
                         reservedSize: 40,
                         minIncluded: false,
@@ -176,11 +182,11 @@ class WeightChartState extends State<WeightChart> {
                           if ((value - rounded).abs() > 0.001) return const SizedBox.shrink();
 
                           final idx = rounded.toInt();
-                          if (idx >= 0 && idx < weightData.length) {
+                          if (idx >= 0 && idx < weightData.length && idx % labelStep == 0) {
                             final date = weightData[idx].date;
                             return SideTitleWidget(
                               meta: meta,
-                              child: Text('${date.month}/${date.day}', style: chartLabelStyle(context)),
+                              child: ChartLabel('${date.month}/${date.day}'),
                             );
                           }
                           return const SizedBox.shrink();
@@ -241,34 +247,43 @@ class WeightChartState extends State<WeightChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GradientText(_unit.fromKg(current).toStringAsFixed(1), fontSize: 52),
-            const SizedBox(width: 4),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _unit.label,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7A5CFF)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GradientText(_unit.fromKg(current).toStringAsFixed(1), fontSize: 52),
+              const SizedBox(width: 4),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _unit.label,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7A5CFF)),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (goal != null) ...[
           const SizedBox(height: 10),
           GradientBar(value: progress, height: 18, segments: 5, semanticLabel: 'Progress to weight goal'),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Start ${_unit.formatKg(start)}', style: labelStyle),
-              Text(
-                '${(progress * 100).round()}% to goal',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
-              ),
-              Text('Goal ${_unit.formatKg(goal)}', style: labelStyle),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 2,
+              children: [
+                Text('Start ${_unit.formatKg(start)}', style: labelStyle),
+                Text(
+                  '${(progress * 100).round()}% to goal',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
+                ),
+                Text('Goal ${_unit.formatKg(goal)}', style: labelStyle),
+              ],
+            ),
           ),
         ],
       ],
@@ -335,7 +350,7 @@ class WeightChartState extends State<WeightChart> {
           if (ctx.mounted) Navigator.of(ctx).pop();
         }
 
-        return AlertDialog(
+        return GlassDialog(
           title: Text(currentGoal == null ? 'Enter Weight & Goal' : 'Log Weight'),
           content: Column(
             mainAxisSize: MainAxisSize.min,

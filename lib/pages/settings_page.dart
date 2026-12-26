@@ -50,7 +50,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _confirmAndClearPrefs() async {
     final confirm = await showGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: const Text('Clear app data'),
         content: const Text('This permanently deletes all your workouts, templates, weights and settings. Continue?'),
         actions: [

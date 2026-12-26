@@ -229,7 +229,9 @@ class HomePageState extends State<HomePage> with RouteAware {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SectionTitle('Calories Consumed', eyebrow: _isWeeklyView ? 'Weekly View' : 'Daily View'),
+              Expanded(
+                child: SectionTitle('Calories Consumed', eyebrow: _isWeeklyView ? 'Weekly View' : 'Daily View'),
+              ),
               Switch(
                 value: _isWeeklyView,
                 onChanged: (value) {
@@ -242,7 +244,7 @@ class HomePageState extends State<HomePage> with RouteAware {
           ),
           const SizedBox(height: 20),
           SizedBox(
-            height: 200,
+            height: chartHeight(context, 200),
             child: LineChart(
               LineChartData(
                 gridData: chartGrid(context),
@@ -253,7 +255,7 @@ class HomePageState extends State<HomePage> with RouteAware {
                       reservedSize: 40,
                       minIncluded: false,
                       maxIncluded: false,
-                      getTitlesWidget: (value, meta) => Text(value.toInt().toString(), style: chartLabelStyle(context)),
+                      getTitlesWidget: (value, meta) => ChartLabel(value.toInt().toString()),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -265,7 +267,7 @@ class HomePageState extends State<HomePage> with RouteAware {
                         if (index < 0 || index >= labels.length) return const SizedBox.shrink();
                         return SideTitleWidget(
                           meta: meta,
-                          child: Text(labels[index], style: chartLabelStyle(context)),
+                          child: ChartLabel(labels[index]),
                         );
                       },
                     ),
@@ -313,14 +315,20 @@ class HomePageState extends State<HomePage> with RouteAware {
     return Expanded(
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: tone.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: tone.withValues(alpha: 0.35)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: tone.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: tone.withValues(alpha: 0.35)),
+                ),
+                child: Icon(icon, color: iconColor, size: 30),
+              ),
             ),
-            child: Icon(icon, color: iconColor, size: 30),
           ),
           const SizedBox(height: 8),
           Text(

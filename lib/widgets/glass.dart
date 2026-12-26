@@ -95,7 +95,14 @@ class _BackdropPainter extends CustomPainter {
 
 /// Frosted app bar.
 AppBar glassAppBar(BuildContext context, {required Widget title, List<Widget>? actions}) {
-  return AppBar(title: title, actions: actions, flexibleSpace: const GlassBar(edge: AxisDirection.down));
+  final narrowWithBack = MediaQuery.sizeOf(context).width < 360 && (ModalRoute.of(context)?.canPop ?? false);
+  return AppBar(
+    // shrink a title that doesn't fit next to the buttons instead of cutting it off
+    title: FittedBox(fit: BoxFit.scaleDown, child: title),
+    titleSpacing: narrowWithBack ? 0 : null,
+    actions: actions,
+    flexibleSpace: const GlassBar(edge: AxisDirection.down),
+  );
 }
 
 /// Frosted strip behind the app bar or bottom navigation, with a hairline on [edge].
@@ -167,6 +174,39 @@ Future<T?> showGlassDialog<T>({required BuildContext context, required WidgetBui
     ),
   );
 }
+
+/// Dialog that stays usable on small screens: title and content scroll together above the
+/// buttons, and it moves closer to the screen edges when there is little height, for
+/// example in landscape or while the keyboard is open.
+class GlassDialog extends StatelessWidget {
+  final Widget title;
+  final Widget content;
+  final List<Widget> actions;
+
+  const GlassDialog({super.key, required this.title, required this.content, required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
+    final compact = height < 420;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final side = narrow ? 16.0 : 24.0;
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 20, vertical: compact ? 6 : 24),
+      titlePadding: EdgeInsets.fromLTRB(side, 24, side, 0),
+      contentPadding: EdgeInsets.fromLTRB(side, 16, side, 24),
+      actionsPadding: EdgeInsets.fromLTRB(side, compact ? 4 : 0, side, compact ? 8 : 24),
+      title: title,
+      content: content,
+      actions: actions,
+    );
+  }
+}
+
+/// Height for a chart that is [normal] on a regular phone or larger screen, less on short ones.
+double chartHeight(BuildContext context, double normal) =>
+    min(normal, max(150, MediaQuery.sizeOf(context).height * normal / 760));
 
 /// Paints [child] (text or an icon) with a gradient.
 class GradientMask extends StatelessWidget {
@@ -328,4 +368,24 @@ FlGridData chartGrid(BuildContext context, {double? interval}) {
   return FlGridData(drawVerticalLine: false, horizontalInterval: interval, getDrawingHorizontalLine: (_) => line);
 }
 
-TextStyle chartLabelStyle(BuildContext context) => TextStyle(color: context.palette.muted, fontSize: 10);
+/// Axis label. Grows only a little with the system text size, because the space around a
+/// chart is fixed.
+class ChartLabel extends StatelessWidget {
+  final String text;
+
+  const ChartLabel(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(color: context.palette.muted, fontSize: 10),
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+      );
+}
+
+/// Show every n-th of [count] date labels, so they don't run into each other.
+int chartLabelStep(BuildContext context, int count) {
+  final chartWidth = MediaQuery.sizeOf(context).width - 112; // page, card and left axis
+  final labelWidth = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2).scale(32);
+  return max(1, (count * labelWidth / max(chartWidth, 1)).ceil());
+}

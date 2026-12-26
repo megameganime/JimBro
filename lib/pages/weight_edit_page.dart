@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -65,7 +63,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
 
     await showGlassDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text('Edit weight — ${entry.date.month}/${entry.date.day}/${entry.date.year}'),
         content: TextField(
           controller: controller,
@@ -91,7 +89,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
               Navigator.of(ctx).pop();
               final confirm = await showGlassDialog<bool>(
                 context: context,
-                builder: (c2) => AlertDialog(
+                builder: (c2) => GlassDialog(
                   title: const Text('Delete entry?'),
                   content: const Text('Remove this date entry permanently?'),
                   actions: [
@@ -117,7 +115,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
     await showGlassDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx2, setSt) {
-        return AlertDialog(
+        return GlassDialog(
           title: const Text('Add weight entry'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -195,8 +193,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
     final xCount = visibleSpots.length;
     final yRange = maxY - minY;
     final yInterval = yRange > 0 ? yRange / 4.0 : 1.0;
-    // at most 7 date labels, so they don't run into each other
-    final labelStep = max(1, (xCount / 7).ceil());
+    final labelStep = chartLabelStep(context, xCount);
 
     return GlassScaffold(
       appBar: glassAppBar(
@@ -224,7 +221,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                         children: [
                           // Chart
                           SizedBox(
-                            height: 300,
+                            height: chartHeight(context, 300),
                             child: LineChart(
                               LineChartData(
                                 // use remapped visibleSpots coordinates so lines only connect visible points
@@ -242,10 +239,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       interval: yInterval,
                                       minIncluded: false,
                                       maxIncluded: false,
-                                      getTitlesWidget: (value, meta) => Text(
-                                        value.toStringAsFixed(1),
-                                        style: chartLabelStyle(context),
-                                      ),
+                                      getTitlesWidget: (value, meta) => ChartLabel(value.toStringAsFixed(1)),
                                       reservedSize: 44,
                                     ),
                                   ),
@@ -263,7 +257,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                         final d = _entries[originalIdx].date;
                                         return SideTitleWidget(
                                           meta: meta,
-                                          child: Text('${d.month}/${d.day}', style: chartLabelStyle(context)),
+                                          child: ChartLabel('${d.month}/${d.day}'),
                                         );
                                       },
                                     ),
@@ -355,7 +349,10 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       final label = '${e.date.month}/${e.date.day}/${e.date.year}';
                                       return DropdownMenuItem<int>(
                                         value: i,
-                                        child: Text('$label — ${_unit.formatKg(e.weight)}'),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text('$label — ${_unit.formatKg(e.weight)}'),
+                                        ),
                                       );
                                     }),
                                     onChanged: (v) {
@@ -364,9 +361,9 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                     },
                                   ),
                                 ),
-                                const SizedBox(width: 8),
                                 IconButton(
                                   tooltip: 'Edit selected',
+                                  visualDensity: VisualDensity.compact,
                                   icon: const Icon(Icons.edit),
                                   onPressed: (_selectedIndex >= 0 && _selectedIndex < _entries.length)
                                       ? () => _showEditDialog(index: _selectedIndex)
@@ -374,12 +371,13 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                 ),
                                 IconButton(
                                   tooltip: 'Delete selected',
+                                  visualDensity: VisualDensity.compact,
                                   icon: Icon(Icons.delete, color: context.palette.red),
                                   onPressed: (_selectedIndex >= 0 && _selectedIndex < _entries.length)
                                       ? () async {
                                           final confirm = await showGlassDialog<bool>(
                                             context: context,
-                                            builder: (c) => AlertDialog(
+                                            builder: (c) => GlassDialog(
                                               title: const Text('Delete entry?'),
                                               content: const Text('Remove this date entry permanently?'),
                                               actions: [
