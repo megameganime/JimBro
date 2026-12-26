@@ -1,0 +1,304 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
+
+import '../helpers.dart';
+
+void main() {
+  setUpAll(loadFonts);
+  setUp(() async {
+    useEmptyApp();
+    await savePushTemplate();
+  });
+
+  final templateMenu = find.byType(DropdownButtonFormField<String?>);
+  final dialog = find.byType(AlertDialog);
+  Finder inDialog(String text) => find.descendant(of: dialog, matching: find.text(text));
+
+  Future<void> logLastWeek() => logWorkout(daysAgo(7), [
+        anExercise('Bench', [aSet(60, 8), aSet(65, 6)]),
+        anExercise('Dips', [aSet(10, 12)]),
+      ]);
+
+  Future<void> open(WidgetTester tester) async {
+    await startApp(tester);
+    await tap(tester, find.text('Workouts'));
+  }
+
+  Future<void> chooseTemplate(WidgetTester tester, String name) async {
+    await tap(tester, templateMenu);
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<List<WorkoutInstance>> today() => StorageService.getWorkoutInstancesForDate(DateTime.now());
+
+  group('last time', () {
+    testWidgets('stays visible from choosing the template until the workout is finished', (tester) async {
+      await logLastWeek();
+      await open(tester);
+      await tap(tester, find.byTooltip('Create workout'));
+      await chooseTemplate(tester, 'Push');
+      expect(find.text('8 reps • 60.0 kg'), findsOneWidget);
+      await tap(tester, find.text('Add Workout'));
+
+      await tap(tester, find.text('2 exercise(s)'));
+      expect(find.text('8 reps • 60.0 kg'), findsOneWidget, reason: 'on the card');
+      await tap(tester, find.byIcon(Icons.edit).first);
+      expect(inDialog('6 reps • 65.0 kg'), findsOneWidget, reason: 'while editing an exercise');
+      await tap(tester, find.text('Add Set'));
+      await type(tester, field('Reps'), '9');
+      await type(tester, field('kg'), '62,5');
+      await tap(tester, find.text('Save'));
+      expect(find.text('- 9 reps • 62.5 kg'), findsOneWidget);
+      expect(find.text('8 reps • 60.0 kg'), findsOneWidget, reason: 'after the first set');
+      await tap(tester, find.text('Edit'));
+      expect(inDialog('12 reps • 10.0 kg'), findsOneWidget, reason: 'while editing the workout');
+      await tap(tester, find.text('Cancel'));
+
+      await tap(tester, find.text('Finish workout'));
+      expect(find.text('8 reps • 60.0 kg'), findsNothing);
+      expect((await today()).single.finished, isTrue);
+      await tap(tester, find.text('Resume workout'));
+      expect(find.text('8 reps • 60.0 kg'), findsOneWidget);
+    });
+
+    testWidgets('is matched by name when the ids differ, in the chosen unit', (tester) async {
+      await logWorkout(daysAgo(7), [anExercise('bench ', [aSet(100, 5)], id: 'old-id')]);
+      await logWorkout(daysAgo(0), [anExercise('Bench', [])]);
+      await StorageService.setUnit(WeightUnit.lb);
+      await open(tester);
+      await tap(tester, find.text('1 exercise(s)'));
+      expect(find.text('5 reps • 220.5 lb'), findsOneWidget);
+      await tap(tester, find.byTooltip('Units: lb (tap to switch to kg)'));
+      expect(find.text('5 reps • 100.0 kg'), findsOneWidget);
+    });
+  });
+
+  group('score', () {
+    // the card reads out its texts together
+    Finder score(String label) => find.bySemanticsLabel(RegExp('$label(\n|\$)'));
+
+    testWidgets('shows whether a finished workout was better than last time', (tester) async {
+      await logLastWeek();
+      await logWorkout(daysAgo(0), finished: true, [
+        anExercise('Bench', [aSet(62.5, 8), aSet(67.5, 6)]),
+        anExercise('Dips', [aSet(10, 10)]),
+      ]);
+      await open(tester);
+      // (60 + 20) x 38 / 20 + (65 + 20) x 36 / 20 = 305 last week, plus 63 for the dips
+      expect(score('Score 374, 6 better than last time'), findsOneWidget);
+      await tap(tester, find.text('2 exercise(s) • Finished'));
+      expect(score('Score 314, 9 better than last time'), findsOneWidget);
+      expect(score('Score 60, 3 worse than last time'), findsOneWidget);
+      await tap(tester, find.text('Score 60'));
+      expect(inDialog('Score'), findsOneWidget);
+    });
+
+    testWidgets('does not call an unfinished workout worse', (tester) async {
+      await logLastWeek();
+      await logWorkout(daysAgo(0), [
+        anExercise('Bench', [aSet(60, 8)]),
+        anExercise('Dips', []),
+      ]);
+      await open(tester);
+      expect(score('Score 152, last time 368'), findsOneWidget);
+    });
+
+    testWidgets('compares workouts without a template by exercise', (tester) async {
+      await logLastWeek();
+      await logWorkout(daysAgo(0), template: null, finished: true, [anExercise('Bench', [aSet(60, 8), aSet(65, 6)])]);
+      await open(tester);
+      expect(score('Score 305'), findsOneWidget);
+      await tap(tester, find.text('1 exercise(s) • Finished'));
+      expect(score('Score 305, same as last time'), findsOneWidget);
+    });
+  });
+
+  group('suggestions', () {
+    testWidgets('complete exercise names from the library and earlier workouts', (tester) async {
+      await logWorkout(daysAgo(3), [anExercise('Pec stretch', [])], template: null);
+      await open(tester);
+      await tap(tester, find.byTooltip('Create workout'));
+      await tap(tester, find.text('Add Exercise'));
+      await type(tester, field('Exercise name'), 'pec');
+      expect(find.text('Pec stretch'), findsOneWidget);
+      await tap(tester, find.text('Pec Deck'));
+      expect(field('Pec Deck'), findsOneWidget);
+      expect(find.text('Swap'), findsOneWidget, reason: 'it is recognised as a library exercise');
+    });
+
+    testWidgets('offer the numbers from last time', (tester) async {
+      await logLastWeek();
+      await open(tester);
+      await tap(tester, find.byTooltip('Create workout'));
+      await chooseTemplate(tester, 'Push');
+      await tap(tester, find.text('Add Set').first);
+      await tap(tester, field('kg'));
+      expect(find.text('60.0'), findsOneWidget);
+      await tap(tester, find.text('65.0'));
+      expect(field('65.0'), findsOneWidget);
+      await type(tester, field('Reps'), '7');
+      await tap(tester, find.text('Add Workout'));
+      expect((await today()).single.exercises.first.sets.single.weightKg, 65);
+    });
+
+    testWidgets('are in pounds when that is the chosen unit', (tester) async {
+      await logLastWeek();
+      await StorageService.setUnit(WeightUnit.lb);
+      await open(tester);
+      await tap(tester, find.byTooltip('Create workout'));
+      await chooseTemplate(tester, 'Push');
+      await tap(tester, find.text('Add Set').first);
+      await tap(tester, field('lb'));
+      expect(find.text('60.0'), findsNothing);
+      await tap(tester, find.text('132.3'));
+      expect(field('132.3'), findsOneWidget);
+    });
+  });
+
+  group('templates', () {
+    testWidgets('are only offered for saving after a change', (tester) async {
+      await open(tester);
+      await tap(tester, find.byTooltip('Create workout'));
+      await chooseTemplate(tester, 'Push');
+      expect(find.text('Save Template'), findsNothing);
+      await tap(tester, find.text('Add Set').first);
+      expect(find.text('Save Template'), findsNothing, reason: 'sets are not part of a template');
+      await type(tester, field('Push').first, 'Push day');
+      expect(find.text('Save Template'), findsOneWidget);
+      await type(tester, field('Push day').first, 'Push');
+      expect(find.text('Save Template'), findsNothing);
+    });
+
+    testWidgets('keep their history when updated, and a new one can be saved instead', (tester) async {
+      await logLastWeek();
+      await open(tester);
+      for (final (button, names) in [
+        ('Update', ['Push 2']),
+        ('Save as new', ['Push 2', 'Push 3']),
+      ]) {
+        await tap(tester, find.byTooltip('Create workout'));
+        await chooseTemplate(tester, names.length == 1 ? 'Push' : 'Push 2');
+        await tester.enterText(find.byType(TextField).first, names.last);
+        await tester.pumpAndSettle();
+        await tap(tester, find.text('Save Template'));
+        await tap(tester, find.text(button));
+        expect((await StorageService.getWorkoutTemplates()).map((template) => template.name), names);
+      }
+      expect((await StorageService.getWorkoutTemplates()).first.id, 'push');
+    });
+
+    testWidgets('can be deleted, but the built-in ones cannot', (tester) async {
+      await open(tester);
+      await tap(tester, find.byTooltip('Create workout'));
+      await chooseTemplate(tester, 'Built-in: Upper (Strength) 1');
+      expect(find.byTooltip('Delete template'), findsNothing);
+      expect(find.textContaining('Target: '), findsWidgets);
+      await chooseTemplate(tester, 'Push');
+      await tap(tester, find.byTooltip('Delete template'));
+      await tap(tester, find.text('Delete'));
+      expect(await StorageService.getWorkoutTemplates(), isEmpty);
+    });
+  });
+
+  testWidgets('exercises can be swapped and reordered in a built-in template', (tester) async {
+    await open(tester);
+    await tap(tester, find.byTooltip('Create workout'));
+    await chooseTemplate(tester, 'Built-in: Upper (Strength) 1');
+    await tap(tester, find.text('Swap').at(1));
+    await tap(tester, find.text('Pec Deck'));
+
+    await tap(tester, find.text('Change order'));
+    final handle = tester.getCenter(find.byIcon(Icons.drag_handle).at(1));
+    final drag = await tester.startGesture(handle);
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 10; i++) {
+      await drag.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Done'));
+    await tap(tester, find.text('Add Workout'));
+
+    final workout = (await today()).single;
+    expect(workout.exercises.first.name, 'Pec Deck');
+    expect(workout.exercises.first.target, isNotNull);
+  });
+
+  testWidgets('an exercise can be added from the library, and a new one to it', (tester) async {
+    await open(tester);
+    await tap(tester, find.byTooltip('Create workout'));
+    await tap(tester, find.text('From library'));
+    await type(tester, find.byType(TextField).first, 'calves');
+    await tap(tester, find.text('Seated Calf Raise'));
+    expect(field('Seated Calf Raise'), findsOneWidget);
+
+    await tap(tester, find.text('Add Exercise'));
+    await type(tester, field('Exercise name').last, 'Plate Pinch');
+    await tap(tester, find.text('Add to library'));
+    await type(tester, field('Muscle'), 'Forearms');
+    await tap(tester, find.text('Save'));
+    expect((await StorageService.getCustomExercises()).single.name, 'Plate Pinch');
+    expect(find.text('Add to library'), findsNothing);
+  });
+
+  testWidgets('the same exercise twice in a workout is edited separately', (tester) async {
+    await logWorkout(daysAgo(0), [
+      anExercise('Bench', [aSet(40, 5)]),
+      anExercise('Bench', [aSet(40, 7)]),
+    ]);
+    await open(tester);
+    await tap(tester, find.text('2 exercise(s)'));
+    await tap(tester, find.byIcon(Icons.edit).last);
+    await type(tester, field('Reps'), '9');
+    await tap(tester, find.text('Save'));
+    expect((await today()).single.exercises.map((exercise) => exercise.sets.single.reps), [5, 9]);
+    await tap(tester, find.byIcon(Icons.edit).last);
+    await tap(tester, find.text('Delete').last);
+    expect((await today()).single.exercises.single.sets.single.reps, 5);
+  });
+
+  testWidgets('a tap outside or Escape does not discard a workout', (tester) async {
+    await open(tester);
+    await tap(tester, find.byTooltip('Create workout'));
+    await type(tester, field('Workout name'), 'Leg day');
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(inDialog('Leg day'), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    expect(dialog, findsNothing);
+  });
+
+  testWidgets('the calendar highlights workout days and opens them', (tester) async {
+    final day = DateTime(DateTime.now().year - 1, 3, 10);
+    await logWorkout(day, [anExercise('Bench', [aSet(61, 8)])]);
+    await open(tester);
+    await tap(tester, find.byTooltip('Pick date'));
+    await tap(tester, find.byIcon(Icons.arrow_drop_down));
+    await tap(tester, find.byTooltip('Previous year'));
+    await tap(tester, find.text('Mar'));
+    await tap(tester, find.text('10'));
+    expect(find.text('1 exercise(s) • Finished'), findsOneWidget);
+    await tap(tester, find.text('1 exercise(s) • Finished'));
+    expect(find.text('- 8 reps • 61.0 kg'), findsOneWidget);
+    expect(find.text('Finish workout'), findsNothing);
+    await tap(tester, find.byTooltip('Pick date'));
+    await tap(tester, find.text('Today'));
+    expect(find.textContaining('No workouts for'), findsOneWidget);
+  });
+
+  testWidgets('a workout can be deleted', (tester) async {
+    await logWorkout(daysAgo(0), [anExercise('Bench', [aSet(40, 5)])]);
+    await open(tester);
+    await tap(tester, find.text('1 exercise(s)'));
+    await tap(tester, find.text('Delete'));
+    expect(await today(), isEmpty);
+  });
+}

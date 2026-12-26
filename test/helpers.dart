@@ -1,0 +1,92 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/main.dart';
+import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/weigh_in_reminder.dart';
+import 'package:jim_bro/theme/theme_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../integration_test/driver.dart';
+
+export '../integration_test/driver.dart';
+
+/// Noon on the day [days] before today.
+DateTime daysAgo(int days) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day - days, 12);
+}
+
+SetEntry aSet(double weight, int reps, [int? seconds]) => SetEntry(weightKg: weight, reps: reps, durationSeconds: seconds);
+
+Exercise anExercise(String name, List<SetEntry> sets, {String? id}) =>
+    Exercise(id: id ?? name.toLowerCase(), name: name, sets: sets);
+
+Future<void> logWorkout(DateTime day, List<Exercise> exercises, {String? id, String? template = 'push', bool finished = false}) =>
+    StorageService.saveWorkoutInstance(WorkoutInstance(
+      id: id ?? 'workout-${StorageService.dayKey(day)}',
+      templateId: template,
+      date: day,
+      exercises: exercises,
+      finished: finished,
+    ));
+
+Future<void> savePushTemplate() => StorageService.saveWorkoutTemplate(
+    WorkoutTemplate(id: 'push', name: 'Push', exerciseNames: ['Bench', 'Dips'], exerciseIds: ['bench', 'dips']));
+
+/// Starts every test with an empty database and no real notifications.
+FakeNotifications useEmptyApp() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  SharedPreferences.setMockInitialValues({});
+  AppDatabase.instance = AppDatabase(NativeDatabase.memory());
+  final notifications = FakeNotifications();
+  WeighInReminder.instance = WeighInReminder(notifications);
+  return notifications;
+}
+
+/// Loads the real fonts, so text takes up as much room as in the app.
+Future<void> loadFonts() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final families = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final family in families.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(family['family'] as String);
+    for (final font in (family['fonts'] as List).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+Future<void> startApp(WidgetTester tester, {Size size = const Size(390, 844), double textScale = 1}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  await tester.pumpWidget(ChangeNotifierProvider(create: (_) => ThemeProvider(), child: const MyApp()));
+  await tester.pumpAndSettle();
+}
+
+/// Saves a picture of the app to build/screenshots when the tests run with
+/// `--dart-define=SCREENSHOTS=true`.
+Future<void> screenshot(WidgetTester tester, String name) async {
+  if (!const bool.fromEnvironment('SCREENSHOTS')) return;
+  final view = tester.binding.renderViews.single;
+  await tester.runAsync(() async {
+    final layer = view.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(Offset.zero & tester.view.physicalSize);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('build/screenshots/$name.png')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}

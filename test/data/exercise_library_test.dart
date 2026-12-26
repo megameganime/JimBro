@@ -1,0 +1,68 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/built_in_exercises.dart';
+import 'package:jim_bro/data/exercise_library.dart';
+import 'package:jim_bro/data/preset_templates.dart';
+import 'package:jim_bro/models/exercise_info.dart';
+
+void main() {
+  final library = ExerciseLibrary();
+  List<String> search(String query, {String? muscle}) => library.search(query, muscle: muscle).map((exercise) => exercise.name).toList();
+
+  test('built-in exercises are complete and unique', () {
+    expect(builtInExercises.map((exercise) => exercise.id).toSet(), hasLength(builtInExercises.length));
+    expect(builtInExercises.map((exercise) => exercise.name.toLowerCase()).toSet(), hasLength(builtInExercises.length));
+    for (final exercise in builtInExercises) {
+      expect(exercise.muscle, isNotEmpty, reason: exercise.name);
+      expect(exercise.description.length, greaterThan(40), reason: exercise.name);
+      final video = exercise.videoUrl;
+      if (video != null) expect(Uri.parse(video).isScheme('https'), isTrue, reason: exercise.name);
+    }
+  });
+
+  test('templates only use exercises from the library and have a target for each', () {
+    final target = RegExp(r'^\d+(–\d+)? sets of \d+–\d+ reps(, including \d+(–\d+)? warm-up sets?)?$');
+    expect(builtInTemplates.map((template) => template.id).toSet(), hasLength(presetTemplates.length));
+    for (final template in builtInTemplates) {
+      expect(template.isBuiltIn, isTrue);
+      expect(template.exerciseNames, isNotEmpty);
+      for (final name in template.exerciseNames) {
+        expect(library.find(name), isNotNull, reason: '$name in ${template.name}');
+      }
+      for (final text in template.exerciseTargets) {
+        expect(text, matches(target), reason: template.name);
+      }
+    }
+    for (final slot in presetTemplates.expand((template) => template.exercises)) {
+      for (final alternative in slot.alternatives) {
+        expect(library.find(alternative), isNotNull, reason: alternative);
+      }
+    }
+  });
+
+  test('search finds exercises by name, muscle and common words', () {
+    expect(search('pullup'), contains('Pull-Up'));
+    expect(search('lats'), contains('Pull-Up'));
+    expect(search('dumbbell curl'), contains('DB Curl'));
+    expect(search('45 incline'), contains('45° Incline DB Press'));
+    expect(search('legs').length, greaterThan(20));
+    expect(search('curl', muscle: 'Biceps'), isNot(contains('Lying Leg Curl')));
+    expect(search(''), hasLength(builtInExercises.length));
+    expect(search('zzz'), isEmpty);
+  });
+
+  test('exercises can be swapped both ways', () {
+    for (final exercise in builtInExercises) {
+      for (final alternative in library.alternativesFor(exercise)) {
+        expect(alternative.id, isNot(exercise.id));
+        expect(library.alternativesFor(alternative).map((other) => other.id), contains(exercise.id));
+      }
+    }
+  });
+
+  test('own exercises come first and can add a muscle group', () {
+    final own = ExerciseLibrary([const ExerciseInfo(id: 'x', name: 'Plate Pinch', muscle: 'Forearms', isCustom: true)]);
+    expect(own.muscles.last, 'Forearms');
+    expect(own.find(' plate pinch ')?.id, 'x');
+    expect(own.exercises.first.id, 'x');
+  });
+}

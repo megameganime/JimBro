@@ -1,0 +1,287 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/body_profile.dart';
+import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/notifications.dart';
+import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
+
+import 'helpers.dart';
+
+const _sizes = {
+  'folded phone': Size(280, 653),
+  'small phone': Size(320, 568),
+  'phone': Size(360, 640),
+  'landscape': Size(568, 320),
+  'unfolded phone': Size(717, 512),
+};
+
+/// Goes through every page and dialog. Anything that is cut off or overflows is reported
+/// together with the step it happened in.
+void main() {
+  setUpAll(loadFonts);
+
+  for (final MapEntry(key: name, value: size) in _sizes.entries) {
+    for (final textScale in [1.0, 1.5]) {
+      final id = '${name.replaceAll(' ', '-')}${textScale == 1 ? '' : '-large-text'}';
+      testWidgets('everything fits on a $name, text x$textScale', (tester) async {
+        // every theme and unit gets its share of the sizes
+        await _fillApp(darkMode: name != 'small phone' && name != 'unfolded phone', unit: name == 'phone' ? WeightUnit.kg : WeightUnit.lb);
+        await _Tour(tester, id, size, textScale).run();
+      });
+    }
+  }
+}
+
+Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async {
+  useEmptyApp().scheduling = Scheduling.none; // shows the longest text in the settings
+  await StorageService.setDarkMode(darkMode);
+  for (var days = 0; days < 24; days += 3) {
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(days), 118.4 + days / 5));
+    await StorageService.saveCalories(CalorieEntry(daysAgo(days), 1800 + days * 40));
+  }
+  await StorageService.saveWeightGoal(65);
+  await StorageService.saveCalorieGoal(2350);
+  await StorageService.saveReminderMinutes(22 * 60 + 30);
+  await StorageService.saveProfile(BodyProfile(
+    birthDate: DateTime(1990, 12, 24),
+    gender: Gender.male,
+    heightCm: 180,
+    neckCm: 40,
+    chestCm: 110,
+    waistCm: 95,
+    hipsCm: 102,
+    armCm: 38,
+    thighCm: 60,
+    activity: ActivityLevel.moderate,
+    training: TrainingLevel.beginner,
+  ));
+  await savePushTemplate();
+  await StorageService.saveWorkoutTemplate(WorkoutTemplate(
+    id: 'long',
+    name: 'Upper body strength and conditioning',
+    exerciseNames: ['Single arm dumbbell overhead press'],
+  ));
+  await logWorkout(daysAgo(7), [
+    anExercise('Bench', [aSet(100, 8), aSet(105, 6, 30)]),
+    anExercise('Dips', [aSet(10, 12)]),
+  ]);
+  await logWorkout(daysAgo(0), [
+    anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35)]),
+    anExercise('Dips', []),
+  ]);
+  await StorageService.setUnit(unit);
+}
+
+class _Tour {
+  final WidgetTester tester;
+  final String id;
+  final Size size;
+  final double textScale;
+  final _problems = <String>{};
+  var _step = 'start';
+
+  _Tour(this.tester, this.id, this.size, this.textScale);
+
+  Future<void> run() async {
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      final place = RegExp(r'lib/[\w/]+\.dart:\d+').firstMatch('$details')?.group(0) ?? '';
+      _problems.add('$_step: ${details.exceptionAsString().split('\n').first} $place');
+    };
+    try {
+      await startApp(tester, size: size, textScale: textScale);
+      await _home();
+      await _workouts();
+      await _library();
+      await _stats();
+      await _settings();
+    } finally {
+      FlutterError.onError = onError;
+    }
+    expect(_problems, isEmpty);
+  }
+
+  Future<void> step(String name, [Future<void> Function()? action]) async {
+    _step = name;
+    await action?.call();
+    await tester.pumpAndSettle();
+    await screenshot(tester, '$id/$name');
+  }
+
+  /// Opens the keyboard, looks at the screen and closes it again.
+  Future<void> keyboard() async {
+    _step = '$_step-keyboard';
+    tester.view.viewInsets = FakeViewPadding(bottom: size.width > size.height ? 160 : 260);
+    await tester.pumpAndSettle();
+    await screenshot(tester, '$id/$_step');
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> press(Finder finder) => tap(tester, finder);
+  Future<void> cancel() => press(find.text('Cancel').last);
+
+  /// Taps the edge of the dialog, next to the list of suggestions.
+  Future<void> closeSuggestions() async {
+    final panel = find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first;
+    await tester.tapAt(tester.getRect(panel).centerLeft + const Offset(5, 0));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> scroll(double distance) async {
+    await tester.drag(find.byType(Scrollable).first, Offset(0, -distance));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> back() async {
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> _home() async {
+    await step('home');
+    await step('log-calories', () => press(find.byTooltip('Log calories')));
+    await step('log-calories-suggestions', () => press(field('Add (kcal)')));
+    await keyboard();
+    await closeSuggestions();
+    await step('calorie-day', () => press(find.byTooltip('Pick date')));
+    await cancel();
+    await cancel();
+    await step('calorie-goal', () => press(find.text('2350 kcal')));
+    await keyboard();
+    await cancel();
+    await step('weekly-calories', () => press(find.text('Weeks')));
+    await step('log-weight', () => press(find.byTooltip('Log weight')));
+    await keyboard();
+    await cancel();
+    await step('home-weight', () => scroll(420));
+    await step('home-end', () => scroll(1500));
+  }
+
+  Future<void> _workouts() async {
+    final menu = find.byType(DropdownButtonFormField<String?>);
+    await step('workouts', () => press(find.text('Workouts')));
+    await step('workout-card', () => press(find.text('2 exercise(s)')));
+    await step('workout-card-end', () => scroll(260));
+    await step('score', () => press(find.textContaining('Score').last));
+    await press(find.text('Close'));
+    await step('edit-exercise', () => press(find.byIcon(Icons.edit).first));
+    await step('edit-exercise-suggestions', () => press(find.byType(TextField).at(1)));
+    await keyboard();
+    await closeSuggestions();
+    await cancel();
+    await step('edit-workout', () => press(find.text('Edit').first));
+    await keyboard();
+    await cancel();
+    await scroll(-2000);
+
+    await step('calendar', () => press(find.byTooltip('Pick date')));
+    await step('calendar-year', () => press(find.byIcon(Icons.arrow_drop_down)));
+    await cancel();
+
+    await step('create', () async {
+      await press(find.byTooltip('Create workout'));
+      await press(menu);
+      await tester.tap(find.text('Upper body strength and conditioning').last);
+    });
+    await keyboard();
+    await step('create-changed', () => tester.enterText(find.byType(TextField).first, 'Changed'));
+    await keyboard();
+    await step('save-template', () => press(find.text('Save Template')));
+    await cancel();
+    await cancel();
+
+    await step('built-in-template', () async {
+      await press(find.byTooltip('Create workout'));
+      await press(menu);
+      final template = find.text('Built-in: Lower (Strength) 2');
+      await tester.scrollUntilVisible(template, 60, scrollable: find.byType(Scrollable).last);
+      await tester.pumpAndSettle();
+      await tester.tap(template.last);
+    });
+    await step('name-suggestions', () async {
+      final name = find.byType(TextField).at(1);
+      await Scrollable.ensureVisible(tester.element(name), alignment: 0.3);
+      await tester.enterText(name, 'press');
+    });
+    await keyboard();
+    await closeSuggestions();
+    await step('change-order', () => press(find.text('Change order')));
+    await cancel();
+    await step('swap', () => press(find.text('Swap').last));
+    await cancel();
+    await step('how-to', () => press(find.text('How to').last));
+    await press(find.text('Close'));
+    await step('choose-exercise', () => press(find.text('From library')));
+    await back();
+    await cancel();
+  }
+
+  Future<void> _library() async {
+    await step('library', () => press(find.text('Exercise library')));
+    await step('library-search', () => tester.enterText(find.byType(TextField), 'smith'));
+    await keyboard();
+    await step('new-exercise', () => press(find.byTooltip('New exercise')));
+    await step('new-exercise-mistakes', () async {
+      await tester.enterText(field('Video link (optional)'), 'x y');
+      await press(find.text('Save'));
+    });
+    await step('muscle-suggestions', () => press(field('Muscle')));
+    await keyboard();
+    await closeSuggestions();
+    await cancel();
+    await step('library-nothing-found', () => tester.enterText(find.byType(TextField), 'zzzz'));
+    await back();
+    await back();
+  }
+
+  Future<void> _stats() async {
+    await step('stats', () => press(find.text('Stats')));
+    await step('stats-middle', () => scroll(500));
+    await step('stats-end', () => scroll(3000));
+    await scroll(-5000);
+    await step('body-details', () => press(find.text('Edit details')));
+    await step('body-details-mistakes', () async {
+      await tester.enterText(find.widgetWithText(TextField, 'Body fat (%)'), '99');
+      await press(find.text('Save'));
+    });
+    await keyboard();
+    await step('birth-date', () => press(find.text('Date of birth')));
+    await cancel();
+    await cancel();
+    await back();
+
+    final profile = await StorageService.getProfile();
+    await StorageService.saveProfile(BodyProfile(
+      birthDate: DateTime(DateTime.now().year - 15),
+      gender: Gender.female,
+      heightCm: 170,
+      waistCm: 70,
+      activity: ActivityLevel.moderate,
+    ));
+    await step('stats-under-18', () => press(find.text('Stats')));
+    await step('stats-under-18-middle', () => scroll(400));
+    await step('stats-under-18-end', () => scroll(3000));
+    await StorageService.saveProfile(profile);
+    await back();
+  }
+
+  Future<void> _settings() async {
+    await step('settings', () => press(find.byTooltip('Settings')));
+    await step('settings-end', () => scroll(1000));
+    await step('reminder-time', () => press(find.text('Time')));
+    await cancel();
+    await step('clear-data', () => press(find.text('Clear app data')));
+    await cancel();
+    await step('weights', () => press(find.text('Edit weight details')));
+    await step('weights-end', () => scroll(600));
+    await step('add-weight', () => press(find.byIcon(Icons.add)));
+    await keyboard();
+    await cancel();
+    await step('edit-weight', () => press(find.byTooltip('Edit selected')));
+    await cancel();
+  }
+}
