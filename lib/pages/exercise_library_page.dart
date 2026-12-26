@@ -5,6 +5,7 @@ import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// All exercises, grouped by muscle and searchable. With [selecting], tapping an exercise
@@ -370,6 +371,19 @@ class _ExerciseFormState extends State<_ExerciseForm> {
   late final _description = TextEditingController(text: widget.existing?.description);
   late final _video = TextEditingController(text: widget.existing?.videoUrl);
   String? _nameError, _muscleError, _videoError;
+  List<String> _usedNames = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsedNames();
+  }
+
+  /// Exercises from the user's workouts that aren't in the library yet.
+  Future<void> _loadUsedNames() async {
+    final names = await StorageService.getUsedExerciseNames();
+    if (mounted) setState(() => _usedNames = names.where((name) => widget.library.find(name) == null).toList());
+  }
 
   @override
   void dispose() {
@@ -427,14 +441,16 @@ class _ExerciseFormState extends State<_ExerciseForm> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(width: 420),
-          TextField(
+          SuggestField(
             controller: _name,
+            options: _usedNames,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: 'Name', errorText: _nameError),
           ),
           const SizedBox(height: 10),
-          TextField(
+          SuggestField(
             controller: _muscle,
+            options: widget.library.muscles,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(labelText: 'Muscle', errorText: _muscleError),
           ),

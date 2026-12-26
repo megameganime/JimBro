@@ -187,37 +187,80 @@ class GlassDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
+    final media = MediaQuery.of(context);
+    final height = media.size.height - media.viewInsets.bottom;
     final compact = height < 420;
-    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final narrow = media.size.width < 360;
     final side = narrow ? 16.0 : 24.0;
     // no room to keep the buttons in view, so they scroll with the content
     final tiny = height < MediaQuery.textScalerOf(context).scale(140);
-    return AlertDialog(
-      scrollable: true,
-      insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 20, vertical: compact ? 6 : 24),
-      titlePadding: EdgeInsets.fromLTRB(side, 24, side, 0),
-      contentPadding: EdgeInsets.fromLTRB(side, 16, side, 24),
-      actionsPadding: EdgeInsets.fromLTRB(side, compact ? 4 : 0, side, compact ? 8 : 24),
-      title: title,
-      // the content keeps its place in the tree, so typing isn't interrupted when the keyboard opens
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          content,
-          if (tiny)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: OverflowBar(
-                alignment: MainAxisAlignment.end,
-                overflowAlignment: OverflowBarAlignment.end,
-                spacing: 8,
-                children: actions,
-              ),
+    return Padding(
+      // The dialog's own padding follows the keyboard with a delay, which leaves the field
+      // being typed in out of view.
+      padding: media.viewInsets + EdgeInsets.symmetric(horizontal: narrow ? 10 : 20, vertical: compact ? 6 : 24),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeLeft: true,
+        removeTop: true,
+        removeRight: true,
+        removeBottom: true,
+        child: AlertDialog(
+          scrollable: true,
+          insetPadding: EdgeInsets.zero,
+          titlePadding: EdgeInsets.fromLTRB(side, 24, side, 0),
+          contentPadding: EdgeInsets.fromLTRB(side, 16, side, 24),
+          actionsPadding: EdgeInsets.fromLTRB(side, compact ? 4 : 0, side, compact ? 8 : 24),
+          title: title,
+          // suggestions need to know where the keyboard is, or they open behind it
+          content: MediaQuery(
+            data: media,
+            // the content keeps its place in the tree, so typing isn't interrupted when the keyboard opens
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                content,
+                if (tiny)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OverflowBar(
+                      alignment: MainAxisAlignment.end,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      spacing: 8,
+                      children: actions,
+                    ),
+                  ),
+              ],
             ),
-        ],
+          ),
+          actions: tiny ? null : actions,
+        ),
       ),
-      actions: tiny ? null : actions,
+    );
+  }
+}
+
+/// Row with a [day] that can be changed to any other day up to today.
+class DayTile extends StatelessWidget {
+  final DateTime day;
+  final ValueChanged<DateTime> onChanged;
+
+  const DayTile({super.key, required this.day, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Future<void> pick() async {
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: day,
+        firstDate: DateTime(2000),
+        lastDate: DateTime.now(),
+      );
+      if (picked != null) onChanged(picked);
+    }
+
+    return ListTile(
+      title: Text('${day.month}/${day.day}/${day.year}'),
+      trailing: IconButton(tooltip: 'Pick date', icon: const Icon(Icons.calendar_today), onPressed: pick),
     );
   }
 }

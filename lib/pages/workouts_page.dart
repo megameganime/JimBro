@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -11,6 +10,7 @@ import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
+import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/workout_calendar.dart';
 
 /// Preferred width of the workout and exercise dialogs; narrower screens use what they have.
@@ -28,6 +28,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   List<WorkoutInstance> _instances = [];
   // what was done last time, by workout instance id
   Map<String, List<Exercise>> _previousExercises = {};
+  List<String> _usedNames = [];
   // the user's own templates, followed by the built-in ones
   List<WorkoutTemplate> _templates = builtInTemplates;
   ExerciseLibrary _library = ExerciseLibrary();
@@ -44,6 +45,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final templates = await _loadTemplates();
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
+    final usedNames = await StorageService.getUsedExerciseNames();
     // finished workouts no longer show what was done last time
     final previousExercises = {
       for (final inst in instances.where((inst) => !inst.isFinished))
@@ -56,11 +58,15 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       _library = library;
       _instances = instances;
       _previousExercises = previousExercises;
+      _usedNames = usedNames;
     });
   }
 
   Future<List<WorkoutTemplate>> _loadTemplates() async =>
       [...await StorageService.getWorkoutTemplates(), ...builtInTemplates];
+
+  /// What to suggest for exercise names, the user's most used ones first.
+  Iterable<String> get _nameOptions => _usedNames.followedBy(_library.exercises.map((exercise) => exercise.name));
 
   Future<void> _reloadLibrary() async {
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
@@ -203,7 +209,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               content: Column(
                 children: [
                   const SizedBox(width: _editorWidth),
-                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
+                  SuggestField(
+                    controller: nameCtrl,
+                    options: _templates.map((template) => template.name),
+                    decoration: const InputDecoration(labelText: 'Workout name'),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,6 +284,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                             unit: _unit,
                             library: _library,
                             reloadLibrary: _reloadLibrary,
+                            nameOptions: _nameOptions,
                           );
                         })(),
                       _addExerciseButtons(ctx, (added) => setDialogState(() => exercises.add(added))),
@@ -369,7 +380,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             content: Column(
               children: [
                 const SizedBox(width: _editorWidth),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Workout name')),
+                SuggestField(
+                  controller: nameCtrl,
+                  options: _templates.map((template) => template.name),
+                  decoration: const InputDecoration(labelText: 'Workout name'),
+                ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   isExpanded: true, // long names are cut off instead of overflowing
@@ -403,6 +418,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           unit: _unit,
                           library: _library,
                           reloadLibrary: _reloadLibrary,
+                          nameOptions: _nameOptions,
                         );
                       })(),
                     _addExerciseButtons(ctx, (added) => setDialogState(() => exercises.add(added))),
@@ -618,6 +634,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   unit: _unit,
                   library: _library,
                   reloadLibrary: _reloadLibrary,
+                  nameOptions: _nameOptions,
                 ),
               ],
             ),
@@ -884,6 +901,7 @@ class ExerciseEditorState {
     required VoidCallback onRemove,
     required ExerciseLibrary library,
     required Future<void> Function() reloadLibrary,
+    required Iterable<String> nameOptions,
     List<SetEntry> previousSets = const [],
     bool showAddSet = true,
     required WeightUnit unit,
@@ -898,13 +916,11 @@ class ExerciseEditorState {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: SuggestField(
                     controller: nameController,
-                    // long names wrap, but a name never contains a line break
-                    minLines: 1,
+                    options: nameOptions,
                     maxLines: 3,
-                    keyboardType: TextInputType.text,
-                    inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
+                    onChanged: (_) => setState(() {}), // shows what was done last time for the new name
                     decoration: const InputDecoration(labelText: 'Exercise name'),
                   ),
                 ),
@@ -924,7 +940,13 @@ class ExerciseEditorState {
                 for (var i = 0; i < setEditors.length; i++)
                   (() {
                     final idx = i;
-                    return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit);
+                    return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit, suggestions: [
+                      // the other sets of this workout, then the ones from last time
+                      for (final (j, set) in setEditors.indexed)
+                        if (j != idx) (reps: set.repsController.text, weight: set.weightController.text, seconds: set.durationController.text),
+                      for (final set in previousSets)
+                        (reps: '${set.reps}', weight: set.weightKg.toStringAsFixed(1), seconds: '${set.durationSeconds ?? ''}'),
+                    ]);
                   })(),
                 if (showAddSet)
                   TextButton.icon(
@@ -955,28 +977,34 @@ class SetEditorState {
     if (s.durationSeconds != null) durationController.text = s.durationSeconds.toString();
   }
 
-  Widget buildEditor(void Function(void Function()) setState, {required VoidCallback onRemove, required WeightUnit unit}) {
+  Widget buildEditor(
+    void Function(void Function()) setState, {
+    required VoidCallback onRemove,
+    required WeightUnit unit,
+    required List<({String reps, String weight, String seconds})> suggestions,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Builder(
         builder: (context) {
           // leave room for numbers like 170.5 on the narrowest screens
           final padding = EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 300 ? 2 : 8, vertical: 8);
-          Widget field(TextEditingController controller, String label, {required int flex, bool decimal = false}) => Expanded(
+          Widget field(TextEditingController controller, String label, Iterable<String> options, {required int flex, bool decimal = false}) => Expanded(
                 flex: flex,
-                child: TextField(
+                child: SuggestField(
                   controller: controller,
+                  options: options,
                   decoration: InputDecoration(labelText: label, contentPadding: padding),
                   keyboardType: TextInputType.numberWithOptions(decimal: decimal),
                 ),
               );
           return Row(
             children: [
-              field(repsController, 'Reps', flex: 5),
+              field(repsController, 'Reps', suggestions.map((set) => set.reps), flex: 5),
               const SizedBox(width: 6),
-              field(weightController, unit.label, flex: 6, decimal: true),
+              field(weightController, unit.label, suggestions.map((set) => set.weight), flex: 6, decimal: true),
               const SizedBox(width: 6),
-              field(durationController, 'Sec', flex: 5),
+              field(durationController, 'Sec', suggestions.map((set) => set.seconds), flex: 5),
               IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove),
             ],
           );

@@ -5,6 +5,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/suggest_field.dart';
 
 class WeightEditPage extends StatefulWidget {
   const WeightEditPage({super.key});
@@ -120,23 +121,10 @@ class _WeightEditPageState extends State<WeightEditPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ListTile(
-                title: Text('${chosen.month}/${chosen.day}/${chosen.year}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.calendar_today),
-                  onPressed: () async {
-                    final d = await showDatePicker(
-                      context: ctx2,
-                      initialDate: chosen,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now(),
-                    );
-                    if (d != null) setSt(() => chosen = d);
-                  },
-                ),
-              ),
-              TextField(
+              DayTile(day: chosen, onChanged: (day) => setSt(() => chosen = day)),
+              SuggestField(
                 controller: weightController,
+                options: {for (final entry in _entries.reversed) _unit.fromKg(entry.weight).toStringAsFixed(1)},
                 keyboardType: TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: 'Weight (${_unit.label})'),
               ),
