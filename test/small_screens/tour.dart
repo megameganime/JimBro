@@ -350,5 +350,13 @@ class _Tour {
     await cancel();
     await step('edit-weight', () => press(find.byTooltip('Edit selected')));
     await cancel();
+    await back();
+    await back();
+    // as on Android, before exact times are allowed
+    (Reminders.instance.notifications as FakeNotifications)
+      ..scheduling = Scheduling.weekly
+      ..onTime = false;
+    await press(find.byTooltip('Settings'));
+    await step('settings-late', () => scroll(400));
   }
 }

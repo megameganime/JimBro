@@ -13,6 +13,7 @@ class FakeNotifications implements Notifications {
   @override
   Scheduling scheduling;
   bool allowed;
+  bool onTime = true;
 
   List<PlannedReminder> planned = [];
   List<PlannedReminder> shown = [];
@@ -21,6 +22,12 @@ class FakeNotifications implements Notifications {
 
   @override
   Future<bool> requestPermission() async => allowed;
+
+  @override
+  Future<bool> areOnTime() async => onTime;
+
+  @override
+  Future<void> requestOnTime() async => onTime = allowed;
 
   @override
   Future<void> show(PlannedReminder reminder) async => shown.add(reminder);

@@ -58,7 +58,7 @@ An activity only counts what it burns on top of resting, because the rest is alr
 
 | Platform | When reminders arrive |
 |---|---|
-| Android, iOS | Also while the app is closed |
+| Android, iOS | Also while the app is closed. Android 14 and newer can be up to an hour late until you allow exact times in the settings |
 | Windows | Also while the app is closed, for 30 days after you last opened it |
 | Linux, web | Only while the app is open |
 

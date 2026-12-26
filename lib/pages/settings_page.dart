@@ -31,6 +31,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   ReminderSettings _reminders = const ReminderSettings();
   bool _remindersBlocked = false;
+  bool _remindersOnTime = true;
   List<MealTime> _meals = MealTime.recommended;
   bool _canBurn = true;
   bool _aiFeatures = true;
@@ -48,12 +49,14 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
     final reminders = await StorageService.getReminders();
+    final onTime = await Reminders.instance.areOnTime();
     final plan = await StorageService.getCaloriePlan();
     final aiFeatures = await StorageService.getAiFeatures();
     if (!mounted) return;
     setState(() {
       _unit = unit;
       _reminders = reminders;
+      _remindersOnTime = onTime;
       _meals = plan.meals;
       _canBurn = plan.canBurn;
       _aiFeatures = aiFeatures;
@@ -68,6 +71,12 @@ class _SettingsPageState extends State<SettingsPage> {
       _remindersBlocked = !allowed;
       if (allowed) _reminders = reminders;
     });
+  }
+
+  Future<void> _allowOnTime() async {
+    await Reminders.instance.requestOnTime();
+    final onTime = await Reminders.instance.areOnTime();
+    if (mounted) setState(() => _remindersOnTime = onTime);
   }
 
   Future<void> _setWeighIn(int? minutes) =>
@@ -247,6 +256,14 @@ class _SettingsPageState extends State<SettingsPage> {
         const ListTile(
           leading: Icon(Icons.info_outline),
           title: Text('Reminders only arrive while JimBro is open on this device.', style: TextStyle(fontSize: 14)),
+        )
+      else if (!_remindersOnTime && !_reminders.isEmpty)
+        ListTile(
+          leading: const Icon(Icons.alarm_on),
+          title: const Text('Remind me on time'),
+          subtitle: const Text('Android can be up to an hour late unless you allow this'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _allowOnTime,
         ),
       SwitchListTile(
         value: weighIn != null,

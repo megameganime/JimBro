@@ -127,6 +127,18 @@ void main() {
     expect(find.textContaining('Notifications are blocked'), findsOneWidget);
   });
 
+  testWidgets('where reminders can be late, exact times can be allowed', (tester) async {
+    notifications.onTime = false;
+    await open(tester);
+    expect(find.text('Remind me on time'), findsNothing); // nothing to remind of yet
+    await tap(tester, toggle('Daily weigh-in'));
+    notifications.planned = [];
+    await tap(tester, find.text('Remind me on time'));
+    expect(notifications.onTime, isTrue);
+    expect(notifications.planned, isNotEmpty); // planned again with exact times
+    expect(find.text('Remind me on time'), findsNothing);
+  });
+
   testWidgets('it says when reminders need the app to be open', (tester) async {
     notifications.scheduling = Scheduling.none;
     await open(tester);

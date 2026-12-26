@@ -84,10 +84,7 @@ class Notifications {
             false;
       }
       return switch (defaultTargetPlatform) {
-        TargetPlatform.android => await _plugin
-                .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-                ?.requestNotificationsPermission() ??
-            false,
+        TargetPlatform.android => await _android?.requestNotificationsPermission() ?? false,
         TargetPlatform.iOS => await _plugin
                 .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
                 ?.requestPermissions(alert: true, sound: true) ??
@@ -97,6 +94,30 @@ class Notifications {
     } catch (error) {
       debugPrint('Notifications not available: $error');
       return false;
+    }
+  }
+
+  static AndroidFlutterLocalNotificationsPlugin? get _android => kIsWeb || defaultTargetPlatform != TargetPlatform.android
+      ? null
+      : FlutterLocalNotificationsPlugin().resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  /// Whether planned notifications arrive on time. Recent versions of Android only do that if the
+  /// user allows it, and can be up to an hour late otherwise.
+  Future<bool> areOnTime() async {
+    try {
+      return await _android?.canScheduleExactNotifications() ?? true;
+    } catch (error) {
+      debugPrint('Exact times not available: $error');
+      return false;
+    }
+  }
+
+  /// Opens the system setting to allow that, until the user comes back.
+  Future<void> requestOnTime() async {
+    try {
+      await _android?.requestExactAlarmsPermission();
+    } catch (error) {
+      debugPrint('Exact times not available: $error');
     }
   }
 
@@ -113,6 +134,7 @@ class Notifications {
   /// Plans [reminders] instead of everything that was planned before.
   Future<void> replaceAll(List<PlannedReminder> reminders) async {
     if (!await _init()) return;
+    final onTime = await areOnTime();
     await _plugin.cancelAll();
     for (final (id, reminder) in reminders.indexed) {
       await _plugin.zonedSchedule(
@@ -121,8 +143,7 @@ class Notifications {
         body: reminder.body,
         scheduledDate: tz.TZDateTime.from(reminder.time, scheduling == Scheduling.weekly ? tz.local : tz.UTC),
         notificationDetails: _detailsOf(reminder.kind),
-        // may be a few minutes late, but needs no extra permission
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: onTime ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: reminder.repeats ? DateTimeComponents.dayOfWeekAndTime : null,
       );
     }

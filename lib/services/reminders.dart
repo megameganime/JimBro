@@ -33,6 +33,15 @@ class Reminders {
     return true;
   }
 
+  /// Whether reminders arrive on time, and not up to an hour late.
+  Future<bool> areOnTime() => notifications.areOnTime();
+
+  /// Lets the user allow that in the system settings.
+  Future<void> requestOnTime() async {
+    await notifications.requestOnTime();
+    await update();
+  }
+
   /// Plans all reminders again. Call this when the app starts and after something changed that they
   /// depend on: weights, calories, goals, body details or the meal schedule.
   Future<void> update() {
