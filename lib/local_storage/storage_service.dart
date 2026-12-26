@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,11 +19,12 @@ class StorageService {
   static Future<void> setDarkMode(bool darkMode) =>
       _db.update(_db.settings).write(SettingsCompanion(darkMode: Value(darkMode)));
 
-  /// Whether the user prefers lbs (true) or kg (false).
-  static Future<bool> getUseLbs() async => (await _db.select(_db.settings).getSingle()).useLbs;
+  /// The unit the user wants to see and enter weights in.
+  static Future<WeightUnit> getUnit() async =>
+      (await _db.select(_db.settings).getSingle()).useLbs ? WeightUnit.lb : WeightUnit.kg;
 
-  static Future<void> setUseLbs(bool useLbs) =>
-      _db.update(_db.settings).write(SettingsCompanion(useLbs: Value(useLbs)));
+  static Future<void> setUnit(WeightUnit unit) =>
+      _db.update(_db.settings).write(SettingsCompanion(useLbs: Value(unit == WeightUnit.lb)));
 
   /// The weight goal in kg, or null when none is set.
   static Future<double?> getWeightGoal() async => (await _db.select(_db.settings).getSingle()).weightGoalKg;
@@ -69,23 +71,6 @@ class StorageService {
 
   static WeightEntry _toWeightEntry(WeightRow row) => WeightEntry(DateTime.parse(row.day), row.weightKg);
 
-  // ----- Units -----
-  /// Convert kg -> lbs
-  static double kgToLbs(double kg) => kg * 2.2046226218;
-
-  /// Convert lbs -> kg
-  static double lbsToKg(double lbs) => lbs / 2.2046226218;
-
-  /// Format a weight (internal kg) according to preference.
-  static String formatWeight(double kg, {required bool useLbs, int decimals = 1}) {
-    if (useLbs) {
-      final value = kgToLbs(kg);
-      return '${value.toStringAsFixed(decimals)} lb';
-    } else {
-      return '${kg.toStringAsFixed(decimals)} kg';
-    }
-  }
-
   // ----- Workout templates -----
   /// Saves a workout template (only the names of its exercises), replacing one with the same id.
   static Future<void> saveWorkoutTemplate(WorkoutTemplate template) =>
@@ -124,8 +109,7 @@ class StorageService {
   /// Saves a workout, replacing one with the same id. Weights are expected in the user's
   /// preferred unit.
   static Future<void> saveWorkoutInstance(WorkoutInstance instance) => _db.transaction(() async {
-        final converted = await getUseLbs() ? _convertWeights(instance, lbsToKg) : instance;
-        await writeWorkout(_db, converted);
+        await writeWorkout(_db, _convertWeights(instance, (await getUnit()).toKg));
       });
 
   /// Workouts on the day of [date], with weights in the user's preferred unit.
@@ -149,6 +133,35 @@ class StorageService {
       ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)]);
     final workouts = await _load(await query.get());
     return workouts.expand((workout) => workout.exercises).where((exercise) => exercise.sets.isNotEmpty).toList();
+  }
+
+  /// The heaviest set of the most recent workout that has weights, with the weight in the
+  /// user's preferred unit, or null when there is none.
+  static Future<({String exercise, SetEntry set})?> getLatestTopSet() async {
+    final query = _db.select(_db.workoutSets).join([
+      innerJoin(_db.workoutExercises, _db.workoutExercises.id.equalsExp(_db.workoutSets.workoutExerciseId)),
+      innerJoin(_db.workouts, _db.workouts.id.equalsExp(_db.workoutExercises.workoutId)),
+    ])
+      ..where(_db.workoutSets.weightKg.isBiggerThanValue(0) &
+          _db.workouts.day.isSmallerOrEqualValue(dayKey(DateTime.now())))
+      ..orderBy([
+        OrderingTerm.desc(_db.workouts.day),
+        OrderingTerm.desc(_db.workouts.rowId),
+        OrderingTerm.desc(_db.workoutSets.weightKg),
+        OrderingTerm.desc(_db.workoutSets.reps),
+      ])
+      ..limit(1);
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    final set = row.readTable(_db.workoutSets);
+    return (
+      exercise: row.readTable(_db.workoutExercises).name,
+      set: SetEntry(
+        weightKg: (await getUnit()).fromKg(set.weightKg),
+        reps: set.reps,
+        durationSeconds: set.durationSeconds,
+      ),
+    );
   }
 
   /// Writes [workout], with weights in kg, to [db]. Call inside a transaction.
@@ -203,7 +216,7 @@ class StorageService {
       }
     }
 
-    final useLbs = await getUseLbs();
+    final unit = await getUnit();
     return rows.map((row) {
       final workout = WorkoutInstance(
         id: row.id,
@@ -213,7 +226,7 @@ class StorageService {
         createdAt: row.createdAt,
         finished: row.finished,
       );
-      return useLbs ? _convertWeights(workout, kgToLbs) : workout;
+      return _convertWeights(workout, unit.fromKg);
     }).toList();
   }
 

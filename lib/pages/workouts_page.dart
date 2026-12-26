@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -22,7 +23,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   // what was done last time, by workout instance id
   Map<String, List<Exercise>> _previousExercises = {};
   List<WorkoutTemplate> _templates = [];
-  bool _useLbs = false;
+  WeightUnit _unit = WeightUnit.kg;
 
   @override
   void initState() {
@@ -31,7 +32,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Future<void> _loadAll() async {
-    final useLbs = await StorageService.getUseLbs();
+    final unit = await StorageService.getUnit();
     final templates = await StorageService.getWorkoutTemplates();
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     // finished workouts no longer show what was done last time
@@ -41,7 +42,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     };
     if (!mounted) return;
     setState(() {
-      _useLbs = useLbs;
+      _unit = unit;
       _templates = templates;
       _instances = instances;
       _previousExercises = previousExercises;
@@ -62,7 +63,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Future<void> _toggleUnit() async {
-    await StorageService.setUseLbs(!_useLbs);
+    await StorageService.setUnit(_unit.other);
     await _loadAll();
   }
 
@@ -168,7 +169,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                             onRemove: () => setDialogState(() => exercises.removeAt(idx)),
                             previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
                             showAddSet: selectedTemplateId != null,
-                            unitLabel: _useLbs ? 'lb' : 'kg',
+                            unit: _unit,
                           );
                         })(),
                       TextButton.icon(
@@ -192,10 +193,9 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     final exName = ee.nameController.text.trim().isEmpty ? 'Exercise' : ee.nameController.text.trim();
                     final sets = ee.setEditors.map((se) {
                       final reps = int.tryParse(se.repsController.text) ?? 0;
-                      final weight = double.tryParse(se.weightController.text) ?? 0.0;
+                      final weight = _unit.tryParse(se.weightController.text) ?? 0.0;
                       final durationSec = int.tryParse(se.durationController.text);
-                      // weight currently is in user's display units; saveWorkoutInstance will
-                      // convert lbs->kg if user's preference is lbs.
+                      // still in the user's unit; saveWorkoutInstance converts it
                       return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                     }).toList();
                     return Exercise(id: ee.id, name: exName, sets: sets, createdAt: ee.createdAt);
@@ -300,7 +300,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                             setDialogState,
                             onRemove: () => setDialogState(() => exercises.removeAt(idx)),
                             previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
-                            unitLabel: _useLbs ? 'lb' : 'kg',
+                            unit: _unit,
                           );
                         })(),
                       TextButton.icon(
@@ -322,7 +322,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     final exName = ee.nameController.text.trim().isEmpty ? 'Exercise' : ee.nameController.text.trim();
                     final sets = ee.setEditors.map((se) {
                       final reps = int.tryParse(se.repsController.text) ?? 0;
-                      final weight = double.tryParse(se.weightController.text) ?? 0.0;
+                      final weight = _unit.tryParse(se.weightController.text) ?? 0.0;
                       final durationSec = int.tryParse(se.durationController.text);
                       return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                     }).toList();
@@ -446,12 +446,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       const SizedBox(height: 4),
                       GradientBar(value: ex.sets.length / previousSets.length, height: 5, semanticLabel: '${ex.name} sets'),
                       const SizedBox(height: 6),
-                      _PreviousSets(previousSets, _useLbs ? 'lb' : 'kg'),
+                      _PreviousSets(previousSets, _unit),
                       const SizedBox(height: 6),
                     ],
                     for (final s in ex.sets)
                       Text(
-                        '- ${s.reps} reps • ${s.weightKg.toStringAsFixed(1)} ${_useLbs ? 'lb' : 'kg'}${s.durationSeconds != null ? ' • ${s.durationSeconds}s' : ''}',
+                        '- ${_describeSet(s, _unit)}',
                         style: TextStyle(color: context.palette.ink, fontWeight: FontWeight.bold),
                       ),
                   ],
@@ -518,7 +518,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     setDialogState,
                     onRemove: () { deleteExercise(); },
                     previousSets: _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
-                    unitLabel: _useLbs ? 'lb' : 'kg',
+                    unit: _unit,
                   ),
                 ],
               ),
@@ -537,7 +537,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   // Build updated Exercise keeping same id
                   final updatedSets = editor.setEditors.map((se) {
                     final reps = int.tryParse(se.repsController.text) ?? 0;
-                    final weight = double.tryParse(se.weightController.text) ?? 0.0;
+                    final weight = _unit.tryParse(se.weightController.text) ?? 0.0;
                     final durationSec = int.tryParse(se.durationController.text);
                     return SetEntry(weightKg: weight, reps: reps, durationSeconds: durationSec);
                   }).toList();
@@ -585,8 +585,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           IconButton(tooltip: 'Pick date', icon: const Icon(Icons.calendar_today), onPressed: _pickDate),
           IconButton(tooltip: 'Create workout', icon: const Icon(Icons.fitness_center), onPressed: _showCreateWorkoutDialog),
           IconButton(
-            icon: Icon(_useLbs ? Icons.swap_horiz : Icons.swap_vert),
-            tooltip: _useLbs ? 'Units: lbs (tap to switch to kg)' : 'Units: kg (tap to switch to lbs)',
+            icon: Icon(_unit == WeightUnit.lb ? Icons.swap_horiz : Icons.swap_vert),
+            tooltip: 'Units: ${_unit.label} (tap to switch to ${_unit.other.label})',
             onPressed: _toggleUnit,
           ),
         ],
@@ -608,7 +608,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(_useLbs ? 'Units: lbs' : 'Units: kg', style: TextStyle(color: context.palette.ink2)),
+                  child: Text('Units: ${_unit.label}', style: TextStyle(color: context.palette.ink2)),
                 ),
               ],
             ),
@@ -644,12 +644,16 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 }
 
+/// One line describing [set], whose weight is already in [unit].
+String _describeSet(SetEntry set, WeightUnit unit) =>
+    '${set.reps} reps • ${unit.format(set.weightKg)}${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}';
+
 /// Read-only box with the sets logged last time for an exercise.
 class _PreviousSets extends StatelessWidget {
   final List<SetEntry> sets;
-  final String unitLabel;
+  final WeightUnit unit;
 
-  const _PreviousSets(this.sets, this.unitLabel);
+  const _PreviousSets(this.sets, this.unit);
 
   @override
   Widget build(BuildContext context) {
@@ -674,7 +678,7 @@ class _PreviousSets extends StatelessWidget {
             children: [
               for (final set in sets)
                 Text(
-                  '${set.reps} reps • ${set.weightKg.toStringAsFixed(1)} $unitLabel${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}',
+                  _describeSet(set, unit),
                   style: TextStyle(color: p.ink2),
                 ),
             ],
@@ -709,7 +713,7 @@ class ExerciseEditorState {
     required VoidCallback onRemove,
     List<SetEntry> previousSets = const [],
     bool showAddSet = true,
-    String unitLabel = 'kg',
+    required WeightUnit unit,
   }) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -730,7 +734,7 @@ class ExerciseEditorState {
             ),
             if (previousSets.isNotEmpty) ...[
               const SizedBox(height: 6),
-              _PreviousSets(previousSets, unitLabel),
+              _PreviousSets(previousSets, unit),
               const SizedBox(height: 4),
             ],
             Column(
@@ -738,7 +742,7 @@ class ExerciseEditorState {
                 for (var i = 0; i < setEditors.length; i++)
                   (() {
                     final idx = i;
-                    return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unitLabel: unitLabel);
+                    return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit);
                   })(),
                 if (showAddSet)
                   TextButton.icon(
@@ -769,7 +773,7 @@ class SetEditorState {
     if (s.durationSeconds != null) durationController.text = s.durationSeconds.toString();
   }
 
-  Widget buildEditor(void Function(void Function()) setState, {required VoidCallback onRemove, String unitLabel = 'kg'}) {
+  Widget buildEditor(void Function(void Function()) setState, {required VoidCallback onRemove, required WeightUnit unit}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -780,7 +784,7 @@ class SetEditorState {
             flex: 6,
             child: TextField(
               controller: weightController,
-              decoration: InputDecoration(labelText: unitLabel, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
+              decoration: InputDecoration(labelText: unit.label, contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
               keyboardType: TextInputType.numberWithOptions(decimal: true),
             ),
           ),

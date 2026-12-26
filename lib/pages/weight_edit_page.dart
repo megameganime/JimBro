@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
@@ -17,7 +18,7 @@ class WeightEditPage extends StatefulWidget {
 class _WeightEditPageState extends State<WeightEditPage> {
   List<WeightEntry> _entries = [];
   bool _loading = true;
-  bool _useLbs = false;
+  WeightUnit _unit = WeightUnit.kg;
 
   // range selection (indices into _entries)
   int _viewStart = 0;
@@ -34,7 +35,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
 
   Future<void> _loadAll() async {
     setState(() => _loading = true);
-    _useLbs = await StorageService.getUseLbs();
+    _unit = await StorageService.getUnit();
     final list = await StorageService.getWeights();
     if (!mounted) return;
 
@@ -57,17 +58,10 @@ class _WeightEditPageState extends State<WeightEditPage> {
     await _loadAll();
   }
 
-  String _formatWeightDisplay(double kg) {
-    return _useLbs
-        ? '${StorageService.kgToLbs(kg).toStringAsFixed(1)} lb'
-        : '${kg.toStringAsFixed(1)} kg';
-  }
-
   Future<void> _showEditDialog({required int index}) async {
     if (index < 0 || index >= _entries.length) return;
     final entry = _entries[index];
-    final displayVal = _useLbs ? StorageService.kgToLbs(entry.weight) : entry.weight;
-    final controller = TextEditingController(text: displayVal.toStringAsFixed(1));
+    final controller = TextEditingController(text: _unit.fromKg(entry.weight).toStringAsFixed(1));
 
     await showGlassDialog<void>(
       context: context,
@@ -76,16 +70,15 @@ class _WeightEditPageState extends State<WeightEditPage> {
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: 'Weight (${_useLbs ? 'lb' : 'kg'})'),
+          decoration: InputDecoration(labelText: 'Weight (${_unit.label})'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
-              final parsed = double.tryParse(controller.text);
+              final parsed = _unit.tryParse(controller.text);
               if (parsed != null) {
-                final kg = _useLbs ? StorageService.lbsToKg(parsed) : parsed;
-                await _upsertEntry(WeightEntry(entry.date, kg));
+                await _upsertEntry(WeightEntry(entry.date, _unit.toKg(parsed)));
               }
               if (ctx.mounted) {
                 Navigator.of(ctx).pop();
@@ -147,7 +140,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
               TextField(
                 controller: weightController,
                 keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Weight (${_useLbs ? 'lb' : 'kg'})'),
+                decoration: InputDecoration(labelText: 'Weight (${_unit.label})'),
               ),
             ],
           ),
@@ -155,10 +148,9 @@ class _WeightEditPageState extends State<WeightEditPage> {
             TextButton(onPressed: () => Navigator.of(ctx2).pop(), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                final parsed = double.tryParse(weightController.text);
+                final parsed = _unit.tryParse(weightController.text);
                 if (parsed != null) {
-                  final kg = _useLbs ? StorageService.lbsToKg(parsed) : parsed;
-                  await _upsertEntry(WeightEntry(chosen, kg));
+                  await _upsertEntry(WeightEntry(chosen, _unit.toKg(parsed)));
                 }
                 if (ctx2.mounted) {
                   Navigator.of(ctx2).pop();
@@ -193,10 +185,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
     // Spots for the chart must be contiguous for the visible range to avoid
     // drawing lines outside the viewport. We remap x -> 0..n-1 for visible entries.
     final visibleSpots = List<FlSpot>.generate(visibleEntries.length, (i) {
-      final display = _useLbs
-          ? StorageService.kgToLbs(visibleEntries[i].weight)
-          : visibleEntries[i].weight;
-      return FlSpot(i.toDouble(), display);
+      return FlSpot(i.toDouble(), _unit.fromKg(visibleEntries[i].weight));
     });
 
     // Compute Y bounds from visible data (fall back to small defaults)
@@ -306,7 +295,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       if (original < 0 || original >= _entries.length) return null;
                                       final e = _entries[original];
                                       return LineTooltipItem(
-                                        '${e.date.month}/${e.date.day}\n${_formatWeightDisplay(e.weight)}',
+                                        '${e.date.month}/${e.date.day}\n${_unit.formatKg(e.weight)}',
                                         const TextStyle(color: Colors.white),
                                       );
                                     }).whereType<LineTooltipItem>().toList(),
@@ -366,7 +355,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       final label = '${e.date.month}/${e.date.day}/${e.date.year}';
                                       return DropdownMenuItem<int>(
                                         value: i,
-                                        child: Text('$label — ${_formatWeightDisplay(e.weight)}'),
+                                        child: Text('$label — ${_unit.formatKg(e.weight)}'),
                                       );
                                     }),
                                     onChanged: (v) {

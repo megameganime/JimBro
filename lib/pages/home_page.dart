@@ -1,3 +1,4 @@
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -13,12 +14,27 @@ class HomePage extends StatefulWidget {
 
 class HomePageState extends State<HomePage> with RouteAware {
   int _selectedIndex = 0;
+  String _recommendation = '';
   bool _isWeeklyView = false; // false = daily, true = weekly
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
  
   @override
   void initState() {
     super.initState();
+    _loadRecommendation();
+  }
+
+  // Suggests a bit more weight than the heaviest set of the latest workout
+  Future<void> _loadRecommendation() async {
+    final unit = await StorageService.getUnit();
+    final top = await StorageService.getLatestTopSet();
+    if (!mounted) return;
+    setState(() {
+      _recommendation = top == null
+          ? 'Log a workout with weights to get a suggestion for your next one.'
+          : 'Last time your best set of ${top.exercise} was ${top.set.reps} reps with ${unit.format(top.set.weightKg)}. '
+              'Try ${unit.format(unit.nextStep(top.set.weightKg))} next. Focus on proper form and controlled movements.';
+    });
   }
 
   @override
@@ -39,6 +55,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     // refresh charts when returning to Home
     _weightChartKey.currentState?.refresh();
+    _loadRecommendation();
   }
 
   // Called when this route has been pushed and is now top
@@ -330,7 +347,7 @@ class HomePageState extends State<HomePage> with RouteAware {
           ),
           const SizedBox(height: 12),
           Text(
-            'Try to hit 80kg bench today! You were close yesterday with 77.5kg. Focus on proper form and controlled movements.',
+            _recommendation,
             style: TextStyle(fontSize: 16, color: context.palette.ink2, height: 1.4),
           ),
         ],

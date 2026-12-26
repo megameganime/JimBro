@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
@@ -26,7 +27,7 @@ class WeightChartState extends State<WeightChart> {
   double? _startWeight; // oldest logged weight in kg
   bool _loading = true;
   bool _showPrompt = false;
-  bool _useLbs = false; // display preference
+  WeightUnit _unit = WeightUnit.kg; // display preference
   List<WeightEntry> weightData = [];
 
   @override
@@ -43,8 +44,8 @@ class WeightChartState extends State<WeightChart> {
   }
 
   Future<void> _fetchUnitPref() async {
-    final useLbs = await StorageService.getUseLbs();
-    if (mounted) setState(() => _useLbs = useLbs);
+    final unit = await StorageService.getUnit();
+    if (mounted) setState(() => _unit = unit);
   }
 
   // Fetch weight goal (stored as kg)
@@ -83,8 +84,7 @@ class WeightChartState extends State<WeightChart> {
     // ensure we have 7 days (or available), map index -> weight (converted if needed)
     final list = weightData;
     return List.generate(list.length, (i) {
-      final displayY = _useLbs ? StorageService.kgToLbs(list[i].weight) : list[i].weight;
-      return FlSpot(i.toDouble(), displayY);
+      return FlSpot(i.toDouble(), _unit.fromKg(list[i].weight));
     });
   }
 
@@ -126,7 +126,7 @@ class WeightChartState extends State<WeightChart> {
     // Convert goal to display units (chartWeights are already in display units)
     final double? goalDisplay = weightGoal == 0.0 // if goal is 0, dont do anything
         ? null
-        : (_useLbs ? StorageService.kgToLbs(weightGoal) : weightGoal);
+        : _unit.fromKg(weightGoal);
 
     // use the helper functions so they are not unused
     final minY = chartWeights.isNotEmpty ? _weightChartMinY(goalDisplay) : 0.0;
@@ -171,8 +171,7 @@ class WeightChartState extends State<WeightChart> {
                                   fontWeight: FontWeight.w600,
                                 ),
                                 // show formatted goal using current unit preference
-                                labelResolver: (hl) => StorageService.formatWeight(
-                                    weightGoal, useLbs: _useLbs, decimals: 1),
+                                labelResolver: (hl) => _unit.formatKg(weightGoal),
                               ),
                             ),
                           ]
@@ -244,7 +243,7 @@ class WeightChartState extends State<WeightChart> {
               const SizedBox(width: 6),
               Text(
                 // display the goal converted if needed
-                StorageService.formatWeight(weightGoal, useLbs: _useLbs, decimals: 1),
+                _unit.formatKg(weightGoal),
                 style: TextStyle(fontSize: 12, color: green, fontWeight: FontWeight.bold),
               ),
             ],
@@ -260,7 +259,6 @@ class WeightChartState extends State<WeightChart> {
     final start = _startWeight ?? current;
     final distance = weightGoal - start;
     final progress = distance == 0 ? 1.0 : ((current - start) / distance).clamp(0.0, 1.0);
-    final display = _useLbs ? StorageService.kgToLbs(current) : current;
     final labelStyle = TextStyle(fontSize: 12, color: context.palette.muted);
 
     return Column(
@@ -269,12 +267,12 @@ class WeightChartState extends State<WeightChart> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GradientText(display.toStringAsFixed(1), fontSize: 52),
+            GradientText(_unit.fromKg(current).toStringAsFixed(1), fontSize: 52),
             const SizedBox(width: 4),
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                _useLbs ? 'lb' : 'kg',
+                _unit.label,
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7A5CFF)),
               ),
             ),
@@ -286,12 +284,12 @@ class WeightChartState extends State<WeightChart> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Start ${StorageService.formatWeight(start, useLbs: _useLbs)}', style: labelStyle),
+            Text('Start ${_unit.formatKg(start)}', style: labelStyle),
             Text(
               '${(progress * 100).round()}% to goal',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.palette.ink),
             ),
-            Text('Goal ${StorageService.formatWeight(weightGoal, useLbs: _useLbs)}', style: labelStyle),
+            Text('Goal ${_unit.formatKg(weightGoal)}', style: labelStyle),
           ],
         ),
       ],
@@ -342,13 +340,13 @@ class WeightChartState extends State<WeightChart> {
               TextField(
                 controller: weightController,
                 keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Current Weight (kg)'),
+                decoration: InputDecoration(labelText: 'Current Weight (${_unit.label})'),
               ),
               SizedBox(height: 12),
               TextField(
                 controller: goalController,
                 keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Weight Goal (kg)'),
+                decoration: InputDecoration(labelText: 'Weight Goal (${_unit.label})'),
               ),
             ],
           ),
@@ -360,18 +358,18 @@ class WeightChartState extends State<WeightChart> {
             ElevatedButton(
               child: Text('Save'),
               onPressed: () async {
-                final double? weight = double.tryParse(weightController.text);
+                final double? weight = _unit.tryParse(weightController.text);
                 if (weight != null) {
                     final today = DateTime.now();
                     _showPrompt = false;
-                  await StorageService.upsertDatedWeight(WeightEntry(today, weight));
+                  await StorageService.upsertDatedWeight(WeightEntry(today, _unit.toKg(weight)));
                   await _fetchWeeklyWeight(); // show the new weight right away
                 }
-                final double? goal = double.tryParse(goalController.text);
+                final double? goal = _unit.tryParse(goalController.text);
                 if (goal != null) {
-                  await StorageService.saveWeightGoal(goal);
+                  await StorageService.saveWeightGoal(_unit.toKg(goal));
                   setState(() {
-                    weightGoal = goal;
+                    weightGoal = _unit.toKg(goal);
                     _showPrompt = false;
                   });
                   if (context.mounted) {

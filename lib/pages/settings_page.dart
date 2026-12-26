@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -19,7 +20,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _processing = false;
 
   // unit preference local state
-  bool _useLbs = false;
+  WeightUnit _unit = WeightUnit.kg;
 
   @override
   void initState() {
@@ -28,20 +29,20 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _loadUnitPref() async {
-    final useLbs = await StorageService.getUseLbs();
-    if (mounted) setState(() => _useLbs = useLbs);
+    final unit = await StorageService.getUnit();
+    if (mounted) setState(() => _unit = unit);
   }
 
-  Future<void> _setUseLbs(bool value) async {
-    await StorageService.setUseLbs(value);
+  Future<void> _setUnit(WeightUnit unit) async {
+    await StorageService.setUnit(unit);
 
     if (!mounted) return;
 
-    setState(() => _useLbs = value);
+    setState(() => _unit = unit);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Units set to ${value ? 'lbs' : 'kg'}'),
+        content: Text('Units set to ${unit.label}'),
       ),
     );
   }
@@ -102,10 +103,10 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               // Unit preference UI
               SwitchListTile(
-                value: _useLbs,
-                onChanged: (v) => _setUseLbs(v),
-                title: const Text('Use pounds (lbs)'),
-                subtitle: const Text('Toggle to display weights in lbs instead of kg'),
+                value: _unit == WeightUnit.lb,
+                onChanged: (v) => _setUnit(v ? WeightUnit.lb : WeightUnit.kg),
+                title: Text('Use pounds (${WeightUnit.lb.label})'),
+                subtitle: Text('Show and enter weights in ${WeightUnit.lb.label} instead of ${WeightUnit.kg.label}'),
                 secondary: const Icon(Icons.swap_vert),
               ),
             ]),

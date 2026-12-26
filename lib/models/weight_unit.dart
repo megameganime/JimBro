@@ -1,0 +1,36 @@
+/// The unit weights are shown and entered in. Weights are always stored in kilograms, so
+/// every weight on screen goes through here instead of spelling out a unit.
+enum WeightUnit {
+  kg(label: 'kg', perKg: 1, step: 2.5),
+  lb(label: 'lb', perKg: 2.2046226218, step: 5);
+
+  const WeightUnit({required this.label, required this.perKg, required this.step});
+
+  final String label;
+  final double perKg;
+
+  /// Smallest usual increase when adding weight to an exercise.
+  final double step;
+
+  WeightUnit get other => this == kg ? lb : kg;
+
+  double fromKg(double kg) => kg * perKg;
+
+  double toKg(double value) => value / perKg;
+
+  /// Formats a [value] that is already in this unit.
+  String format(double value) => '${value.toStringAsFixed(1)} $label';
+
+  /// Converts [kg] to this unit and formats it.
+  String formatKg(double kg) => format(fromKg(kg));
+
+  /// Reads a weight typed in this unit, with a decimal point or comma. Returns null when
+  /// [text] is not a valid weight.
+  double? tryParse(String text) {
+    final value = double.tryParse(text.trim().replaceAll(',', '.'));
+    return value == null || !value.isFinite || value < 0 ? null : value;
+  }
+
+  /// The next multiple of [step] above [value], both in this unit.
+  double nextStep(double value) => (((value + 0.05) / step).floor() + 1) * step;
+}
