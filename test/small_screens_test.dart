@@ -154,7 +154,7 @@ class _Tour {
     await keyboard();
     await cancel();
     await step('weekly-calories', () => press(find.text('Weeks')));
-    await step('log-weight', () => press(find.byTooltip('Log weight')));
+    await step('log-weight', () => press(find.byTooltip('Log weight or change goal')));
     await keyboard();
     await cancel();
     await step('home-weight', () => scroll(420));

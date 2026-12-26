@@ -117,18 +117,22 @@ class TrendChart extends StatelessWidget {
 /// Title of a card with a [TrendChart], with a button to log a value and one for the goal.
 class TrendHeader extends StatelessWidget {
   final String title;
-  final String logTooltip;
   final String? goal;
-  final VoidCallback onLog;
+  final String? goalTooltip;
   final VoidCallback onGoal;
+
+  /// Shows a button to log a value. Null when that is done with the goal button.
+  final VoidCallback? onLog;
+  final String? logTooltip;
 
   const TrendHeader({
     super.key,
     required this.title,
-    required this.logTooltip,
     required this.goal,
-    required this.onLog,
+    this.goalTooltip,
     required this.onGoal,
+    this.onLog,
+    this.logTooltip,
   });
 
   @override
@@ -146,8 +150,9 @@ class TrendHeader extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _Pill(icon: Icons.add, label: 'Log', color: context.palette.ink, tooltip: logTooltip, onTap: onLog),
-              _Pill(icon: Icons.flag, label: goal ?? 'Set goal', color: context.palette.green, onTap: onGoal),
+              if (onLog case final onLog?)
+                _Pill(icon: Icons.add, label: 'Log', color: context.palette.ink, tooltip: logTooltip, onTap: onLog),
+              _Pill(icon: Icons.flag, label: goal ?? 'Set goal', color: context.palette.green, tooltip: goalTooltip, onTap: onGoal),
             ],
           ),
         ],

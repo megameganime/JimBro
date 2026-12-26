@@ -32,8 +32,7 @@ void main() {
     await StorageService.saveWeightGoal(75);
     await startApp(tester);
     expect(find.text('Goal 165.3 lb'), findsOneWidget);
-    await tap(tester, find.byTooltip('Log weight'));
-    expect(find.text('Leave empty to keep 165.3 lb.'), findsOneWidget);
+    await tap(tester, find.byTooltip('Log weight or change goal'));
     await type(tester, field('Current Weight (lb)'), '174');
     await tap(tester, find.text('Save'));
     expect((await StorageService.getWeights()).last.weight, closeTo(78.93, 0.01));

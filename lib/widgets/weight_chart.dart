@@ -74,9 +74,8 @@ class WeightChartState extends State<WeightChart> {
         children: [
           TrendHeader(
             title: 'Weight',
-            logTooltip: 'Log weight',
             goal: goal == null ? null : _unit.formatKg(goal),
-            onLog: () => _showWeightGoalInputDialog(context),
+            goalTooltip: 'Log weight or change goal',
             onGoal: () => _showWeightGoalInputDialog(context),
           ),
           if (weightData.isNotEmpty) _buildProgress(),
@@ -195,10 +194,7 @@ class WeightChartState extends State<WeightChart> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: 'Weight Goal (${_unit.label})',
-                  helperText: currentGoal == null
-                      ? 'Optional, you can set it later.'
-                      : 'Leave empty to keep ${_unit.formatKg(currentGoal)}.',
-                  helperMaxLines: 2,
+                  helperText: currentGoal == null ? 'Optional, you can set it later.' : null,
                   errorText: goalError,
                 ),
               ),
