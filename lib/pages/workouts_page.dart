@@ -10,6 +10,7 @@ import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/workout_calendar.dart';
 
 /// Preferred width of the workout and exercise dialogs; narrower screens use what they have.
@@ -82,6 +83,44 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             ),
           ),
       ];
+
+  /// Button above the exercises in the workout dialogs.
+  Widget _changeOrderButton(
+    BuildContext context,
+    List<ExerciseEditorState> exercises,
+    void Function(List<ExerciseEditorState>) onChanged,
+  ) {
+    if (exercises.length < 2) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton.icon(
+        icon: const Icon(Icons.swap_vert),
+        label: const Text('Change order'),
+        onPressed: () async {
+          final order = await showReorderDialog(
+            context,
+            title: 'Change order',
+            labels: [for (final exercise in exercises) exercise.displayName],
+          );
+          if (order != null && context.mounted) onChanged([for (final index in order) exercises[index]]);
+        },
+      ),
+    );
+  }
+
+  /// Whether to put changes into [template] itself or into a new one. Null if cancelled.
+  Future<bool?> _askUpdateTemplate(BuildContext context, WorkoutTemplate template) => showGlassDialog<bool>(
+        context: context,
+        builder: (ctx) => GlassDialog(
+          title: const Text('Save template'),
+          content: Text('Update "${template.name}" or keep it and save a new template?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            OutlinedButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Save as new')),
+            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Update')),
+          ],
+        ),
+      );
 
   /// Buttons below the exercises in the workout dialogs.
   Widget _addExerciseButtons(BuildContext context, void Function(ExerciseEditorState) onAdd) {
@@ -221,6 +260,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  _changeOrderButton(ctx, exercises, (sorted) => setDialogState(() => exercises = sorted)),
                   Column(
                     children: [
                       for (var i = 0; i < exercises.length; i++)
@@ -261,18 +301,36 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     onPressed: () async {
                       final workoutName = nameCtrl.text.trim();
                       if (workoutName.isEmpty) return;
+                      final current = loadedTemplate;
+                      final canUpdate = current != null && !current.isBuiltIn;
+                      final update = canUpdate ? await _askUpdateTemplate(ctx, current) : false;
+                      if (update == null) return;
                       final templateExercises = exercises.where((exercise) => exercise.nameController.text.trim().isNotEmpty).toList();
-                      final template = WorkoutTemplate.create(
-                        workoutName,
-                        templateExercises.map((exercise) => exercise.nameController.text.trim()).toList(),
-                        templateExercises.map((exercise) => exercise.id).toList(),
-                        templateExercises.map((exercise) => exercise.target).toList(),
-                      );
+                      final names = templateExercises.map((exercise) => exercise.nameController.text.trim()).toList();
+                      final ids = templateExercises.map((exercise) => exercise.id).toList();
+                      final targets = templateExercises.map((exercise) => exercise.target).toList();
+                      final template = update
+                          // the same id, so what was done last time still belongs to it
+                          ? WorkoutTemplate(
+                              id: current.id,
+                              name: workoutName,
+                              exerciseNames: names,
+                              exerciseIds: ids,
+                              exerciseTargets: targets,
+                              createdAt: current.createdAt,
+                            )
+                          : WorkoutTemplate.create(workoutName, names, ids, targets);
                       await StorageService.saveWorkoutTemplate(template);
                       await _loadAll();
-                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (!ctx.mounted) return;
+                      if (update && exercises.any((exercise) => exercise.setEditors.isNotEmpty)) {
+                        // sets were already typed in, so let the user go on and add the workout
+                        setDialogState(() => loadedTemplate = template);
+                      } else {
+                        Navigator.of(ctx).pop();
+                      }
                     },
-                    child: const Text('Save New Template'),
+                    child: Text(loadedTemplate == null || loadedTemplate!.isBuiltIn ? 'Save New Template' : 'Save Template'),
                   ),
               ],
             ),
@@ -332,6 +390,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   decoration: const InputDecoration(labelText: 'Load template'),
                 ),
                 const SizedBox(height: 12),
+                _changeOrderButton(ctx, exercises, (sorted) => setDialogState(() => exercises.setAll(0, sorted))),
                 Column(
                   children: [
                     for (var i = 0; i < exercises.length; i++)
@@ -756,6 +815,11 @@ class ExerciseEditorState {
             target: i < template.exerciseTargets.length ? template.exerciseTargets[i] : null,
           ),
       ];
+
+  String get displayName {
+    final name = nameController.text.trim();
+    return name.isEmpty ? 'Exercise' : name;
+  }
 
   /// The typed values. Weights stay in the user's [unit]; saveWorkoutInstance converts them.
   Exercise toExercise(WeightUnit unit, {String unnamed = 'Exercise'}) {
