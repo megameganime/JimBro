@@ -2,6 +2,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/logo.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightChart, WeightChartState;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -130,22 +131,7 @@ class HomePageState extends State<HomePage> with RouteAware {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          label: 'JimBro logo',
-          image: true,
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              gradient: AppGradients.brand,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(color: const Color(0xFFFF2E7E).withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4)),
-              ],
-            ),
-            child: const Icon(Icons.fitness_center_rounded, color: Colors.white, size: 22),
-          ),
-        ),
+        const Logo(size: 38),
         const SizedBox(width: 10),
         Text(
           'Jim',
