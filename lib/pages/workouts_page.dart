@@ -78,7 +78,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           DropdownMenuItem(
             value: template.id,
             child: Text(
-              '${template.isBuiltIn ? 'Built-in' : 'Template'}: ${template.name}',
+              template.isBuiltIn ? 'Built-in: ${template.name}' : template.name,
               overflow: TextOverflow.ellipsis,
             ),
           ),
