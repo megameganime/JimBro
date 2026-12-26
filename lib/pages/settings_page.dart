@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/weigh_in_reminder.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -22,15 +25,51 @@ class _SettingsPageState extends State<SettingsPage> {
   // unit preference local state
   WeightUnit _unit = WeightUnit.kg;
 
+  // minutes after midnight, null when the reminder is off
+  int? _reminder;
+  bool _reminderBlocked = false;
+
+  static const _defaultReminder = 8 * 60;
+
   @override
   void initState() {
     super.initState();
-    _loadUnitPref();
+    _load();
   }
 
-  Future<void> _loadUnitPref() async {
+  Future<void> _load() async {
     final unit = await StorageService.getUnit();
-    if (mounted) setState(() => _unit = unit);
+    final reminder = await StorageService.getReminderMinutes();
+    if (!mounted) return;
+    setState(() {
+      _unit = unit;
+      _reminder = reminder;
+    });
+  }
+
+  Future<void> _setReminder(int? minutes) async {
+    final reminder = WeighInReminder.instance;
+    var allowed = true;
+    if (minutes == null) {
+      await reminder.turnOff();
+    } else {
+      allowed = await reminder.turnOn(minutes);
+    }
+    if (!mounted) return;
+    setState(() {
+      _reminderBlocked = !allowed;
+      if (allowed) _reminder = minutes;
+    });
+  }
+
+  Future<void> _pickReminderTime() async {
+    final current = _reminder ?? _defaultReminder;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+      builder: (context, child) => _FitTimePicker(child: child!),
+    );
+    if (picked != null) await _setReminder(picked.hour * 60 + picked.minute);
   }
 
   Future<void> _setUnit(WeightUnit unit) async {
@@ -65,6 +104,9 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _processing = true);
     try {
       await StorageService.clearAll();
+      await WeighInReminder.instance.turnOff();
+      if (!mounted) return;
+      await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('App data cleared.')),
@@ -111,6 +153,33 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ]),
             const SizedBox(height: 20),
+            _buildGroup('Reminder', [
+              SwitchListTile(
+                value: _reminder != null,
+                onChanged: (on) => _setReminder(on ? _defaultReminder : null),
+                title: const Text('Daily weigh-in'),
+                subtitle: _reminderBlocked
+                    ? Text(
+                        'Notifications are blocked. Allow them for JimBro in your device or browser settings.',
+                        style: TextStyle(color: context.palette.red),
+                      )
+                    : WeighInReminder.instance.worksWhenClosed
+                        ? null
+                        : const Text('Only arrives while JimBro is open on this device.'),
+                secondary: const Icon(Icons.notifications),
+              ),
+              if (_reminder case final minutes?)
+                ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Time'),
+                  trailing: Text(
+                    TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.palette.ink),
+                  ),
+                  onTap: _pickReminderTime,
+                ),
+            ]),
+            const SizedBox(height: 20),
             _buildGroup('Data', [
               ListTile(
                 leading: const Icon(Icons.flag),
@@ -151,6 +220,33 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Scales the time picker down on screens that are too small for it, where it would be cut off.
+class _FitTimePicker extends StatelessWidget {
+  final Widget child;
+
+  const _FitTimePicker({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final needed = media.orientation == Orientation.portrait ? const Size(344, 524) : const Size(560, 396);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = min(1.0, min(constraints.maxWidth / needed.width, constraints.maxHeight / needed.height));
+        return FittedBox(
+          child: SizedBox.fromSize(
+            size: constraints.biggest / scale,
+            child: MediaQuery(
+              data: media.copyWith(size: media.size / scale, viewInsets: media.viewInsets / scale),
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 }

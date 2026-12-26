@@ -6,12 +6,13 @@ plugins {
 
 android {
     namespace = "com.example.jim_bro"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // needed by the notifications package
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_24
         targetCompatibility = JavaVersion.VERSION_24
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -36,4 +37,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

@@ -5,16 +5,18 @@ import 'package:jim_bro/pages/settings_page.dart';
 import 'package:jim_bro/pages/weight_edit_page.dart';
 import 'package:jim_bro/pages/workouts_page.dart';
 import 'package:provider/provider.dart';
+import 'package:jim_bro/services/weigh_in_reminder.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
     ChangeNotifierProvider(
       create: (context) => ThemeProvider(),
       child: MyApp(),
     ),
-  ) ;
+  );
+  await WeighInReminder.instance.update();
 }
 
 final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();
