@@ -10,6 +10,7 @@ import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/workout_calendar.dart';
 
 /// Preferred width of the workout and exercise dialogs; narrower screens use what they have.
 const double _editorWidth = 440;
@@ -106,12 +107,9 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Future<void> _pickDate() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
+    final workoutDays = await StorageService.getWorkoutDays();
+    if (!mounted) return;
+    final d = await pickWorkoutDay(context, selected: _selectedDate, workoutDays: workoutDays);
     if (d != null) {
       setState(() => _selectedDate = d);
       await _loadAll();

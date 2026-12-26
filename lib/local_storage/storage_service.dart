@@ -147,6 +147,13 @@ class StorageService {
         await writeWorkout(_db, _convertWeights(instance, (await getUnit()).toKg));
       });
 
+  /// Days that have at least one workout, finished or not.
+  static Future<Set<DateTime>> getWorkoutDays() async {
+    final day = _db.workouts.day;
+    final rows = await (_db.selectOnly(_db.workouts, distinct: true)..addColumns([day])).get();
+    return {for (final row in rows) DateTime.parse(row.read(day)!)};
+  }
+
   /// Workouts on the day of [date], with weights in the user's preferred unit.
   static Future<List<WorkoutInstance>> getWorkoutInstancesForDate(DateTime date) async {
     final query = _db.select(_db.workouts)
