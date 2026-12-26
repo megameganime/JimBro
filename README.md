@@ -87,6 +87,27 @@ To build a release version for one platform:
 flutter build apk       # or: ipa, windows, linux, web
 ```
 
+### Installing on Android
+
+With the phone connected over USB and USB debugging on, this installs or updates the app and keeps its data:
+
+```sh
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+Don't use `flutter install` for that, because it removes the old app first, with everything in it.
+
+You can also copy the APK to the phone and open it there. Google Play Protect then recommends a scan, once for every new APK on every phone, because the app isn't from Google Play. No permission, app ID or signing key changes that.
+
+Android only installs an update that is signed with the same key as the app on the phone. By default, that's the debug key of the computer that builds it. To use another one, create `android/key.properties`, which git ignores:
+
+```properties
+storeFile=C:/path/to/key.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
 ## Tests
 
 ```sh
