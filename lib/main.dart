@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/home_page.dart';
 import 'package:jim_bro/pages/settings_page.dart';
 import 'package:jim_bro/pages/weight_edit_page.dart';
@@ -32,6 +33,7 @@ class MyApp extends StatelessWidget {
       '/settings': (ctx) => SettingsPage(),
       '/weight-edit': (ctx) => WeightEditPage(),
       '/workouts': (ctx) => WorkoutsPage(),
+      '/exercises': (ctx) => const ExerciseLibraryPage(),
       },
       debugShowCheckedModeBanner: false,
     );
