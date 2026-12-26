@@ -30,8 +30,9 @@
 - Add your own exercises.
 
 **Weight, calories and body**
-- Charts for weight and calories, each with a goal.
-- BMI, body composition, calorie needs and expected progress, with growth charts for ages 5 to 17. These are estimates, not medical advice, and every body detail is optional.
+- Charts for weight and calories, each with a goal. What you burn is added to what you can eat.
+- Calories burned with more than 30 activities. Workouts count by themselves, and weight lifting and cardio are estimated and shown apart.
+- BMI, body composition and expected progress, with growth charts for ages 5 to 17, and how much you need to eat with your daily life and weekly training. These are estimates, not medical advice, and every body detail is optional.
 - Suggestions for what to eat, with amounts that fit the calories left today.
 - Ways to burn what you ate above your goal, with the time each one takes at your weight.
 - Reminders to weigh yourself, to eat at recommended or your own times, and to burn calories.
@@ -40,6 +41,18 @@
 - Kilograms and centimeters, or pounds and inches.
 - Light and dark theme, and layouts that fit small screens and large text.
 - No account. Your data is stored in a database on your device and never uploaded.
+
+## Where the numbers come from
+
+| Estimate | Based on |
+|---|---|
+| Calories at rest | Mifflin-St Jeor, or Katch-McArdle when body fat is known |
+| Daily life without training | 1.45 to 2.2 times the calories at rest, as [measured](https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM) for people who live like that |
+| Activities | Weight × hours × (MET − 1), with the values of the [2024 Adult Compendium](https://pacompendium.com). An hour of lifting is 3.5 MET, an hour of running at 8 km/h is 8.5 |
+| Workouts | 3 minutes per set including rest, unless you enter the time |
+| Ages 5 to 17 | CDC growth charts, the Dietary Reference Intakes for Energy (2023) and the Schofield equations |
+
+An activity only counts what it burns on top of resting, because the rest is already part of daily life.
 
 ## Reminders on each platform
 
@@ -106,12 +119,12 @@ flutter test --dart-define=SCREENSHOTS=true test/small_screens
 | Folder | Contents |
 |---|---|
 | `lib/pages`, `lib/widgets` | Pages and the parts they share |
-| `lib/logic` | Scores, body estimates, the calorie plan and what reminders say |
+| `lib/logic` | Scores, body and activity estimates, the calorie plan and what reminders say |
 | `lib/models` | Workouts, units, body details |
 | `lib/data` | Built-in exercises, templates, dishes and activities |
 | `lib/local_storage` | The database |
 | `lib/services` | Notifications and the reminders |
-| `tool` | Creates the app icons |
+| `tool` | Creates the app icons and the pictures above |
 
 After changing the tables in `lib/local_storage/database.dart`, raise `schemaVersion`, add the upgrade step and run:
 
@@ -119,8 +132,9 @@ After changing the tables in `lib/local_storage/database.dart`, raise `schemaVer
 dart run build_runner build
 ```
 
-The logo is drawn in `lib/widgets/logo.dart`. To create the icons of all platforms from it again:
+The logo is drawn in `lib/widgets/logo.dart`. To create the icons of all platforms from it again, or the pictures above:
 
 ```sh
 flutter test tool/generate_icons.dart
+flutter test tool/readme_pictures.dart
 ```
