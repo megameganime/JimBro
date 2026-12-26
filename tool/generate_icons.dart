@@ -15,7 +15,7 @@ const _rounded = LogoPainter();
 const _square = LogoPainter(corners: 0, scale: 0.92); // iOS rounds the corners itself
 const _maskable = LogoPainter(corners: 0, scale: 0.74); // the system may cut off the edges
 const _foreground = LogoPainter(corners: null, scale: 0.66);
-const _notification = LogoPainter(corners: null, scale: 1.15);
+const _notification = LogoPainter(corners: null, scale: 1.2, color: Colors.white); // Android only uses its shape
 
 const _androidDensities = {'mdpi': 1.0, 'hdpi': 1.5, 'xhdpi': 2.0, 'xxhdpi': 3.0, 'xxxhdpi': 4.0};
 
