@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jim_bro/pages/burn_page.dart';
+import 'package:jim_bro/pages/activity_page.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/home_page.dart';
 import 'package:jim_bro/pages/meals_page.dart';
@@ -41,7 +41,7 @@ class MyApp extends StatelessWidget {
       '/exercises': (ctx) => const ExerciseLibraryPage(),
       '/stats': (ctx) => const StatsPage(),
       '/meals': (ctx) => const MealsPage(),
-      '/burn': (ctx) => const BurnPage(),
+      '/activity': (ctx) => const ActivityPage(),
       },
       debugShowCheckedModeBanner: false,
     );

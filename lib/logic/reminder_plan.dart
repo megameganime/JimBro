@@ -77,16 +77,16 @@ List<PlannedReminder> planReminders({
   // The day after going over the goal, when the total is final. On Mondays it's about the week.
   if (settings.burn case final minutes?) {
     for (final daysAhead in [0, 1]) {
-      final eatenDay = _at(now, daysAhead - 1, 0);
-      final week = eatenDay.weekday == DateTime.sunday ? plan.overInWeekOf(eatenDay, todayIsOver: true) : 0;
-      final over = week > 0 ? week : plan.overOn(eatenDay);
-      if (over == 0) continue;
+      final toBurn = plan.at(_at(now, daysAhead, minutes)).toBurn;
+      final over = toBurn.where((entry) => entry.period == BurnPeriod.lastWeek).firstOrNull ??
+          toBurn.where((entry) => entry.period == BurnPeriod.yesterday).firstOrNull;
+      if (over == null) continue;
       add(
         ReminderKind.burn,
         daysAhead,
         minutes,
-        '$over kcal over your goal ${week > 0 ? 'last week' : 'yesterday'}',
-        _describeBurning(plan.analysis.weightKg, over),
+        '${over.kcal} kcal over your goal ${_inSentence(over.period.label)}',
+        _describeBurning(plan, over.kcal),
         canRepeat: false,
       );
     }
@@ -111,11 +111,14 @@ String? _describeMeal(CaloriePlan plan, MealTime meal, int daysAhead) {
   return 'About $kcal kcal${dish == null ? '' : ', for example ${_inSentence(dish.name)}'}.';
 }
 
-String _describeBurning(double? weightKg, int kcal) {
-  if (weightKg == null) return 'Log your weight to see how long it takes to burn that.';
-  String take(Activity activity) =>
-      '${formatSessions(activity.minutesFor(kcal, weightKg: weightKg))} of ${_inSentence(activity.name)}';
-  return '${take(jogging)} or ${take(briskWalking)} burns that.';
+String _describeBurning(CaloriePlan plan, int kcal) {
+  final minutes = [
+    for (final activity in [running, walking]) plan.analysis.burnRate.minutesFor(activity.usual!, kcal, plan.now),
+  ];
+  if (minutes case [final jogging?, final walking?]) {
+    return '${formatSessions(jogging)} of jogging or ${formatSessions(walking)} of brisk walking burns that.';
+  }
+  return 'Log your weight to see how long it takes to burn that.';
 }
 
 String _inSentence(String name) => name.startsWith('Greek') ? name : name[0].toLowerCase() + name.substring(1);

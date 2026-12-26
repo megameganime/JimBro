@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/growth.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 
 typedef Range = ({double min, double max});
@@ -14,9 +16,19 @@ class BodyAnalysis {
 
   /// All logged weights by day, oldest first.
   final List<({DateTime day, double weightKg})> history;
+
+  /// What the user does in a usual week.
+  final List<TrainingEntry> trainingWeek;
   final DateTime now;
 
-  BodyAnalysis({required this.profile, this.weightKg, this.goalKg, this.history = const [], required this.now});
+  BodyAnalysis({
+    required this.profile,
+    this.weightKg,
+    this.goalKg,
+    this.history = const [],
+    this.trainingWeek = const [],
+    required this.now,
+  });
 
   static const _kcalPerKg = 7700;
 
@@ -111,15 +123,32 @@ class BodyAnalysis {
     return 10 * weight + 6.25 * height - 5 * years + switch (profile.gender!) { Gender.male => 5, Gender.female => -161, Gender.other => -78 };
   }();
 
-  /// Calories that keep the weight the same, or for minors, that are enough to keep growing.
-  late final double? maintenanceCalories = () {
-    final activity = profile.activity;
-    if (activity == null || isTooYoung) return null;
-    if (!isMinor) return restingCalories == null ? null : restingCalories! * activity.factor;
+  /// Calories needed on a day without training.
+  late final double? restDayCalories = () {
+    final dailyLife = profile.dailyLife;
+    if (dailyLife == null || isTooYoung) return null;
+    if (!isMinor) return restingCalories == null ? null : restingCalories! * dailyLife.factor;
     final gender = profile.gender, height = profile.heightCm, weight = weightKg;
     if (gender == null || height == null || weight == null) return null;
-    return youthCalories(gender: gender, age: _ageInMonths! / 12, heightCm: height, weightKg: weight, activity: activity);
+    return youthCalories(gender: gender, age: _ageInMonths! / 12, heightCm: height, weightKg: weight, dailyLife: dailyLife);
   }();
+
+  late final BurnRate burnRate = BurnRate(
+    profile: profile,
+    weights: history.isEmpty && weightKg != null ? [(day: now, weightKg: weightKg!)] : history,
+  );
+
+  /// Calories [training] burns per day, averaged over the week. Null without a weight.
+  double? perDay(TrainingEntry training) {
+    final each = burnRate.kcal(training.effort, training.minutes, now);
+    return each == null ? null : each * training.timesPerWeek / 7;
+  }
+
+  late final double _trainingCalories = trainingWeek.fold(0, (sum, training) => sum + (perDay(training) ?? 0));
+
+  /// Calories that keep the weight the same with the usual training, or for minors, that are enough
+  /// to keep growing.
+  late final double? maintenanceCalories = restDayCalories == null ? null : restDayCalories! + _trainingCalories;
 
   /// Usual weekly loss that keeps most of the muscle, or null when losing weight isn't advisable.
   late final Range? weeklyLossKg = () {
@@ -132,11 +161,12 @@ class BodyAnalysis {
   late final Range? weeklyGainKg =
       weightKg == null || isMinor ? null : (min: weightKg! * 0.0025, max: weightKg! * 0.005);
 
-  /// Daily calories for [weeklyLossKg], never below what the body needs at rest.
+  /// Daily calories for [weeklyLossKg]. Without training, that's never below what the body needs
+  /// at rest.
   late final Range? lossCalories = () {
-    final maintenance = maintenanceCalories, loss = weeklyLossKg;
-    if (maintenance == null || loss == null) return null;
-    double eat(double weekly) => max(maintenance - weekly * _kcalPerKg / 7, restingCalories!);
+    final restDay = restDayCalories, loss = weeklyLossKg;
+    if (restDay == null || loss == null) return null;
+    double eat(double weekly) => max(restDay - weekly * _kcalPerKg / 7, restingCalories!) + _trainingCalories;
     return (min: eat(loss.max), max: eat(loss.min));
   }();
 
@@ -148,11 +178,13 @@ class BodyAnalysis {
   }();
 
   /// Daily calories to get to the goal at a healthy pace, or to keep the weight without one.
+  /// Training isn't included: what it burns is added on the days it happens.
   late final int? recommendedCalories = () {
-    final maintenance = maintenanceCalories;
-    if (maintenance == null) return null;
+    final restDay = restDayCalories;
+    if (restDay == null) return null;
     final range = weeksToGoal == null ? null : (goalKg! < weightKg! ? lossCalories : gainCalories);
-    return ((range == null ? maintenance : (range.min + range.max) / 2) / 50).round() * 50;
+    final kcal = range == null ? restDay : (range.min + range.max) / 2 - _trainingCalories;
+    return (kcal / 50).round() * 50;
   }();
 
   /// Muscle that can be built per month with regular training and enough food.

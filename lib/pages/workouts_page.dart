@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:jim_bro/logic/workout_score.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
@@ -165,6 +167,16 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     );
   }
 
+  Future<void> _saveWorkout(WorkoutInstance workout) async {
+    await StorageService.saveWorkoutInstance(workout);
+    await _afterChange();
+  }
+
+  Future<void> _afterChange() async {
+    unawaited(Reminders.instance.update()); // workouts burn calories
+    await _loadAll();
+  }
+
   Future<void> _pickDate() async {
     final workoutDays = await StorageService.getWorkoutDays();
     if (!mounted) return;
@@ -315,8 +327,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     final exList = [for (final editor in exercises) editor.toExercise(_unit)];
 
                     final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
-                    await StorageService.saveWorkoutInstance(instance);
-                    await _loadAll();
+                    await _saveWorkout(instance);
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
                   child: const Text('Add Workout'),
@@ -456,8 +467,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     finished: inst.finished,
                   );
 
-                  await StorageService.saveWorkoutInstance(updated);
-                  await _loadAll();
+                  await _saveWorkout(updated);
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
                 child: const Text('Save Changes'),
@@ -499,8 +509,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       createdAt: inst.createdAt,
       finished: finished,
     );
-    await StorageService.saveWorkoutInstance(updated);
-    await _loadAll();
+    await _saveWorkout(updated);
   }
 
   Widget _buildInstanceTile(WorkoutInstance inst) {
@@ -609,7 +618,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               TextButton(
                 onPressed: () async {
                   await StorageService.deleteWorkoutInstance(inst.id);
-                  await _loadAll();
+                  await _afterChange();
                 },
                 child: const Text('Delete'),
               ),
@@ -647,8 +656,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           Future<void> deleteExercise() async {
             final updatedExercises = inst.exercises.where((e) => !identical(e, ex)).toList();
             final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
-            await StorageService.saveWorkoutInstance(updatedInstance);
-            await _loadAll();
+            await _saveWorkout(updatedInstance);
             if (ctx.mounted) Navigator.of(ctx).pop();
           }
 
@@ -686,8 +694,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
                   final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
 
-                  await StorageService.saveWorkoutInstance(updatedInstance);
-                  await _loadAll();
+                  await _saveWorkout(updatedInstance);
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
                 child: const Text('Save'),

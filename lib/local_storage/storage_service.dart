@@ -1,8 +1,12 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
@@ -95,7 +99,7 @@ class StorageService {
       armCm: row.armCm,
       thighCm: row.thighCm,
       bodyFatPercent: row.bodyFatPercent,
-      activity: ActivityLevel.values.asNameMap()[row.activity],
+      dailyLife: DailyLife.values.asNameMap()[row.dailyLife],
       training: TrainingLevel.values.asNameMap()[row.training],
     );
   }
@@ -112,7 +116,7 @@ class StorageService {
         armCm: Value(profile.armCm),
         thighCm: Value(profile.thighCm),
         bodyFatPercent: Value(profile.bodyFatPercent),
-        activity: Value(profile.activity?.name),
+        dailyLife: Value(profile.dailyLife?.name),
         training: Value(profile.training?.name),
       ));
 
@@ -131,8 +135,108 @@ class StorageService {
     return [for (final row in rows) CalorieEntry(DateTime.parse(row.day), row.kcal)];
   }
 
+  // ----- Activity -----
+  /// Saves what the user did, replacing the entry with the same id. The calories are only stored
+  /// when the user entered them, so estimates follow the weight.
+  static Future<void> saveActivity(ActivityEntry entry) => _db.into(_db.activities).insertOnConflictUpdate(ActivitiesCompanion.insert(
+        id: Value.absentIfNull(entry.id),
+        workoutId: Value(entry.workoutId),
+        day: dayKey(entry.day),
+        activity: entry.activity.id,
+        met: Value(entry.effort?.met),
+        minutes: entry.minutes,
+        kcal: Value(entry.isMeasured ? entry.kcal : null),
+      ));
+
+  /// Removes an activity. For a workout, that brings back the estimate.
+  static Future<void> deleteActivity(int id) => (_db.delete(_db.activities)..where((a) => a.id.equals(id))).go();
+
+  /// All activities, oldest first. Workouts are included with an estimate, unless the user
+  /// corrected it.
+  static Future<List<ActivityEntry>> _getActivities(BurnRate burnRate) async {
+    int? estimate(Effort? effort, int minutes, DateTime day) =>
+        effort == null ? null : burnRate.kcal(effort, minutes, day)?.round();
+
+    final rows = await (_db.select(_db.activities)..orderBy([(a) => OrderingTerm.asc(a.id)])).get();
+    final corrected = {for (final row in rows) ?row.workoutId};
+    final entries = <ActivityEntry>[];
+    for (final (:id, :day, :minutes) in await _getWorkoutTimes()) {
+      if (corrected.contains(id)) continue;
+      final effort = weightLifting.usual;
+      entries.add(ActivityEntry(
+        day: day,
+        activity: weightLifting,
+        effort: effort,
+        minutes: minutes,
+        kcal: estimate(effort, minutes, day),
+        workoutId: id,
+      ));
+    }
+    for (final row in rows) {
+      final day = DateTime.parse(row.day), activity = findActivity(row.activity);
+      final effort = activity.effortFor(row.met);
+      entries.add(ActivityEntry(
+        id: row.id,
+        day: day,
+        activity: activity,
+        effort: effort,
+        minutes: row.minutes,
+        kcal: row.kcal ?? estimate(effort, row.minutes, day),
+        isMeasured: row.kcal != null,
+        workoutId: row.workoutId,
+      ));
+    }
+    mergeSort(entries, compare: (a, b) => a.day.compareTo(b.day)); // keeps the order within a day
+    return entries;
+  }
+
+  /// How long each workout with sets that were done probably took.
+  static Future<List<({String id, DateTime day, int minutes})>> _getWorkoutTimes() async {
+    final id = _db.workouts.id, day = _db.workouts.day, duration = _db.workoutSets.durationSeconds;
+    final sets = countAll();
+    final seconds = coalesce([duration.nullIf(const Constant(0)), const Constant(secondsPerSet)]).sum();
+    final query = _db.selectOnly(_db.workouts).join([
+      innerJoin(_db.workoutExercises, _db.workoutExercises.workoutId.equalsExp(id), useColumns: false),
+      innerJoin(_db.workoutSets, _db.workoutSets.workoutExerciseId.equalsExp(_db.workoutExercises.id), useColumns: false),
+    ])
+      ..addColumns([id, day, sets, seconds])
+      ..where(_db.workoutSets.reps.isBiggerThanValue(0) | duration.isBiggerThanValue(0))
+      ..groupBy([id])
+      ..orderBy([OrderingTerm.asc(_db.workouts.rowId)]);
+    return [
+      for (final row in await query.get())
+        (
+          id: row.read(id)!,
+          day: DateTime.parse(row.read(day)!),
+          minutes: estimateWorkoutMinutes(sets: row.read(sets)!, seconds: row.read(seconds)!),
+        ),
+    ];
+  }
+
+  // ----- Usual training -----
+  static Future<void> saveTraining(TrainingEntry entry) => _db.into(_db.trainingWeek).insertOnConflictUpdate(TrainingWeekCompanion.insert(
+        id: Value.absentIfNull(entry.id),
+        activity: entry.activity.id,
+        met: entry.effort.met,
+        timesPerWeek: entry.timesPerWeek,
+        minutes: entry.minutes,
+      ));
+
+  static Future<void> deleteTraining(int id) => (_db.delete(_db.trainingWeek)..where((t) => t.id.equals(id))).go();
+
+  static Future<List<TrainingEntry>> _getTrainingWeek() async {
+    final rows = await (_db.select(_db.trainingWeek)..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    final week = <TrainingEntry>[];
+    for (final row in rows) {
+      final activity = findActivity(row.activity), effort = activity.effortFor(row.met);
+      if (effort == null) continue; // only "Other" has none
+      week.add(TrainingEntry(id: row.id, activity: activity, effort: effort, timesPerWeek: row.timesPerWeek, minutes: row.minutes));
+    }
+    return week;
+  }
+
   // ----- Estimates -----
-  /// What can be estimated from the user's body details and weights today.
+  /// What can be estimated from the user's body details, weights and training today.
   static Future<BodyAnalysis> getBodyAnalysis() async {
     final weights = await getWeights();
     return BodyAnalysis(
@@ -140,18 +244,23 @@ class StorageService {
       weightKg: weights.lastOrNull?.weight,
       goalKg: await getWeightGoal(),
       history: [for (final entry in weights) (day: entry.date, weightKg: entry.weight)],
+      trainingWeek: await _getTrainingWeek(),
       now: DateTime.now(),
     );
   }
 
-  /// What was eaten, compared with the goal.
-  static Future<CaloriePlan> getCaloriePlan() async => CaloriePlan(
-        analysis: await getBodyAnalysis(),
-        goal: await getCalorieGoal(),
-        entries: await getCalories(),
-        meals: await getMealTimes(),
-        now: DateTime.now(),
-      );
+  /// What was eaten and burned, compared with the goal.
+  static Future<CaloriePlan> getCaloriePlan() async {
+    final analysis = await getBodyAnalysis();
+    return CaloriePlan(
+      analysis: analysis,
+      goal: await getCalorieGoal(),
+      entries: await getCalories(),
+      activities: await _getActivities(analysis.burnRate),
+      meals: await getMealTimes(),
+      now: DateTime.now(),
+    );
+  }
 
   /// Deletes all app data, including what older versions left in shared preferences.
   static Future<void> clearAll() async {

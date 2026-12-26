@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
-import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
@@ -52,54 +50,28 @@ void main() {
     expect(find.text('2100'), findsOneWidget);
 
     await StorageService.saveProfile(BodyProfile(
-        birthDate: daysAgo(30 * 366), gender: Gender.male, heightCm: 180, activity: ActivityLevel.moderate));
+        birthDate: daysAgo(30 * 366), gender: Gender.male, heightCm: 180, dailyLife: DailyLife.someWalking));
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tap(tester, find.text('2100 kcal'));
-    await tap(tester, find.text('Recommended: 2750 kcal'));
+    await tap(tester, find.text('Recommended: 2950 kcal'));
     await tap(tester, find.text('Save'));
-    expect(await StorageService.getCalorieGoal(), 2750);
+    expect(await StorageService.getCalorieGoal(), 2950);
   });
 
-  testWidgets('going over the goal offers ways to burn it', (tester) async {
+  testWidgets('what was burned can be eaten too', (tester) async {
     await StorageService.saveCalorieGoal(2000);
-    await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), 80));
+    await StorageService.saveCalories(CalorieEntry(DateTime.now(), 1000));
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(3), 80));
+    await logWorkout(daysAgo(0), [
+      anExercise('Bench', [for (var i = 0; i < 10; i++) aSet(80, 8)]),
+    ]);
     await startApp(tester);
-    expect(find.text('Burn it off'), findsNothing);
-    await tap(tester, find.byTooltip('Log calories'));
-    await type(tester, field('Calories eaten (kcal)'), '2300');
-    await tap(tester, find.text('Save'));
-    expect(find.text('What to eat'), findsNothing);
-    await tap(tester, find.text('Burn it off'));
-    expect(find.text('300'), findsOneWidget);
-    for (final activity in activities) {
-      expect(find.text(activity.name), findsOneWidget);
-    }
-    expect(find.text('30 min'), findsOneWidget, reason: 'jogging');
-    expect(find.text('Estimated for 80.0 kg. Spread the sessions over several days.'), findsOneWidget);
-  });
-
-  testWidgets('ways to burn calories need a weight and follow the unit', (tester) async {
-    await StorageService.saveCalorieGoal(2000);
-    await StorageService.saveCalories(CalorieEntry(DateTime.now(), 2100));
-    await StorageService.setUnit(WeightUnit.lb);
-    await startApp(tester);
-    await tap(tester, find.text('Burn it off'));
-    expect(find.textContaining('Log your weight'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), 80));
-    await tap(tester, find.text('Burn it off'));
-    expect(find.text('Estimated for 176.4 lb.'), findsOneWidget);
-    expect(find.text('3.5–3.9 mph'), findsOneWidget);
-  });
-
-  testWidgets('under 18 nobody is told to burn calories', (tester) async {
-    await StorageService.saveCalorieGoal(2000);
-    await StorageService.saveCalories(CalorieEntry(DateTime.now(), 2600));
-    await StorageService.saveProfile(BodyProfile(birthDate: daysAgo(15 * 365)));
-    await startApp(tester);
-    expect(find.text('600 kcal over'), findsOneWidget);
-    expect(find.text('Burn it off'), findsNothing);
+    expect(find.text('1100 kcal left'), findsOneWidget);
+    expect(find.text('48% of goal'), findsOneWidget);
+    expect(find.text('Goal 2000 + 100 burned'), findsOneWidget);
+    await tap(tester, find.text('What to eat'));
+    expect(find.text('1100'), findsOneWidget);
+    expect(find.text('Goal 2000 + 100 burned'), findsOneWidget);
   });
 }

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 
@@ -11,6 +13,7 @@ List<PlannedReminder> _planned(
   ReminderSettings settings, {
   DateTime? now,
   Map<int, int> eaten = const {}, // by day of the month
+  Map<int, int> burned = const {},
   int? goal = 2000,
   double? weightKg = 80,
   bool weighedToday = false,
@@ -23,6 +26,10 @@ List<PlannedReminder> _planned(
         analysis: BodyAnalysis(profile: const BodyProfile(), weightKg: weightKg, now: now ?? _wednesday),
         goal: goal,
         entries: [for (final MapEntry(key: day, value: kcal) in eaten.entries) CalorieEntry(DateTime(2026, 12, day), kcal)],
+        activities: [
+          for (final MapEntry(key: day, value: kcal) in burned.entries)
+            ActivityEntry(day: DateTime(2026, 12, day), activity: running, minutes: 30, kcal: kcal),
+        ],
         now: now ?? _wednesday,
       ),
       weighedToday: weighedToday,
@@ -135,6 +142,15 @@ void main() {
           '900 kcal over your goal last week');
       expect(_planned(burn, now: sunday, eaten: {21: 1000, 27: 2300}).single.title, '300 kcal over your goal yesterday');
       expect(_planned(burn, now: sunday, eaten: {21: 2100, 27: 1500}), isEmpty);
+    });
+
+    test('is not needed for what was already burned', () {
+      expect(_planned(burn, eaten: {23: 2400}, burned: {23: 300}).single.title, '100 kcal over your goal yesterday');
+      expect(_planned(burn, eaten: {23: 2400}, burned: {23: 400}), isEmpty);
+      // before breakfast on the next day
+      final morning = DateTime(2026, 12, 24, 8);
+      expect(_planned(burn, now: morning, eaten: {23: 2400}, burned: {24: 150}).single.title, '250 kcal over your goal yesterday');
+      expect(_planned(burn, now: morning, eaten: {23: 2400}, burned: {24: 400}), isEmpty);
     });
 
     test('asks for the weight when it is missing', () {

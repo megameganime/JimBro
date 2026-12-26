@@ -103,7 +103,8 @@ class _MealsPageState extends State<MealsPage> {
   }
 
   List<Widget> _buildPlan(CaloriePlan plan) {
-    final left = plan.left!;
+    final left = plan.left!, budget = plan.budget!;
+    final goal = '${plan.goal == null ? 'Recommended' : 'Goal'} ${plan.target}';
     final meals = plan.mealsLeft;
     final selected = meals.where((entry) => entry.meal == _selected).firstOrNull ?? meals.firstOrNull;
     return [
@@ -116,11 +117,11 @@ class _MealsPageState extends State<MealsPage> {
               const SectionTitle('Today'),
               TrendValue(value: '${left.abs()}', unit: left < 0 ? 'kcal over' : 'kcal left'),
               GoalProgress(
-                value: plan.eatenToday / plan.target!,
+                value: plan.eatenToday / budget,
                 semanticLabel: 'Calories eaten today compared to the goal',
                 start: 'Eaten ${plan.eatenToday} kcal',
-                state: '${(plan.eatenToday / plan.target! * 100).round()}%',
-                end: '${plan.goal == null ? 'Recommended' : 'Goal'} ${plan.target} kcal',
+                state: '${(plan.eatenToday / budget * 100).round()}%',
+                end: plan.burnedToday == 0 ? '$goal kcal' : '$goal + ${plan.burnedToday} burned',
               ),
             ],
           ),

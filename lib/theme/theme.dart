@@ -17,6 +17,9 @@ class AppGradients {
 class AppPalette extends ThemeExtension<AppPalette> {
   final Color bg, surface, ink, ink2, muted, line, soft, track, glass, glassLine, nav, green, red, shadow;
 
+  /// Weight lifting and cardio in charts and lists. Also distinct for color-blind people.
+  final Color lifting, cardio;
+
   /// Strength of the colored shapes behind the glass panels.
   final double glow;
 
@@ -35,6 +38,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.green,
     required this.red,
     required this.shadow,
+    required this.lifting,
+    required this.cardio,
     required this.glow,
   });
 
@@ -53,6 +58,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     green: Color(0xFF0D7A4E),
     red: Color(0xFFB4262B),
     shadow: Color(0x1F10121E),
+    lifting: Color(0xFF6A48F5),
+    cardio: Color(0xFFD9480F),
     glow: 0.5,
   );
 
@@ -71,6 +78,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     green: Color(0xFF4FD69A),
     red: Color(0xFFFF8A8E),
     shadow: Color(0x59000000),
+    lifting: Color(0xFF8F75FF),
+    cardio: Color(0xFFE8702A),
     glow: 0.62,
   );
 
@@ -96,6 +105,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
       green: mix(green, other.green),
       red: mix(red, other.red),
       shadow: mix(shadow, other.shadow),
+      lifting: mix(lifting, other.lifting),
+      cardio: mix(cardio, other.cardio),
       glow: glow + (other.glow - glow) * t,
     );
   }

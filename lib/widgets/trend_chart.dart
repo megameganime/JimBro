@@ -11,6 +11,9 @@ class TrendChart extends StatelessWidget {
   final List<({DateTime date, double value})> points;
   final double? goal;
 
+  /// The goal of each point, when it isn't always the same.
+  final List<double>? goals;
+
   /// Free space above and below the line, in the unit of the values.
   final double margin;
   final int axisDecimals;
@@ -22,6 +25,7 @@ class TrendChart extends StatelessWidget {
     super.key,
     required this.points,
     required this.goal,
+    this.goals,
     required this.margin,
     required this.axisDecimals,
     required this.format,
@@ -32,25 +36,21 @@ class TrendChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final height = chartHeight(context, 200);
-    if (points.isEmpty) {
-      return SizedBox(
-        height: height / 2,
-        child: Center(child: Text('Nothing logged yet', style: TextStyle(color: p.muted))),
-      );
-    }
-    final values = [for (final point in points) point.value, ?goal];
+    if (points.isEmpty) return const EmptyChart();
+    final goals = this.goals?.toSet().length == 1 ? null : this.goals;
+    final goal = goals == null ? this.goals?.first ?? this.goal : null;
+    final values = [for (final point in points) point.value, ?goal, ...?goals];
     final labelStep = chartLabelStep(context, points.length);
 
     return SizedBox(
-      height: height,
+      height: chartHeight(context, 200),
       child: LineChart(
         LineChartData(
           minY: max(0, values.reduce(min) - margin),
           maxY: values.reduce(max) + margin,
           extraLinesData: ExtraLinesData(
             horizontalLines: [
-              if (goal case final goal?)
+              if (goal != null)
                 HorizontalLine(
                   y: goal,
                   color: p.green,
@@ -93,19 +93,39 @@ class TrendChart extends StatelessWidget {
           ),
           borderData: FlBorderData(show: false),
           lineTouchData: LineTouchData(
+            // only the values, not the goal
+            getTouchedSpotIndicator: (bar, spots) => bar.isStepLineChart
+                ? [for (final _ in spots) null]
+                : defaultTouchedIndicators(bar, spots),
             touchTooltipData: LineTouchTooltipData(
               fitInsideHorizontally: true,
               fitInsideVertically: true,
               getTooltipItems: (touched) => [
                 for (final spot in touched)
-                  LineTooltipItem(
-                    '${dateLabel(points[spot.x.round()].date)}\n${format(spot.y)}',
-                    const TextStyle(color: Colors.white),
-                  ),
+                  if (spot.bar.isStepLineChart)
+                    null
+                  else
+                    LineTooltipItem(
+                      [
+                        dateLabel(points[spot.x.round()].date),
+                        format(spot.y),
+                        if (goals != null) 'Goal ${format(goals[spot.x.round()])}',
+                      ].join('\n'),
+                      const TextStyle(color: Colors.white),
+                    ),
               ],
             ),
           ),
           lineBarsData: [
+            if (goals != null)
+              LineChartBarData(
+                spots: [for (final (i, goal) in goals.indexed) FlSpot(i.toDouble(), goal)],
+                isStepLineChart: true,
+                lineChartStepData: const LineChartStepData(stepDirection: LineChartStepData.stepDirectionMiddle),
+                color: p.green,
+                dashArray: [8, 4],
+                dotData: const FlDotData(show: false),
+              ),
             gradientChartLine(context, [for (final (i, point) in points.indexed) FlSpot(i.toDouble(), point.value)]),
           ],
         ),

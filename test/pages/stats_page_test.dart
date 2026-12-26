@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -12,7 +14,7 @@ void main() {
   setUp(useEmptyApp);
 
   Future<void> open(WidgetTester tester) async {
-    await startApp(tester, size: const Size(390, 2600));
+    await startApp(tester, size: const Size(390, 3200));
     await tap(tester, find.text('Stats'));
   }
 
@@ -37,19 +39,76 @@ void main() {
     }
 
     await choose('Gender', 'Male');
-    await choose('Activity', 'Training 3-5 days a week');
+    await choose('Daily life, without training', 'Mostly sitting');
     await choose('Lifting experience', '1-3 years');
     await tap(tester, find.text('Save'));
 
     expect((await StorageService.getWeights()).single.weight, 81);
     final profile = await StorageService.getProfile();
-    expect([profile.gender, profile.activity, profile.training], [Gender.male, ActivityLevel.moderate, TrainingLevel.intermediate]);
+    expect([profile.gender, profile.dailyLife, profile.training], [Gender.male, DailyLife.sitting, TrainingLevel.intermediate]);
     expect(find.text('25.0'), findsOneWidget);
     expect(find.text('59.9–81.0 kg'), findsOneWidget);
     expect(find.text('Body fat from your measurements'), findsOneWidget);
     expect(find.text('Keep your weight'), findsOneWidget);
     expect(find.text('Possible muscle gain per month'), findsOneWidget);
     expect(find.textContaining('Add your'), findsNothing);
+  });
+
+  testWidgets('weekly training changes how much to eat', (tester) async {
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(1), 80));
+    await StorageService.saveProfile(const BodyProfile(bodyFatPercent: 15, dailyLife: DailyLife.sitting));
+    await open(tester);
+    // 370 + 21.6 x 68 kg without fat, x 1.45
+    expect(find.text('2666 kcal'), findsOneWidget);
+    expect(find.text('Without training'), findsNothing);
+
+    await tap(tester, find.text('Add training'));
+    await tap(tester, find.text('Save'));
+    expect(find.text('Enter how often'), findsOneWidget);
+    await type(tester, field('Times per week'), '3');
+    await type(tester, field('Minutes'), '60');
+    expect(find.text('+86 kcal per day'), findsOneWidget);
+    await tap(tester, find.text('Save'));
+    expect(find.text('Weight lifting, 3 × 60 min a week'), findsOneWidget);
+
+    await tap(tester, find.text('Add training'));
+    await type(tester, field('Times per week'), '3');
+    await type(tester, field('Minutes'), '60');
+    expect(find.text('+257 kcal per day'), findsOneWidget, reason: 'the same time of running');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Without training'), findsOneWidget);
+    expect(find.text('2666 kcal'), findsOneWidget);
+    expect(find.text('3009 kcal'), findsOneWidget);
+
+    await tap(tester, find.text('Running, 3 × 60 min a week'));
+    await tap(tester, find.text('Delete'));
+    expect(find.text('2752 kcal'), findsOneWidget);
+  });
+
+  testWidgets('burned calories are shown for lifting and cardio', (tester) async {
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(60), 80));
+    await logWorkout(daysAgo(1), [anExercise('Bench', [for (var i = 0; i < 20; i++) aSet(80, 8)])]);
+    for (final days in [0, 1, 14]) {
+      await StorageService.saveActivity(ActivityEntry(day: daysAgo(days), activity: running, effort: running.usual, minutes: 30));
+    }
+    await open(tester);
+    expect(find.text('Weight lifting'), findsOneWidget);
+    expect(find.text('200 kcal in 1 h'), findsOneWidget);
+    expect(find.text('Cardio and sports'), findsOneWidget);
+    expect(find.text('600 kcal in 1 h'), findsOneWidget);
+    String label(DateTime date) => '${date.month}/${date.day}';
+    expect(find.bySemanticsLabel('Calories burned per day'), findsOneWidget);
+    expect(tester.getSemantics(find.bySemanticsLabel('Calories burned per day')).value,
+        endsWith('${label(daysAgo(2))}: 0, ${label(daysAgo(1))}: 500, ${label(daysAgo(0))}: 300'));
+    await tap(tester, find.text('Weeks'));
+    expect(find.text('900 kcal in 1 h 30 min'), findsOneWidget);
+
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Activity'));
+    await tap(tester, find.text('Running').first);
+    await tap(tester, find.text('Delete'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('600 kcal in 1 h'), findsOneWidget, reason: 'updated when coming back');
   });
 
   testWidgets('wrong numbers are refused, and cancelling changes nothing', (tester) async {
@@ -81,7 +140,7 @@ void main() {
   testWidgets('teenagers get estimates for their age', (tester) async {
     final now = DateTime.now();
     final birth = DateTime(now.year - 15, now.month, 1);
-    await StorageService.saveProfile(BodyProfile(birthDate: birth, heightCm: 170, activity: ActivityLevel.moderate));
+    await StorageService.saveProfile(BodyProfile(birthDate: birth, heightCm: 170, dailyLife: DailyLife.someWalking));
     await StorageService.upsertDatedWeight(WeightEntry(now, 60));
     await open(tester);
     expect(find.text('20.8'), findsOneWidget);
@@ -89,7 +148,7 @@ void main() {
     expect(find.text('Compared with your age'), findsNothing);
 
     await StorageService.saveProfile(
-        BodyProfile(birthDate: birth, gender: Gender.female, heightCm: 170, waistCm: 70, activity: ActivityLevel.moderate));
+        BodyProfile(birthDate: birth, gender: Gender.female, heightCm: 170, waistCm: 70, dailyLife: DailyLife.someWalking));
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tap(tester, find.text('Stats'));

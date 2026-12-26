@@ -4,12 +4,13 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/calorie_stats.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/calorie_goal_dialog.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
-/// Card with the calories eaten per day or week, and the daily goal.
+/// Card with the calories eaten per day or week, compared with the daily goal and what was burned.
 class CaloriesChart extends StatefulWidget {
   const CaloriesChart({super.key});
 
@@ -38,10 +39,12 @@ class CaloriesChartState extends State<CaloriesChart> {
   Widget build(BuildContext context) {
     final plan = _plan;
     if (plan == null) return const Center(child: CircularProgressIndicator());
-    final today = plan.eatenToday;
+    final today = plan.eatenToday, burnedToday = plan.burnedToday;
     final goal = plan.goal;
-    final shown = _weekly ? weeklyAverages(plan.entries) : lastDays(plan.entries);
-    final canBurn = plan.overOn(plan.now) > 0 || plan.overInWeekOf(plan.now) > 0;
+    List<CalorieEntry> summarize(Iterable<CalorieEntry> days) =>
+        _weekly ? weeklyAverages(days.toList()) : lastDays(days.toList());
+    final eaten = summarize(plan.entries);
+    final burned = summarize(plan.entries.map((entry) => CalorieEntry(entry.date, plan.burnedOn(entry.date))));
 
     return GlassCard(
       child: Column(
@@ -56,21 +59,19 @@ class CaloriesChartState extends State<CaloriesChart> {
           ),
           TrendValue(value: '$today', unit: 'kcal today'),
           if (goal != null)
-            GoalProgress(
-              value: today / goal,
-              semanticLabel: 'Calories eaten today compared to the goal',
-              start: '${(today / goal * 100).round()}% of goal',
-              state: today <= goal ? '${_format(goal - today)} left' : '${_format(today - goal)} over',
-              end: 'Goal ${_format(goal)}',
-            ),
+            _buildProgress(eaten: today, goal: goal, burned: burnedToday)
+          else if (burnedToday > 0)
+            Text('Burned ${_format(burnedToday)}', style: TextStyle(color: context.palette.ink2)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 4,
             children: [
-              if (goal == null || today < goal)
-                _buildLink(Icons.restaurant, 'What to eat', '/meals'),
-              if (canBurn) _buildLink(Icons.local_fire_department, 'Burn it off', '/burn'),
+              if (goal == null || today < goal + burnedToday) _buildLink(Icons.restaurant, 'What to eat', '/meals'),
+              if (plan.toBurn.isEmpty)
+                _buildLink(Icons.directions_run, 'Activity', '/activity')
+              else
+                _buildLink(Icons.local_fire_department, 'Burn it off', '/activity'),
             ],
           ),
           const SizedBox(height: 12),
@@ -86,14 +87,26 @@ class CaloriesChartState extends State<CaloriesChart> {
           ),
           const SizedBox(height: 16),
           TrendChart(
-            points: [for (final entry in shown) (date: entry.date, value: entry.kcal.toDouble())],
+            points: [for (final entry in eaten) (date: entry.date, value: entry.kcal.toDouble())],
             goal: goal?.toDouble(),
+            goals: goal == null ? null : [for (final entry in burned) (goal + entry.kcal).toDouble()],
             margin: 200,
             axisDecimals: 0,
             format: _format,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildProgress({required int eaten, required int goal, required int burned}) {
+    final left = goal + burned - eaten;
+    return GoalProgress(
+      value: eaten / (goal + burned),
+      semanticLabel: 'Calories eaten today compared to the goal',
+      start: '${(eaten / (goal + burned) * 100).round()}% of goal',
+      state: left >= 0 ? '${_format(left)} left' : '${_format(-left)} over',
+      end: burned == 0 ? 'Goal ${_format(goal)}' : 'Goal $goal + $burned burned',
     );
   }
 

@@ -265,6 +265,25 @@ class DayTile extends StatelessWidget {
   }
 }
 
+/// Two fields next to each other, or below each other when there is little room.
+class FieldPair extends StatelessWidget {
+  final Widget first;
+  final Widget second;
+
+  const FieldPair(this.first, this.second, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(340);
+    return stacked
+        ? Column(children: [first, const SizedBox(height: 10), second])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: first), const SizedBox(width: 10), Expanded(child: second)],
+          );
+  }
+}
+
 /// Height for a chart that is [normal] on a regular phone or larger screen, less on short ones.
 double chartHeight(BuildContext context, double normal) =>
     min(normal, max(150, MediaQuery.sizeOf(context).height * normal / 760));
@@ -427,6 +446,17 @@ LineChartBarData gradientChartLine(BuildContext context, List<FlSpot> spots) {
 FlGridData chartGrid(BuildContext context, {double? interval}) {
   final line = FlLine(color: context.palette.track, strokeWidth: 1);
   return FlGridData(drawVerticalLine: false, horizontalInterval: interval, getDrawingHorizontalLine: (_) => line);
+}
+
+/// Shown instead of a chart without data.
+class EmptyChart extends StatelessWidget {
+  const EmptyChart({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: chartHeight(context, 200) / 2,
+        child: Center(child: Text('Nothing logged yet', style: TextStyle(color: context.palette.muted))),
+      );
 }
 
 /// Axis label. Grows only a little with the system text size, because the space around a

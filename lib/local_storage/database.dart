@@ -70,7 +70,7 @@ class Profiles extends Table {
   RealColumn get armCm => real().nullable()();
   RealColumn get thighCm => real().nullable()();
   RealColumn get bodyFatPercent => real().nullable()();
-  TextColumn get activity => text().nullable()();
+  TextColumn get dailyLife => text().nullable()();
   TextColumn get training => text().nullable()();
 
   @override
@@ -156,6 +156,31 @@ class WorkoutSets extends Table {
   Set<Column> get primaryKey => {workoutExerciseId, position};
 }
 
+/// Activities the user logged. One with a [workoutId] replaces the estimate for that workout.
+@DataClassName('ActivityRow')
+@TableIndex(name: 'activities_by_day', columns: {#day})
+class Activities extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get workoutId => text().nullable().unique().references(Workouts, #id, onDelete: KeyAction.cascade)();
+  TextColumn get day => text()();
+  TextColumn get activity => text()();
+  // how hard it was, or null when only the calories are known
+  RealColumn get met => real().nullable()();
+  IntColumn get minutes => integer()();
+  // null when they are estimated
+  IntColumn get kcal => integer().nullable()();
+}
+
+/// What the user does in a usual week.
+@DataClassName('TrainingRow')
+class TrainingWeek extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activity => text()();
+  RealColumn get met => real()();
+  IntColumn get timesPerWeek => integer()();
+  IntColumn get minutes => integer()();
+}
+
 @DriftDatabase(tables: [
   Settings,
   Weights,
@@ -168,6 +193,8 @@ class WorkoutSets extends Table {
   Calories,
   Profiles,
   MealTimes,
+  Activities,
+  TrainingWeek,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -184,7 +211,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   // keeps sub-second precision
   @override
@@ -219,6 +246,17 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(mealTimes);
             await m.addColumn(settings, settings.mealReminders);
             await m.addColumn(settings, settings.burnReminderMinutes);
+          }
+          if (from < 5) {
+            await m.createTable(activities);
+            await m.createIndex(activitiesByDay);
+            await m.createTable(trainingWeek);
+            // was about daily life and training together
+            if (from >= 3) {
+              await m.renameColumn(profiles, 'activity', profiles.dailyLife);
+              await customStatement("UPDATE profiles SET daily_life = CASE daily_life "
+                  "WHEN 'low' THEN 'sitting' WHEN 'veryHigh' THEN 'physicalWork' END");
+            }
           }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),

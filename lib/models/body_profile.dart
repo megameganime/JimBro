@@ -8,15 +8,16 @@ enum Gender {
   final String label;
 }
 
-/// How active someone is, with the usual factor on top of the calories burned at rest.
-enum ActivityLevel {
-  low('Mostly sitting', 1.2),
-  light('Training 1-3 days a week', 1.375),
-  moderate('Training 3-5 days a week', 1.55),
-  high('Training 6-7 days a week', 1.725),
-  veryHigh('Hard training and a physical job', 1.9);
+/// What someone does all day, not counting training. [factor] is how much more they burn than at
+/// rest: the middle of what was measured for people who live like that.
+/// https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM
+enum DailyLife {
+  sitting('Mostly sitting', 1.45),
+  someWalking('Sitting and some walking', 1.65),
+  standing('Mostly standing or walking', 1.85),
+  physicalWork('Hard physical work', 2.2);
 
-  const ActivityLevel(this.label, this.factor);
+  const DailyLife(this.label, this.factor);
 
   final String label;
   final double factor;
@@ -48,7 +49,7 @@ class BodyProfile {
   final double? armCm;
   final double? thighCm;
   final double? bodyFatPercent;
-  final ActivityLevel? activity;
+  final DailyLife? dailyLife;
   final TrainingLevel? training;
 
   const BodyProfile({
@@ -62,7 +63,7 @@ class BodyProfile {
     this.armCm,
     this.thighCm,
     this.bodyFatPercent,
-    this.activity,
+    this.dailyLife,
     this.training,
   });
 
@@ -77,7 +78,7 @@ class BodyProfile {
         armCm,
         thighCm,
         bodyFatPercent,
-        activity,
+        dailyLife,
         training,
       ].every((value) => value == null);
 

@@ -104,15 +104,15 @@ class GrowthChart {
   ];
 }
 
-/// Calories per day that someone from 5 to 18 needs to stay active and keep growing, from the
-/// Dietary Reference Intakes for Energy (2023) of the U.S. National Academies.
+/// Calories per day that someone from 5 to 18 needs to live like that and keep growing, without
+/// training, from the Dietary Reference Intakes for Energy (2023) of the U.S. National Academies.
 /// https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html
 double youthCalories({
   required Gender gender,
   required double age,
   required double heightCm,
   required double weightKg,
-  required ActivityLevel activity,
+  required DailyLife dailyLife,
 }) {
   double boy(_Movement movement) {
     final (base, height, weight) = switch (movement) {
@@ -142,16 +142,13 @@ double youthCalories({
         Gender.other => (boy(movement) + girl(movement)) / 2,
       };
 
-  return switch (activity) {
-    ActivityLevel.low => at(_Movement.inactive),
-    // less than the half hour a day of "low active"
-    ActivityLevel.light => (at(_Movement.inactive) + at(_Movement.lowActive)) / 2,
-    ActivityLevel.moderate => at(_Movement.lowActive),
-    ActivityLevel.high => at(_Movement.active),
-    ActivityLevel.veryHigh => at(_Movement.veryActive),
-  };
+  return at(switch (dailyLife) {
+    DailyLife.sitting => _Movement.inactive,
+    DailyLife.someWalking => _Movement.lowActive,
+    DailyLife.standing => _Movement.active,
+    DailyLife.physicalWork => _Movement.veryActive,
+  });
 }
 
-/// The activity levels the equations were made for: on top of daily life, "low active" is at
-/// least half an hour of exercise a day, "active" an hour and "very active" two hours.
+/// The activity levels the equations were made for.
 enum _Movement { inactive, lowActive, active, veryActive }

@@ -1,18 +1,28 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 
 void main() {
   final now = DateTime(2026, 12, 26);
   final adult = DateTime(1996, 5, 1); // 30 years old
 
-  BodyAnalysis analyse(BodyProfile profile, {double? weight, double? goal, Map<int, double> daysAgo = const {}}) => BodyAnalysis(
+  BodyAnalysis analyse(
+    BodyProfile profile, {
+    double? weight,
+    double? goal,
+    Map<int, double> daysAgo = const {},
+    List<TrainingEntry> training = const [],
+  }) =>
+      BodyAnalysis(
         profile: profile,
         weightKg: weight,
         goalKg: goal,
         history: [
           for (final MapEntry(key: days, value: kg) in daysAgo.entries) (day: DateTime(now.year, now.month, now.day - days), weightKg: kg),
         ],
+        trainingWeek: training,
         now: now,
       );
 
@@ -57,19 +67,45 @@ void main() {
   });
 
   test('calories use Mifflin-St Jeor, or Katch-McArdle with body fat', () {
-    final mifflin = analyse(BodyProfile(birthDate: adult, gender: Gender.male, heightCm: 180, activity: ActivityLevel.moderate), weight: 80);
+    final mifflin = analyse(BodyProfile(birthDate: adult, gender: Gender.male, heightCm: 180, dailyLife: DailyLife.someWalking), weight: 80);
     expect(mifflin.restingCalories, 10 * 80 + 6.25 * 180 - 5 * 30 + 5);
-    expect(mifflin.maintenanceCalories, closeTo(1780 * 1.55, 0.01));
-    final katch = analyse(const BodyProfile(bodyFatPercent: 15, activity: ActivityLevel.low), weight: 80);
+    expect(mifflin.maintenanceCalories, closeTo(1780 * 1.65, 0.01));
+    final katch = analyse(const BodyProfile(bodyFatPercent: 15, dailyLife: DailyLife.sitting), weight: 80);
     expect(katch.restingCalories, closeTo(370 + 21.6 * 68, 0.01));
   });
 
   test('losing weight means eating less, gaining means eating more, but never less than at rest', () {
-    final result = analyse(BodyProfile(birthDate: adult, gender: Gender.male, heightCm: 180, activity: ActivityLevel.moderate), weight: 80);
+    final result = analyse(BodyProfile(birthDate: adult, gender: Gender.male, heightCm: 180, dailyLife: DailyLife.someWalking), weight: 80);
     expect(result.lossCalories!.max, lessThan(result.maintenanceCalories!));
     expect(result.gainCalories!.min, greaterThan(result.maintenanceCalories!));
-    final sitting = analyse(BodyProfile(birthDate: adult, gender: Gender.female, heightCm: 160, activity: ActivityLevel.low), weight: 70);
+    final sitting = analyse(BodyProfile(birthDate: adult, gender: Gender.female, heightCm: 160, dailyLife: DailyLife.sitting), weight: 70);
     expect(sitting.lossCalories!.min, sitting.restingCalories);
+  });
+
+  group('weekly training', () {
+    final man = BodyProfile(birthDate: adult, gender: Gender.male, heightCm: 180, dailyLife: DailyLife.sitting);
+    final lifting = TrainingEntry(activity: weightLifting, effort: weightLifting.usual!, timesPerWeek: 3, minutes: 60);
+    final jogging = TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30);
+
+    test('is averaged over the week, and an hour of running counts like three of lifting', () {
+      final result = analyse(man, weight: 80, training: [lifting, jogging]);
+      expect(result.perDay(lifting), closeTo(3 * 200 / 7, 0.01));
+      expect(result.perDay(jogging), closeTo(2 * 300 / 7, 0.01));
+      expect(result.restDayCalories, closeTo(1780 * 1.45, 0.01));
+      expect(result.maintenanceCalories, closeTo(1780 * 1.45 + 1200 / 7, 0.01));
+    });
+
+    test('comes on top of losing and gaining weight, but not of the recommended goal', () {
+      for (final goal in [70.0, 80.0, 90.0]) {
+        final without = analyse(man, weight: 80, goal: goal);
+        final result = analyse(man, weight: 80, goal: goal, training: [lifting, jogging]);
+        expect(result.lossCalories!.min, closeTo(without.lossCalories!.min + 1200 / 7, 0.01));
+        expect(result.gainCalories!.max, closeTo(without.gainCalories!.max + 1200 / 7, 0.01));
+        expect(result.recommendedCalories, without.recommendedCalories);
+      }
+    });
+
+    test('needs a weight', () => expect(analyse(man, training: [lifting]).perDay(lifting), isNull));
   });
 
   test('losing weight is not suggested to someone who is underweight', () {
@@ -88,7 +124,7 @@ void main() {
             neckCm: 36,
             waistCm: 77,
             bodyFatPercent: bodyFat,
-            activity: ActivityLevel.moderate,
+            dailyLife: DailyLife.someWalking,
             training: TrainingLevel.beginner,
           ),
           weight: weight,

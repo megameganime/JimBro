@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/dishes.dart';
-import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 
@@ -46,22 +45,7 @@ void main() {
     expect(dish.scaled(0.1).describe(WeightUnit.lb), '1 egg, 0.7 oz cooked rice');
   });
 
-  test('burning calories takes longer for lighter people and easier activities', () {
-    // (8.5 - 1) kcal per kilogram and hour more than at rest
-    expect(jogging.minutesFor(300, weightKg: 80), 30);
-    expect(jogging.minutesFor(300, weightKg: 60), 40);
-    expect(briskWalking.minutesFor(300, weightKg: 80), greaterThan(jogging.minutesFor(300, weightKg: 80)));
-  });
-
   test('more than an hour is split', () {
     expect([20, 60, 61, 200].map(formatSessions), ['20 min', '60 min', '2 × 31 min', '4 × 50 min']);
-  });
-
-  test('the pace is in the unit of the user', () {
-    expect(briskWalking.pace(LengthUnit.cm), '5.6–6.3 km/h');
-    expect(briskWalking.pace(LengthUnit.inch), '3.5–3.9 mph');
-    for (final activity in activities) {
-      expect(activity.pace(LengthUnit.cm), isNotEmpty);
-    }
   });
 }

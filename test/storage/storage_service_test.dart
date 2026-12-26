@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
@@ -14,6 +16,8 @@ import '../helpers.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(useEmptyApp);
+
+  Future<List<ActivityEntry>> activities() async => (await StorageService.getCaloriePlan()).activities;
 
   test('settings start with defaults and are kept', () async {
     expect(await StorageService.getDarkMode(), isTrue);
@@ -64,12 +68,12 @@ void main() {
       birthDate: DateTime(1998, 3, 9),
       gender: Gender.female,
       heightCm: 168.5,
-      activity: ActivityLevel.high,
+      dailyLife: DailyLife.standing,
       training: TrainingLevel.advanced,
     ));
     var profile = await StorageService.getProfile();
     expect(profile.birthDate, DateTime(1998, 3, 9));
-    expect([profile.gender, profile.activity, profile.training], [Gender.female, ActivityLevel.high, TrainingLevel.advanced]);
+    expect([profile.gender, profile.dailyLife, profile.training], [Gender.female, DailyLife.standing, TrainingLevel.advanced]);
     expect([profile.heightCm, profile.waistCm], [168.5, null]);
 
     await StorageService.saveProfile(const BodyProfile(waistCm: 71));
@@ -180,6 +184,91 @@ void main() {
     expect(await StorageService.getCustomExercises(), isEmpty);
   });
 
+  group('activities', () {
+    ActivityEntry run(DateTime day, {int? id, int minutes = 30, int? kcal, Effort? effort}) => ActivityEntry(
+        id: id, day: day, activity: running, effort: effort ?? running.usual, minutes: minutes, kcal: kcal, isMeasured: kcal != null);
+
+    test('are sorted by day, and can be changed and deleted', () async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(9), 80));
+      await StorageService.saveActivity(run(daysAgo(0)));
+      await StorageService.saveActivity(run(daysAgo(2), minutes: 20, effort: running.efforts.last));
+      expect((await activities()).map((entry) => entry.kcal), [288, 300], reason: '10.8 x 80 kg / 3 and 7.5 x 80 kg / 2');
+      final first = (await activities()).first;
+      expect([first.activity, first.effort, first.isMeasured], [running, running.efforts.last, false]);
+
+      await StorageService.saveActivity(run(daysAgo(0), id: first.id, minutes: 60));
+      expect((await activities()).map((entry) => entry.kcal), [300, 600]);
+      await StorageService.deleteActivity(first.id!);
+      expect((await activities()).single.kcal, 300);
+    });
+
+    test('follow the weight, unless the calories were entered', () async {
+      await StorageService.saveActivity(run(daysAgo(0)));
+      await StorageService.saveActivity(run(daysAgo(0), kcal: 345));
+      await StorageService.saveActivity(ActivityEntry(day: daysAgo(0), activity: otherActivity, minutes: 40, kcal: 120, isMeasured: true));
+      expect((await activities()).map((entry) => entry.kcal), [null, 345, 120]);
+      expect((await StorageService.getCaloriePlan()).burnedToday, 465);
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 80));
+      expect((await activities()).map((entry) => entry.kcal), [300, 345, 120]);
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 100));
+      expect((await activities()).map((entry) => entry.kcal), [375, 345, 120]);
+    });
+
+    test('include workouts, by the sets that were done', () async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(9), 80));
+      await logWorkout(daysAgo(3), [anExercise('Bench', [])]);
+      await logWorkout(daysAgo(2), [
+        anExercise('Bench', [for (var i = 0; i < 6; i++) aSet(80, 8), aSet(80, 0)]),
+        anExercise('Dips', [for (var i = 0; i < 4; i++) aSet(0, 12)]),
+      ]);
+      // 165 seconds and 0 seconds, which counts like no time
+      await logWorkout(daysAgo(1), [anExercise('Plank', [aSet(0, 0, 165), aSet(0, 1, 0)])]);
+      final [long, short] = await activities();
+      expect([long.activity, long.minutes, long.kcal], [weightLifting, 30, 100]);
+      expect([short.minutes, short.kcal], [8, 27]);
+      expect([long.id, long.workoutId], [null, isNotNull]);
+    });
+
+    test('correct the estimate of a workout until they are deleted', () async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(9), 80));
+      final day = daysAgo(1), bench = anExercise('Bench', [aSet(80, 8), aSet(80, 8)]);
+      await logWorkout(day, [bench], id: 'w');
+      final estimate = (await activities()).single;
+      expect([estimate.minutes, estimate.kcal], [6, 20]);
+
+      await StorageService.saveActivity(ActivityEntry(
+          day: estimate.day, activity: weightLifting, effort: weightLifting.efforts.last, minutes: 60, workoutId: 'w'));
+      await logWorkout(day, [bench, bench], id: 'w'); // saved again with more sets
+      final corrected = (await activities()).single;
+      expect([corrected.minutes, corrected.kcal, corrected.workoutId], [60, 400, 'w']);
+
+      await StorageService.deleteActivity(corrected.id!);
+      expect((await activities()).single.minutes, 12);
+    });
+
+    test('disappear together with their workout', () async {
+      await logWorkout(daysAgo(1), [anExercise('Bench', [aSet(80, 8)])], id: 'w');
+      await StorageService.saveActivity(ActivityEntry(
+          day: daysAgo(1), activity: weightLifting, minutes: 60, kcal: 250, isMeasured: true, workoutId: 'w'));
+      expect((await activities()).single.kcal, 250);
+      await StorageService.deleteWorkoutInstance('w');
+      expect(await activities(), isEmpty);
+    });
+  });
+
+  test('weekly training can be saved, changed and deleted', () async {
+    Future<List<TrainingEntry>> week() async => (await StorageService.getBodyAnalysis()).trainingWeek;
+    await StorageService.saveTraining(TrainingEntry(activity: weightLifting, effort: weightLifting.usual!, timesPerWeek: 3, minutes: 60));
+    await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
+    final [lifting, jogging] = await week();
+    expect([lifting.activity, lifting.effort, lifting.timesPerWeek, lifting.minutes], [weightLifting, weightLifting.usual, 3, 60]);
+    await StorageService.saveTraining(
+        TrainingEntry(id: jogging.id, activity: cycling, effort: cycling.efforts.first, timesPerWeek: 1, minutes: 90));
+    expect((await week()).map((entry) => entry.activity), [weightLifting, cycling]);
+    await StorageService.deleteTraining(lifting.id!);
+    expect((await week()).single.minutes, 90);
+  });
+
   test('clearing removes everything and restores the defaults', () async {
     await savePushTemplate();
     await logWorkout(daysAgo(0), [anExercise('Bench', [aSet(80, 5)])]);
@@ -188,7 +277,11 @@ void main() {
     await StorageService.saveProfile(const BodyProfile(heightCm: 180));
     await StorageService.saveReminders(const ReminderSettings(weighIn: 480));
     await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
+    await StorageService.saveActivity(ActivityEntry(day: daysAgo(0), activity: running, effort: running.usual, minutes: 30));
+    await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
     await StorageService.clearAll();
+    expect(await activities(), isEmpty);
+    expect((await StorageService.getBodyAnalysis()).trainingWeek, isEmpty);
     expect(await StorageService.getWorkoutDays(), isEmpty);
     expect(await StorageService.getWorkoutTemplates(), isEmpty);
     expect(await StorageService.getWeights(), isEmpty);

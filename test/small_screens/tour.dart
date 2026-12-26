@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -55,7 +57,7 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
     hipsCm: 102,
     armCm: 38,
     thighCm: 60,
-    activity: ActivityLevel.moderate,
+    dailyLife: DailyLife.someWalking,
     training: TrainingLevel.beginner,
   ));
   await savePushTemplate();
@@ -72,6 +74,12 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
     anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35)]),
     anExercise('Dips', []),
   ]);
+  for (final (days, activity) in [(0, rowing), (2, findActivity('cross_country_skiing')), (9, running), (20, cycling)]) {
+    await StorageService.saveActivity(ActivityEntry(day: daysAgo(days), activity: activity, effort: activity.usual, minutes: 95));
+  }
+  await StorageService.saveTraining(TrainingEntry(activity: weightLifting, effort: weightLifting.usual!, timesPerWeek: 3, minutes: 75));
+  await StorageService.saveTraining(
+      TrainingEntry(activity: findActivity('body_weight'), effort: findActivity('body_weight').efforts.last, timesPerWeek: 2, minutes: 45));
   await StorageService.setUnit(unit);
 }
 
@@ -137,6 +145,13 @@ class _Tour {
     await tester.pumpAndSettle();
   }
 
+  /// Scrolls down the page until [finder] is near the top. What is further down doesn't exist before.
+  Future<void> scrollTo(Finder finder) async {
+    await tester.scrollUntilVisible(finder, 150, scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.15);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> back() async {
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -168,12 +183,28 @@ class _Tour {
     await step('meals-end', () => scroll(3000));
     await back();
     await StorageService.saveCalories(CalorieEntry(daysAgo(0), 5000));
-    await step('burn', () async {
+    await StorageService.saveCalories(CalorieEntry(daysAgo(1), 4000));
+    await step('activity', () async {
       // the page reads the new calories when it opens
-      Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/burn');
+      Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/activity');
       await tester.pumpAndSettle();
     });
-    await step('burn-end', () => scroll(3000));
+    await step('activity-middle', () => scroll(500));
+    await step('activity-end', () => scroll(5000));
+    await scroll(-6000);
+    await step('log-activity', () => press(find.text('Log activity')));
+    await step('log-activity-mistakes', () => press(find.text('Save')));
+    await step('log-activity-suggestions', () => tester.enterText(field('Minutes'), '4'));
+    await keyboard();
+    await closeSuggestions();
+    await step('activities', () => press(find.byType(DropdownButtonFormField<Activity>)));
+    await step('activity-picked', () => tester.tap(find.text('Rowing machine').last));
+    await cancel();
+    await step('edit-workout-time', () => press(find.text('Weight lifting').first));
+    await type(tester, field('Minutes'), '70');
+    await press(find.text('Save'));
+    await step('workout-time-changed', () => press(find.text('Weight lifting').first));
+    await cancel();
     await back();
     await step('home-over', () => scroll(-3000));
   }
@@ -257,9 +288,23 @@ class _Tour {
 
   Future<void> _stats() async {
     await step('stats', () => press(find.text('Stats')));
-    await step('stats-middle', () => scroll(500));
+    await step('stats-activity', () => scrollTo(find.text('Calories burned')));
+    await step('stats-activity-weeks', () => press(find.text('Weeks')));
+    await step('stats-calories', () => scrollTo(find.text('Calories per day')));
+    await scrollTo(find.text('Add training'));
+    await step('add-training', () => press(find.text('Add training')));
+    await step('add-training-filled', () async {
+      await tester.enterText(field('Times per week'), '3');
+      await tester.enterText(field('Minutes'), '45');
+    });
+    await keyboard();
+    await cancel();
+    await scroll(-6000);
+    await scrollTo(find.textContaining('Weight lifting, 3 ×'));
+    await step('edit-training', () => press(find.textContaining('Weight lifting, 3 ×')));
+    await cancel();
     await step('stats-end', () => scroll(3000));
-    await scroll(-5000);
+    await scroll(-6000);
     await step('body-details', () => press(find.text('Edit details')));
     await step('body-details-mistakes', () async {
       await tester.enterText(find.widgetWithText(TextField, 'Body fat (%)'), '99');
@@ -277,7 +322,7 @@ class _Tour {
       gender: Gender.female,
       heightCm: 170,
       waistCm: 70,
-      activity: ActivityLevel.moderate,
+      dailyLife: DailyLife.someWalking,
     ));
     await step('stats-under-18', () => press(find.text('Stats')));
     await step('stats-under-18-middle', () => scroll(400));

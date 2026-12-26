@@ -1,10 +1,24 @@
 import 'dart:math';
 
 import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 
-/// Compares what was eaten with the goal, and divides what is left over the meals of the day.
+/// When too much was eaten.
+enum BurnPeriod {
+  today('Today'),
+  yesterday('Yesterday'),
+  thisWeek('This week'),
+  lastWeek('Last week');
+
+  const BurnPeriod(this.label);
+
+  final String label;
+}
+
+/// Compares what was eaten and burned with the goal, and divides what is left over the meals of
+/// the day.
 class CaloriePlan {
   final BodyAnalysis analysis;
 
@@ -14,6 +28,9 @@ class CaloriePlan {
   /// All logged days, oldest first.
   final List<CalorieEntry> entries;
 
+  /// Everything that burned calories, logged workouts included.
+  final List<ActivityEntry> activities;
+
   /// The meals of a day, by time.
   final List<MealTime> meals;
   final DateTime now;
@@ -22,45 +39,81 @@ class CaloriePlan {
     required this.analysis,
     this.goal,
     this.entries = const [],
+    this.activities = const [],
     this.meals = MealTime.recommended,
     required this.now,
   });
 
+  /// The same plan at another time.
+  CaloriePlan at(DateTime now) =>
+      CaloriePlan(analysis: analysis, goal: goal, entries: entries, activities: activities, meals: meals, now: now);
+
   /// Going over the goal by less than this isn't worth mentioning.
   static const _margin = 50;
 
-  /// Calories to eat per day: the goal, or what is recommended without one.
+  /// Calories to eat on a day without activity: the goal, or what is recommended without one.
   late final int? target = goal ?? analysis.recommendedCalories;
 
-  late final int eatenToday = eatenOn(now);
+  /// Calories to eat today: the target and what was burned on top.
+  late final int? budget = target == null ? null : target! + burnedToday;
 
-  /// Calories left today, negative when more than the target was eaten.
-  late final int? left = target == null ? null : target! - eatenToday;
+  late final int eatenToday = eatenOn(now);
+  late final int burnedToday = burnedOn(now);
+
+  /// Calories left today, negative when more than the budget was eaten.
+  late final int? left = budget == null ? null : budget! - eatenToday;
 
   int eatenOn(DateTime day) => entries.where((entry) => _isSameDay(entry.date, day)).firstOrNull?.kcal ?? 0;
+
+  int burnedOn(DateTime day) => activities
+      .where((activity) => _isSameDay(activity.day, day))
+      .fold(0, (sum, activity) => sum + (activity.kcal ?? 0));
 
   /// False for people who are still growing or underweight. They shouldn't make up for
   /// eating more.
   late final bool canBurn = !analysis.isMinor && analysis.bmiCategory != 'Underweight';
 
-  /// Calories eaten above the goal on [day].
-  int overOn(DateTime day) => goal == null || !canBurn ? 0 : _worthIt(eatenOn(day) - goal!);
+  /// Calories eaten above the goal on [day] that weren't burned that day.
+  int overOn(DateTime day) => goal == null || !canBurn ? 0 : _worthIt(eatenOn(day) - goal! - burnedOn(day));
 
-  /// Calories eaten above the goal in the week of [day], from Monday up to that day. Logged
-  /// days below the goal make up for others. Today only does if [todayIsOver].
-  int overInWeekOf(DateTime day, {bool todayIsOver = false}) {
+  /// Calories eaten above the goal and not burned in the week of [day], from Monday up to that day.
+  /// Days below the goal make up for others if food was logged, except for today, which isn't over.
+  int overInWeekOf(DateTime day) {
     final goal = this.goal;
     if (goal == null || !canBurn) return 0;
-    final last = DateTime(day.year, day.month, day.day);
-    final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
     var over = 0;
-    for (final entry in entries) {
-      final date = DateTime(entry.date.year, entry.date.month, entry.date.day);
-      if (date.isBefore(monday) || date.isAfter(last)) continue;
-      over += _isSameDay(date, now) && !todayIsOver ? max(0, entry.kcal - goal) : entry.kcal - goal;
+    for (var weekday = DateTime.monday; weekday <= day.weekday; weekday++) {
+      final date = DateTime(day.year, day.month, day.day - day.weekday + weekday);
+      final eaten = eatenOn(date);
+      final balance = eaten == 0 ? 0 : eaten - goal;
+      over += (_isSameDay(date, now) ? max(0, balance) : balance) - burnedOn(date);
     }
     return _worthIt(over);
   }
+
+  /// What is still worth burning. On Mondays, that includes the whole last week. Calories burned
+  /// today count for the days before once they made up for what was eaten today.
+  late final List<({BurnPeriod period, int kcal})> toBurn = () {
+    final goal = this.goal;
+    if (goal == null || !canBurn) return const <({BurnPeriod period, int kcal})>[];
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final overToday = max(0, eatenToday - goal);
+    final spare = max(0, burnedToday - overToday);
+    final periods = [
+      (period: BurnPeriod.today, kcal: overOn(now)),
+      (period: BurnPeriod.yesterday, kcal: _worthIt(overOn(yesterday) - spare)),
+      if (now.weekday == DateTime.monday)
+        (period: BurnPeriod.lastWeek, kcal: _worthIt(overInWeekOf(yesterday) - spare))
+      else
+        (period: BurnPeriod.thisWeek, kcal: overInWeekOf(now)),
+    ];
+    // a week with just one day over the goal is no news
+    final amounts = {0};
+    return [
+      for (final entry in periods)
+        if (amounts.add(entry.kcal)) entry,
+    ];
+  }();
 
   static int _worthIt(int over) => over < _margin ? 0 : over;
 
@@ -73,8 +126,8 @@ class CaloriePlan {
 
   /// The meals that are still ahead today, with what is left divided over them.
   late final List<({MealTime meal, int kcal})> mealsLeft = () {
-    final target = this.target, left = this.left;
-    if (target == null || left == null || left < _margin) return const <({MealTime meal, int kcal})>[];
+    final budget = this.budget, left = this.left;
+    if (budget == null || left == null || left < _margin) return const <({MealTime meal, int kcal})>[];
     final minutes = now.hour * 60 + now.minute;
     var ahead = <MealTime>[];
     var plannedBefore = 0;
@@ -86,14 +139,14 @@ class CaloriePlan {
       if (!isEaten && meal.minutes > minutes - 60) ahead.add(meal);
       plannedBefore += planned;
     }
-    if (ahead.isEmpty) ahead = [MealTime(left < target * 0.2 ? MealKind.snack : MealKind.dinner, minutes)];
+    if (ahead.isEmpty) ahead = [MealTime(left < budget * 0.2 ? MealKind.snack : MealKind.dinner, minutes)];
     final shares = ahead.fold(0, (sum, meal) => sum + meal.kind.share);
     return [
       for (final meal in ahead)
         (
           meal: meal,
           // when little was logged so far, the rest isn't meant for a single huge meal
-          kcal: _round(min(left * meal.kind.share / shares, target * meal.kind.share / 100 * 1.5)),
+          kcal: _round(min(left * meal.kind.share / shares, budget * meal.kind.share / 100 * 1.5)),
         ),
     ];
   }();

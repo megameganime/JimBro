@@ -66,7 +66,7 @@ class _NumberField {
 class _ProfileFormState extends State<_ProfileForm> {
   late DateTime? _birthDate = widget.profile.birthDate;
   late Gender? _gender = widget.profile.gender;
-  late ActivityLevel? _activity = widget.profile.activity;
+  late DailyLife? _dailyLife = widget.profile.dailyLife;
   late TrainingLevel? _training = widget.profile.training;
 
   late final _weight = _NumberField('Weight (${widget.unit.label})', widget.weightKg,
@@ -128,7 +128,7 @@ class _ProfileFormState extends State<_ProfileForm> {
       armCm: _arm.value,
       thighCm: _thigh.value,
       bodyFatPercent: _bodyFat.value,
-      activity: _activity,
+      dailyLife: _dailyLife,
       training: _training,
     ));
     await Reminders.instance.update();
@@ -140,17 +140,6 @@ class _ProfileFormState extends State<_ProfileForm> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: field.label, errorText: field.error, errorMaxLines: 2),
       );
-
-  /// Two fields next to each other, or below each other when there is little room.
-  Widget _pair(Widget first, Widget second) {
-    final stacked = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(340);
-    return stacked
-        ? Column(children: [first, const SizedBox(height: 10), second])
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Expanded(child: first), const SizedBox(width: 10), Expanded(child: second)],
-          );
-  }
 
   Widget _choice<T>(String label, T? value, Map<T, String> options, ValueChanged<T?> onChanged) => DropdownButtonFormField<T?>(
         isExpanded: true,
@@ -190,19 +179,19 @@ class _ProfileFormState extends State<_ProfileForm> {
           ),
           _choice('Gender', _gender, {for (final gender in Gender.values) gender: gender.label}, (value) => _gender = value),
           gap,
-          _pair(_number(_height), _number(_weight)),
+          FieldPair(_number(_height), _number(_weight)),
           gap,
-          _choice('Activity', _activity, {for (final level in ActivityLevel.values) level: level.label}, (value) => _activity = value),
+          _choice('Daily life, without training', _dailyLife, {for (final life in DailyLife.values) life: life.label}, (value) => _dailyLife = value),
           gap,
           _choice('Lifting experience', _training, {for (final level in TrainingLevel.values) level: level.label}, (value) => _training = value),
           const SizedBox(height: 18),
           const Eyebrow('Measurements'),
           const SizedBox(height: 8),
-          _pair(_number(_neck), _number(_chest)),
+          FieldPair(_number(_neck), _number(_chest)),
           gap,
-          _pair(_number(_waist), _number(_hips)),
+          FieldPair(_number(_waist), _number(_hips)),
           gap,
-          _pair(_number(_arm), _number(_thigh)),
+          FieldPair(_number(_arm), _number(_thigh)),
           gap,
           _number(_bodyFat),
         ],

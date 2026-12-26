@@ -36,18 +36,18 @@ void main() {
   });
 
   test('calories follow the equations for that age', () {
-    double boy(ActivityLevel activity) => youthCalories(gender: Gender.male, age: 16, heightCm: 175, weightKg: 65, activity: activity);
-    double girl(ActivityLevel activity) => youthCalories(gender: Gender.female, age: 12, heightCm: 152, weightKg: 42, activity: activity);
-    expect(boy(ActivityLevel.low), closeTo(2762.87, 0.01));
-    expect(boy(ActivityLevel.moderate), closeTo(2924.70, 0.01));
-    expect(boy(ActivityLevel.high), closeTo(3236.09, 0.01));
-    expect(boy(ActivityLevel.veryHigh), closeTo(3609.88, 0.01));
-    expect(girl(ActivityLevel.low), closeTo(1816.89, 0.01));
-    expect(girl(ActivityLevel.moderate), closeTo(2025.16, 0.01));
-    expect(girl(ActivityLevel.high), closeTo(2128.21, 0.01));
-    expect(girl(ActivityLevel.veryHigh), closeTo(2421.35, 0.01));
+    double boy(DailyLife life) => youthCalories(gender: Gender.male, age: 16, heightCm: 175, weightKg: 65, dailyLife: life);
+    double girl(DailyLife life) => youthCalories(gender: Gender.female, age: 12, heightCm: 152, weightKg: 42, dailyLife: life);
+    expect(boy(DailyLife.sitting), closeTo(2762.87, 0.01));
+    expect(boy(DailyLife.someWalking), closeTo(2924.70, 0.01));
+    expect(boy(DailyLife.standing), closeTo(3236.09, 0.01));
+    expect(boy(DailyLife.physicalWork), closeTo(3609.88, 0.01));
+    expect(girl(DailyLife.sitting), closeTo(1816.89, 0.01));
+    expect(girl(DailyLife.someWalking), closeTo(2025.16, 0.01));
+    expect(girl(DailyLife.standing), closeTo(2128.21, 0.01));
+    expect(girl(DailyLife.physicalWork), closeTo(2421.35, 0.01));
     for (final need in [boy, girl]) {
-      final levels = ActivityLevel.values.map(need).toList();
+      final levels = DailyLife.values.map(need).toList();
       expect(levels, [...levels]..sort(), reason: 'more activity needs more');
     }
   });

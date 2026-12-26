@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
@@ -38,9 +40,17 @@ List<String> _oldDatabase(int version) {
       'ALTER TABLE "settings" ADD COLUMN "calorie_goal" INTEGER NULL',
       'ALTER TABLE "settings" ADD COLUMN "reminder_minutes" INTEGER NULL',
       'ALTER TABLE "settings" ADD COLUMN "ai_features" INTEGER NOT NULL DEFAULT 1 CHECK ("ai_features" IN (0, 1))',
+      "INSERT INTO profiles (gender, height_cm, activity, training) VALUES ('male', 181, 'low', 'advanced')",
+    ],
+    if (version >= 4) ...[
+      'CREATE TABLE "meal_times" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "kind" TEXT NOT NULL, "minutes" INTEGER NOT NULL)',
+      'ALTER TABLE "settings" ADD COLUMN "meal_reminders" INTEGER NOT NULL DEFAULT 0 CHECK ("meal_reminders" IN (0, 1))',
+      'ALTER TABLE "settings" ADD COLUMN "burn_reminder_minutes" INTEGER NULL',
+      "INSERT INTO meal_times (kind, minutes) VALUES ('dinner', 1200)",
     ],
     'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
     if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
+    if (version >= 4) 'UPDATE settings SET burn_reminder_minutes = 600, meal_reminders = 1',
     "INSERT INTO weights VALUES ('2026-12-01', 82.4), ('2026-12-08', 81.3)",
     "INSERT INTO templates VALUES ('push', 'Push', '2026-12-01T10:00:00.000')",
     "INSERT INTO template_exercises (template_id, position, exercise_id, name) VALUES ('push', 0, 'bench', 'Bench')",
@@ -58,7 +68,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2, 3]) {
+  for (final version in [1, 2, 3, 4]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -77,18 +87,43 @@ void main() {
       expect(await StorageService.getCustomExercises(), hasLength(version == 1 ? 0 : 1));
       expect(await StorageService.getAiFeatures(), isTrue);
       final reminders = await StorageService.getReminders();
-      expect([reminders.weighIn, reminders.meals, reminders.burn], [version == 3 ? 450 : null, false, null]);
-      expect(await StorageService.getMealTimes(), MealTime.recommended);
+      expect([reminders.weighIn, reminders.meals, reminders.burn], [version >= 3 ? 450 : null, version >= 4, version >= 4 ? 600 : null]);
+      expect(await StorageService.getMealTimes(), version >= 4 ? const [MealTime(MealKind.dinner, 1200)] : MealTime.recommended);
+      final profile = await StorageService.getProfile();
+      expect([profile.gender, profile.heightCm, profile.dailyLife, profile.training],
+          version >= 3 ? [Gender.male, 181, DailyLife.sitting, TrainingLevel.advanced] : [null, null, null, null]);
       await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
       expect(await StorageService.getMealTimes(), const [MealTime(MealKind.lunch, 720)]);
       await StorageService.saveCustomExercise(const ExerciseInfo(id: 'new', name: 'New', muscle: 'Grip', isCustom: true));
       await StorageService.saveCalorieGoal(2200);
       await StorageService.saveCalories(CalorieEntry(DateTime(2026, 12, 10), 2000));
-      await StorageService.saveProfile(const BodyProfile(heightCm: 180));
-      expect((await StorageService.getProfile()).heightCm, 180);
+      await StorageService.saveProfile(const BodyProfile(heightCm: 180, dailyLife: DailyLife.standing));
+      expect((await StorageService.getProfile()).dailyLife, DailyLife.standing);
       expect(await StorageService.getCalorieGoal(), 2200);
+      await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
+      await StorageService.saveActivity(ActivityEntry(day: DateTime(2026, 12, 9), activity: running, effort: running.usual, minutes: 30));
+      final plan = await StorageService.getCaloriePlan();
+      expect(plan.activities.map((entry) => entry.activity), [running, weightLifting], reason: 'the old workout counts too');
+      expect(plan.analysis.trainingWeek, hasLength(1));
     });
   }
+
+  test('the old activity levels only say something about daily life at both ends', () async {
+    for (final (stored, expected) in [
+      ('low', DailyLife.sitting),
+      ('light', null),
+      ('moderate', null),
+      ('high', null),
+      ('veryHigh', DailyLife.physicalWork),
+    ]) {
+      AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) {
+        _oldDatabase(4).forEach(db.execute);
+        db.execute("UPDATE profiles SET activity = '$stored'");
+      }));
+      final profile = await StorageService.getProfile();
+      expect([profile.dailyLife, profile.heightCm], [expected, 181], reason: stored);
+    }
+  });
 
   test('data from before the database is imported, unreadable entries are skipped', () async {
     final workout = WorkoutInstance(id: 'w', templateId: 'push', date: DateTime(2026, 9, 1), exercises: [

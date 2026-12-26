@@ -3,14 +3,18 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/activity_chart.dart';
+import 'package:jim_bro/widgets/activity_form.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/profile_form.dart';
 
-/// The user's body details and what can be estimated from them.
+/// The user's body details and activity, and what can be estimated from them.
 class StatsPage extends StatefulWidget {
   const StatsPage({super.key});
 
@@ -19,7 +23,7 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  BodyAnalysis? _analysis;
+  CaloriePlan? _plan;
   WeightUnit _unit = WeightUnit.kg;
 
   @override
@@ -30,17 +34,27 @@ class _StatsPageState extends State<StatsPage> {
 
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
-    final analysis = await StorageService.getBodyAnalysis();
+    final plan = await StorageService.getCaloriePlan();
     if (!mounted) return;
     setState(() {
       _unit = unit;
-      _analysis = analysis;
+      _plan = plan;
     });
   }
 
   Future<void> _edit(BodyAnalysis analysis) async {
     final saved = await showProfileForm(context, analysis.profile, weightKg: analysis.weightKg, unit: _unit);
     if (saved) await _load();
+  }
+
+  Future<void> _editTraining(BodyAnalysis analysis, [TrainingEntry? entry]) async {
+    final changed = await showTrainingForm(context, analysis: analysis, unit: LengthUnit.matching(_unit), entry: entry);
+    if (changed) await _load();
+  }
+
+  Future<void> _openActivity() async {
+    await Navigator.of(context).pushNamed('/activity');
+    if (mounted) await _load();
   }
 
   String _weights(Range range) =>
@@ -55,16 +69,17 @@ class _StatsPageState extends State<StatsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final analysis = _analysis;
+    final plan = _plan, analysis = plan?.analysis;
     return GlassScaffold(
       appBar: glassAppBar(context, title: const Text('Stats')),
       body: Builder(
         builder: (context) => ListView(
           padding: glassPagePadding(context, maxWidth: 820),
           children: [
-            if (analysis != null) ...[
+            if (plan != null && analysis != null) ...[
               for (final card in [
                 _buildDetails(analysis),
+                _buildActivity(plan),
                 if (!analysis.isTooYoung) ...[
                   _buildBmi(analysis),
                   _buildComposition(analysis),
@@ -141,6 +156,21 @@ class _StatsPageState extends State<StatsPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildActivity(CaloriePlan plan) {
+    return _StatsCard(
+      title: 'Calories burned',
+      action: OutlinedButton.icon(
+        icon: const Icon(Icons.directions_run, size: 18),
+        label: const Text('Activity'),
+        onPressed: _openActivity,
+      ),
+      children: [
+        const SizedBox(height: 8),
+        ActivityChart(activities: plan.activities, now: plan.now),
+      ],
     );
   }
 
@@ -221,6 +251,11 @@ class _StatsPageState extends State<StatsPage> {
     final keep = analysis.maintenanceCalories, lose = analysis.lossCalories, gain = analysis.gainCalories;
     return _StatsCard(
       title: 'Calories per day',
+      action: OutlinedButton.icon(
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Add training'),
+        onPressed: () => _editTraining(analysis),
+      ),
       missing: [
         if (analysis.weightKg == null) 'weight',
         // body fat makes the other details unnecessary
@@ -229,9 +264,18 @@ class _StatsPageState extends State<StatsPage> {
           if (profile.gender == null) 'gender',
           if (profile.heightCm == null) 'height',
         ],
-        if (profile.activity == null) 'activity',
+        if (profile.dailyLife == null) 'daily life',
       ],
       children: [
+        if (analysis.trainingWeek.isNotEmpty) ...[
+          if (analysis.restDayCalories case final restDay?) _StatRow('Without training', '${restDay.round()} kcal'),
+          for (final entry in analysis.trainingWeek)
+            _StatRow(
+              '${entry.activity.name}, ${entry.timesPerWeek} × ${entry.minutes} min a week',
+              analysis.perDay(entry) == null ? '' : '+${analysis.perDay(entry)!.round()} kcal',
+              onEdit: () => _editTraining(analysis, entry),
+            ),
+        ],
         if (keep != null) _StatRow(analysis.isMinor ? 'Enough to keep growing' : 'Keep your weight', '${keep.round()} kcal'),
         if (lose != null) _StatRow('Lose weight', _calories(lose)),
         if (gain != null) _StatRow('Gain weight', _calories(gain)),
@@ -274,8 +318,9 @@ class _StatsCard extends StatelessWidget {
   final String title;
   final List<String> missing;
   final List<Widget> children;
+  final Widget? action;
 
-  const _StatsCard({required this.title, required this.missing, required this.children});
+  const _StatsCard({required this.title, this.missing = const [], required this.children, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -289,6 +334,7 @@ class _StatsCard extends StatelessWidget {
             const SizedBox(height: 6),
             ...children,
             if (missing.isNotEmpty) _Note('Add your ${_list(missing)} to see ${children.isEmpty ? 'this' : 'more'}.'),
+            if (action case final action?) Padding(padding: const EdgeInsets.only(top: 12), child: action),
           ],
         ),
       ),
@@ -303,22 +349,32 @@ class _StatRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const _StatRow(this.label, this.value);
+  /// Makes the row editable.
+  final VoidCallback? onEdit;
+
+  const _StatRow(this.label, this.value, {this.onEdit});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: SizedBox(
-        width: double.infinity,
-        // the value moves to its own line when there is no room next to the label
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 16,
+    return InkWell(
+      onTap: onEdit,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
           children: [
-            Text(label, style: TextStyle(color: p.ink2)),
-            Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: p.ink)),
+            Expanded(
+              // the value moves to its own line when there is no room next to the label
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 16,
+                children: [
+                  Text(label, style: TextStyle(color: p.ink2)),
+                  Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: p.ink)),
+                ],
+              ),
+            ),
+            if (onEdit != null) ...[const SizedBox(width: 8), Icon(Icons.edit, size: 16, color: p.muted)],
           ],
         ),
       ),

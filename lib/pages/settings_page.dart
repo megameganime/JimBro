@@ -132,7 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => GlassDialog(
         title: const Text('Clear app data'),
-        content: const Text('This permanently deletes all your workouts, templates, exercises, weights, calories, body details and settings. Continue?'),
+        content: const Text('This permanently deletes all your workouts, templates, exercises, activities, weights, calories, body details and settings. Continue?'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Clear')),

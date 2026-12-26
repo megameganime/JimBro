@@ -56,6 +56,15 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await tap(tester, find.text('Activity'));
+    await tap(tester, find.text('Log activity'));
+    await type(tester, field('Minutes'), '30');
+    await save(tester);
+    await waitUntil(tester, () => find.text('302 kcal').evaluate().isNotEmpty);
+    expect(find.text('302 kcal'), findsOneWidget, reason: '30 minutes of running at 80.5 kg');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tap(tester, find.text('Workouts'));
     await tap(tester, find.byTooltip('Create workout'));
     await tap(tester, find.byType(DropdownButtonFormField<String?>));
@@ -86,6 +95,7 @@ void main() {
     expect(await StorageService.getMealTimes(), hasLength(3));
     expect(find.text('177.5'), findsOneWidget, reason: '80.5 kg in pounds');
     expect(find.text('Goal 165.3 lb'), findsOneWidget);
+    expect(find.text('Goal 2400 + 302 burned'), findsOneWidget);
     final workout = (await StorageService.getWorkoutInstancesForDate(DateTime.now())).single;
     await tap(tester, find.text('Workouts'));
     final card = find.text('${workout.exercises.length} exercise(s)');
