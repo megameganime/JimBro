@@ -58,11 +58,11 @@ jobs:
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee certificate.txt
           grep -q "SHA-256 digest: $CERTIFICATE" certificate.txt
-      - run: mv build/app/outputs/flutter-apk/app-release.apk "JimBro-${GITHUB_REF_NAME#v}.apk"
+      - run: mv build/app/outputs/flutter-apk/app-release.apk "jimbro-$GITHUB_REF_NAME.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: android
-          path: JimBro-*.apk
+          path: jimbro-*.apk
           if-no-files-found: error
 
   windows:
@@ -85,11 +85,11 @@ jobs:
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
           $runtime = Get-Item "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" | Select-Object -Last 1
           'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' | ForEach-Object { Copy-Item (Join-Path $runtime $_) JimBro }
-          Compress-Archive JimBro "JimBro-$($env:GITHUB_REF_NAME.Substring(1))-windows-x64.zip"
+          Compress-Archive JimBro "jimbro-$env:GITHUB_REF_NAME-windows-x64.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: JimBro-*.zip
+          path: jimbro-*.zip
           if-no-files-found: error
 
   linux:
@@ -112,11 +112,11 @@ jobs:
       - name: Pack
         run: |
           cp -r build/linux/x64/release/bundle JimBro
-          tar -czf "JimBro-${GITHUB_REF_NAME#v}-linux-x64.tar.gz" JimBro
+          tar -czf "jimbro-$GITHUB_REF_NAME-linux-x64.tar.gz" JimBro
       - uses: actions/upload-artifact@v7
         with:
           name: linux
-          path: JimBro-*.tar.gz
+          path: jimbro-*.tar.gz
           if-no-files-found: error
 
   publish:
@@ -136,6 +136,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          awk -v version="## ${GITHUB_REF_NAME#v}" '$0 == version { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > notes.md
-          grep -q . notes.md || { echo "::error::CHANGELOG.md doesn't have this version"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "JimBro ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          bash tool/release_notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "JimBro $GITHUB_REF_NAME" --notes-file notes.md

@@ -141,7 +141,7 @@ Your data stays where it is.
 ### Publishing a version
 
 1. Raise both parts of `version` in `pubspec.yaml`, for example from `1.1.0+2` to `1.2.0+3`, and the version in `lib/version.dart`. Android refuses a lower number after the `+`.
-2. Describe the version in `CHANGELOG.md`.
+2. Describe the version in `CHANGELOG.md`, under the headings listed there. `bash tool/release_notes.sh 1.2.0` shows the text of the release page.
 3. Push the commit, then its tag: `git tag v1.2.0 && git push origin v1.2.0`.
 
 GitHub then tests and builds the app and publishes the files. For that, the repository needs four secrets: `SIGNING_KEY`, which is the key file as Base64, `ALIAS`, `KEY_STORE_PASSWORD` and `KEY_PASSWORD`.
