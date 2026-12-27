@@ -8,6 +8,7 @@ import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/health_data.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training.dart';
@@ -578,14 +579,30 @@ class StorageService {
   }
 
   /// Saves an exercise the user created, replacing one with the same id.
-  static Future<void> saveCustomExercise(ExerciseInfo exercise) =>
-      _db.into(_db.customExercises).insertOnConflictUpdate(CustomExercisesCompanion.insert(
+  static Future<void> saveCustomExercise(ExerciseInfo exercise) => _db.transaction(() async {
+        final old = await (_db.select(_db.customExercises)..where((e) => e.id.equals(exercise.id))).getSingleOrNull();
+        if (old != null && old.name != exercise.name) await _renameExercise(old.name, exercise.name);
+        await _db.into(_db.customExercises).insertOnConflictUpdate(CustomExercisesCompanion.insert(
             id: exercise.id,
             name: exercise.name,
             muscle: exercise.muscle,
             description: Value(exercise.description),
             videoUrl: Value(exercise.videoUrl),
           ));
+      });
+
+  /// Keeps what was logged for an exercise together with it.
+  static Future<void> _renameExercise(String from, String to) async {
+    final names = [from, from.toLowerCase()];
+    await (_db.update(_db.workoutExercises)..where((e) => e.name.trim().lower().isIn(names) | e.name.isIn(names)))
+        .write(WorkoutExercisesCompanion(name: Value(to)));
+    await (_db.update(_db.templateExercises)..where((e) => e.name.trim().lower().isIn(names) | e.name.isIn(names)))
+        .write(TemplateExercisesCompanion(name: Value(to)));
+    if (_optionsKey(from) == _optionsKey(to)) return;
+    await (_db.delete(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(to)))).go();
+    await (_db.update(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(from))))
+        .write(ExerciseOptionsCompanion(name: Value(_optionsKey(to))));
+  }
 
   /// Removes an exercise from the library. Logged workouts keep it.
   static Future<void> deleteCustomExercise(String id) =>
@@ -700,6 +717,36 @@ class StorageService {
       for (final exercise in workouts.expand((workout) => workout.exercises))
         if (exercise.sets.isNotEmpty && wanted.contains(exercise.name.trim().toLowerCase())) exercise,
     ];
+  }
+
+  /// Every time the exercise called [name] was done, newest first. Weights are returned in the
+  /// user's preferred unit.
+  static Future<List<ExerciseSession>> getExerciseHistory(String name) async {
+    final key = name.trim().toLowerCase(), exercises = _db.workoutExercises;
+    final query = _db.select(_db.workoutSets).join([
+      innerJoin(exercises, exercises.id.equalsExp(_db.workoutSets.workoutExerciseId)),
+      innerJoin(_db.workouts, _db.workouts.id.equalsExp(exercises.workoutId)),
+    ])
+      // SQLite only changes the case of plain letters, so also look for the exact name
+      ..where(exercises.name.trim().lower().equals(key) | exercises.name.trim().equals(name.trim()))
+      ..orderBy([
+        OrderingTerm.desc(_db.workouts.day),
+        OrderingTerm.desc(_db.workouts.rowId),
+        OrderingTerm.asc(exercises.position),
+        OrderingTerm.asc(_db.workoutSets.position),
+      ]);
+    final unit = await getUnit(), sessions = <String, ExerciseSession>{};
+    for (final row in await query.get()) {
+      final workout = row.readTable(_db.workouts), set = row.readTable(_db.workoutSets);
+      sessions
+          .putIfAbsent(
+            workout.id,
+            () => ExerciseSession(workoutId: workout.id, day: DateTime.parse(workout.day), workoutName: workout.name, sets: []),
+          )
+          .sets
+          .add(SetEntry(weightKg: unit.fromKg(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds));
+    }
+    return sessions.values.toList();
   }
 
   /// The last workout of [templateId] with logged sets before the day of [before], or null

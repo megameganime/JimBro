@@ -3,10 +3,10 @@ import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// All exercises, grouped by muscle and searchable. With [selecting], tapping an exercise
 /// closes the page and returns it.
@@ -57,8 +57,8 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     }
   }
 
-  Future<void> _showInfo(ExerciseInfo exercise, ExerciseLibrary library) async {
-    await showExerciseInfo(context, exercise, library);
+  Future<void> _showInfo(ExerciseInfo exercise) async {
+    await openExercise(context, exercise.name);
     await _load();
   }
 
@@ -181,10 +181,10 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
                   ? IconButton(
                       tooltip: 'About ${exercise.name}',
                       icon: const Icon(Icons.info_outline),
-                      onPressed: () => _showInfo(exercise, library),
+                      onPressed: () => _showInfo(exercise),
                     )
                   : const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right)),
-              onTap: () => widget.selecting ? Navigator.of(context).pop(exercise) : _showInfo(exercise, library),
+              onTap: () => widget.selecting ? Navigator.of(context).pop(exercise) : _showInfo(exercise),
             ),
         ],
       ),
@@ -233,111 +233,6 @@ Future<ExerciseInfo?> pickReplacement(BuildContext context, ExerciseInfo exercis
   );
   if (!browse || !context.mounted) return picked;
   return pickExercise(context, muscle: exercise.muscle);
-}
-
-/// Shows how to do [exercise], its video and what it can be replaced with.
-Future<void> showExerciseInfo(BuildContext context, ExerciseInfo exercise, ExerciseLibrary library) {
-  return showGlassDialog(
-    context: context,
-    builder: (ctx) {
-      final p = ctx.palette;
-      final alternatives = library.alternativesFor(exercise);
-      final area = exercise.area;
-      return GlassDialog(
-        title: Text(exercise.name),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(width: 420),
-            Eyebrow([
-              exercise.muscle,
-              if (area != null && area != exercise.muscle) area,
-              if (exercise.isCustom) 'Your exercise',
-            ].join(' • ')),
-            if (exercise.description.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(exercise.description, style: TextStyle(color: p.ink2, height: 1.4)),
-            ],
-            if (exercise.videoUrl != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Watch video'),
-                onPressed: () => _openVideo(ctx, exercise.videoUrl!),
-              ),
-            ],
-            if (alternatives.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              const Eyebrow('Can be swapped with'),
-              for (final alternative in alternatives)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(alternative.name, style: const TextStyle(fontSize: 15)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    showExerciseInfo(context, alternative, library);
-                  },
-                ),
-            ],
-          ],
-        ),
-        actions: [
-          if (exercise.isCustom) ...[
-            TextButton(
-              onPressed: () async {
-                if (!await _confirmDelete(ctx, exercise)) return;
-                await StorageService.deleteCustomExercise(exercise.id);
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-              child: Text('Delete', style: TextStyle(color: p.red)),
-            ),
-            TextButton(
-              onPressed: () async {
-                final saved = await showExerciseForm(ctx, library, existing: exercise);
-                if (saved != null && ctx.mounted) Navigator.of(ctx).pop();
-              },
-              child: const Text('Edit'),
-            ),
-          ],
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
-        ],
-      );
-    },
-  );
-}
-
-Future<bool> _confirmDelete(BuildContext context, ExerciseInfo exercise) async =>
-    await showGlassDialog<bool>(
-      context: context,
-      builder: (ctx) => GlassDialog(
-        title: const Text('Delete exercise?'),
-        content: Text('${exercise.name} will be removed from your library. Workouts and templates that use it stay as they are.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Delete')),
-        ],
-      ),
-    ) ??
-    false;
-
-Future<void> _openVideo(BuildContext context, String url) async {
-  var opened = false;
-  try {
-    opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  } catch (_) {
-    // no browser or video app available
-  }
-  if (opened || !context.mounted) return;
-  await showGlassDialog(
-    context: context,
-    builder: (ctx) => GlassDialog(
-      title: const Text("Couldn't open the video"),
-      content: SelectableText('You can copy this link instead:\n$url'),
-      actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
-    ),
-  );
 }
 
 /// Creates or edits one of the user's own exercises and returns it once saved.

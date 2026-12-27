@@ -284,6 +284,10 @@ class _Tour {
     final menu = find.byType(DropdownButtonFormField<String?>);
     await step('workouts', () => press(find.text('Workouts')));
     await step('workout-card', () => press(find.text('2 exercise(s)')));
+    await step('exercise-progress', () => press(find.byTooltip('About Bench')));
+    await step('exercise-volume', () => press(find.text('Volume').first));
+    await step('exercise-history', () => scroll(3000));
+    await back();
     await step('workout-card-end', () => scroll(260));
     await step('score', () => press(find.textContaining('Score').last));
     await press(find.text('Close'));
@@ -343,7 +347,7 @@ class _Tour {
     await step('swap', () => press(find.text('Swap').last));
     await cancel();
     await step('how-to', () => press(find.text('How to').last));
-    await press(find.text('Close'));
+    await back();
     await step('choose-exercise', () => press(find.text('From library')));
     await back();
     await cancel();
@@ -362,6 +366,10 @@ class _Tour {
     await keyboard();
     await closeSuggestions();
     await cancel();
+    await scrollTo(find.byIcon(Icons.chevron_right).first);
+    await step('exercise', () => press(find.byIcon(Icons.chevron_right).first));
+    await back();
+    await scroll(-3000);
     await step('library-nothing-found', () => tester.enterText(find.byType(TextField), 'zzzz'));
     await back();
     await back();

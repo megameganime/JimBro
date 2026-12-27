@@ -4,6 +4,7 @@ import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 
@@ -162,7 +163,7 @@ class ExerciseEditorState {
                     id = replacement.id; // shows what was done last time for the new exercise
                     nameController.text = replacement.name;
                   }),
-                  button(Icons.info_outline, 'How to', () => showExerciseInfo(context, info, library)),
+                  button(Icons.info_outline, 'How to', () => openExercise(context, info.name)),
                 ],
         );
       },

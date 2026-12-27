@@ -10,6 +10,7 @@ import 'package:jim_bro/logic/workout_score.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/pages/training_page.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
@@ -89,6 +90,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   Future<void> _reloadLibrary() async {
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
     if (mounted) setState(() => _library = library);
+  }
+
+  Future<void> _openExercise(Exercise exercise) async {
+    await openExercise(context, exercise.name);
+    await _reloadLibrary();
   }
 
   Future<void> _openLibrary() async {
@@ -628,17 +634,18 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 title: Row(
                   children: [
-                    Flexible(child: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold))),
-                    if (_library.find(ex.name) case final info?)
-                      IconButton(
-                        tooltip: 'About ${ex.name}',
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.info_outline, size: 20),
-                        onPressed: () async {
-                          await showExerciseInfo(context, info, _library);
-                          await _reloadLibrary();
-                        },
+                    Flexible(
+                      child: InkWell(
+                        onTap: () => _openExercise(ex),
+                        child: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'About ${ex.name}',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.info_outline, size: 20),
+                      onPressed: () => _openExercise(ex),
+                    ),
                   ],
                 ),
                 trailing: IconButton(

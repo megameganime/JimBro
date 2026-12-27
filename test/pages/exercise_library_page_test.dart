@@ -20,7 +20,8 @@ void main() {
     await tap(tester, find.text('Pec Deck'));
     expect(find.text('Watch video'), findsOneWidget);
     expect(find.text('CAN BE SWAPPED WITH'), findsOneWidget);
-    await tap(tester, find.text('Close'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tap(tester, find.byTooltip('Clear search'));
     expect(find.text('Chest'), findsWidgets);
   });
@@ -38,6 +39,8 @@ void main() {
     await type(tester, field('Muscle'), 'chest');
     await tap(tester, find.text('Save'));
     expect((await StorageService.getCustomExercises()).single.muscle, 'Chest', reason: 'joins the existing group');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tap(tester, find.text('Farmer walk').last);
     await tap(tester, find.text('Delete'));

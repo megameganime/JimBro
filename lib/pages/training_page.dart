@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
+import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/training.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
@@ -31,8 +32,10 @@ class TrainingPage extends StatefulWidget {
 class _TrainingPageState extends State<TrainingPage> {
   List<ExerciseTraining>? _exercises;
   final _openKey = GlobalKey();
-  ExerciseLibrary _library = ExerciseLibrary();
   WeightUnit _unit = WeightUnit.kg;
+
+  /// The sets of each exercise before this workout, by its name.
+  final _history = <String, List<SetEntry>>{};
 
   /// The set whose numbers can be changed.
   SetPosition? _open;
@@ -67,9 +70,9 @@ class _TrainingPageState extends State<TrainingPage> {
   Future<void> _load() async {
     final workout = widget.workout;
     final unit = await StorageService.getUnit();
-    final library = ExerciseLibrary(await StorageService.getCustomExercises());
     final names = [for (final exercise in workout.exercises) exercise.name];
     final lastTime = await StorageService.getLastTime(workout.templateId, names, before: workout.date);
+    await _loadHistory(names);
     if (!mounted) return;
     final exercises = [
       for (final exercise in workout.exercises)
@@ -77,12 +80,20 @@ class _TrainingPageState extends State<TrainingPage> {
     ];
     setState(() {
       _unit = unit;
-      _library = library;
       _exercises = exercises;
       _open = findNextSet(exercises);
     });
     // go on where the user left off
     WidgetsBinding.instance.addPostFrameCallback((_) => _showOpen());
+  }
+
+  Future<void> _loadHistory(Iterable<String> names) async {
+    for (final name in names) {
+      _history[name] = [
+        for (final session in await StorageService.getExerciseHistory(name))
+          if (session.workoutId != _workout.id && !session.day.isAfter(_workout.date)) ...session.sets,
+      ];
+    }
   }
 
   void _showOpen() {
@@ -191,10 +202,9 @@ class _TrainingPageState extends State<TrainingPage> {
     final picked = await pickExercise(context);
     if (picked == null) return;
     final lastTime = await StorageService.getEarlierExercises(names: [picked.name], before: widget.workout.date);
-    final library = ExerciseLibrary(await StorageService.getCustomExercises()); // it may be a new one
+    await _loadHistory([picked.name]);
     if (!mounted) return;
     setState(() {
-      _library = library;
       _exercises!.add(ExerciseTraining(
         Exercise(id: picked.id, name: picked.name, sets: []),
         lastTime: findSets(picked.id, picked.name, lastTime),
@@ -268,7 +278,7 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   Widget _buildExercise(int index, ExerciseTraining training) {
-    final exercise = training.exercise, sets = training.sets, info = _library.find(exercise.name);
+    final exercise = training.exercise, sets = training.sets;
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Column(
@@ -277,18 +287,20 @@ class _TrainingPageState extends State<TrainingPage> {
           Row(
             children: [
               Flexible(
-                child: Text(
-                  exercise.name,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.palette.ink),
+                child: InkWell(
+                  onTap: () => openExercise(context, exercise.name),
+                  child: Text(
+                    exercise.name,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.palette.ink),
+                  ),
                 ),
               ),
-              if (info != null)
-                IconButton(
-                  tooltip: 'About ${exercise.name}',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.info_outline, size: 20),
-                  onPressed: () => showExerciseInfo(context, info, _library),
-                ),
+              IconButton(
+                tooltip: 'About ${exercise.name}',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.info_outline, size: 20),
+                onPressed: () => openExercise(context, exercise.name),
+              ),
             ],
           ),
           if (exercise.target case final target?) TargetText(target),
@@ -317,6 +329,9 @@ class _TrainingPageState extends State<TrainingPage> {
     final p = context.palette;
     final isLogged = training.isLogged(i), isOpen = _open == (exercise: index, set: i);
     final name = 'set ${i + 1} of ${training.exercise.name}';
+    final record = isLogged
+        ? findNewRecord(set, history: _history[training.exercise.name] ?? [], before: training.logged.sublist(0, i))
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -331,12 +346,22 @@ class _TrainingPageState extends State<TrainingPage> {
                 child: Text('${i + 1}', style: TextStyle(color: p.muted)),
               ),
               Expanded(
-                child: Text(
-                  training.isComplete(i) ? describeSet(set, _unit) : 'New set',
-                  style: TextStyle(
-                    color: isLogged ? p.ink : p.ink2,
-                    fontWeight: isLogged ? FontWeight.bold : FontWeight.normal,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      training.isComplete(i) ? describeSet(set, _unit) : 'New set',
+                      style: TextStyle(
+                        color: isLogged ? p.ink : p.ink2,
+                        fontWeight: isLogged ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                    if (record != null)
+                      Text(
+                        'New record: ${record.label.toLowerCase()}',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: p.green),
+                      ),
+                  ],
                 ),
               ),
               IconButton(
