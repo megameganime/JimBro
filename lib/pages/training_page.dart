@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -18,6 +20,7 @@ import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/notes.dart';
+import 'package:jim_bro/widgets/plates_dialog.dart';
 import 'package:jim_bro/widgets/rest_bar.dart';
 import 'package:jim_bro/widgets/set_kind.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -42,6 +45,7 @@ class _TrainingPageState extends State<TrainingPage> {
   final _history = <String, List<ExerciseSession>>{};
 
   Map<String, String> _pinnedNotes = {};
+  ExerciseLibrary _library = ExerciseLibrary();
 
   /// How much weight to add at a time, by the name of the exercise.
   final _steps = <String, double?>{};
@@ -84,6 +88,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final lastTime = await StorageService.getLastTime(workout.templateId, names, before: workout.date);
     await _loadHistory(names);
     final pinnedNotes = await StorageService.getPinnedNotes();
+    final library = await StorageService.getExerciseLibrary();
     if (!mounted) return;
     final exercises = [
       for (final exercise in workout.exercises)
@@ -92,6 +97,7 @@ class _TrainingPageState extends State<TrainingPage> {
     setState(() {
       _unit = unit;
       _pinnedNotes = pinnedNotes;
+      _library = library;
       _exercises = exercises;
       _open = findNextSet(exercises);
     });
@@ -257,6 +263,29 @@ class _TrainingPageState extends State<TrainingPage> {
     if (note == null || !mounted) return;
     setState(() => _workout = _workout.copyWith(note: note));
     await _save();
+  }
+
+  /// Whether [exercise] may be done with a barbell. The app doesn't know it for every exercise.
+  bool _hasPlates(String exercise) =>
+      const {null, Equipment.barbell}.contains(_library.find(exercise)?.equipment);
+
+  Future<void> _showPlates(int exercise, int set) async {
+    final training = _exercises![exercise], entry = training.sets[set];
+    final choice = await showPlates(
+      context,
+      weight: entry.weightKg,
+      unit: _unit,
+      offerWarmUps: training.needsWarmUp && !entry.isWarmUp,
+    );
+    if (choice == null || !mounted) return;
+    if (choice.weight case final weight?) _change(exercise, set, entry.copyWith(weightKg: weight));
+    setState(() {
+      if (choice.warmUps case final warmUps?) {
+        training.addWarmUps(warmUps);
+        _open = (exercise: exercise, set: 0);
+      }
+      _fills++;
+    });
   }
 
   void _fill(int exercise, SetEntry suggestion) => setState(() {
@@ -483,6 +512,7 @@ class _TrainingPageState extends State<TrainingPage> {
             error: _missesReps ? 'Enter the reps' : null,
             onChanged: (changed) => _change(index, i, changed),
             onRemove: () => _remove(index, i),
+            onPlates: set.weightKg > 0 && _hasPlates(training.exercise.name) ? () => _showPlates(index, i) : null,
           ),
       ],
     );
@@ -500,6 +530,9 @@ class _SetFields extends StatefulWidget {
   final ValueChanged<SetEntry> onChanged;
   final VoidCallback onRemove;
 
+  /// Shows the plates for the weight. Null when there are none.
+  final VoidCallback? onPlates;
+
   const _SetFields({
     super.key,
     required this.set,
@@ -508,6 +541,7 @@ class _SetFields extends StatefulWidget {
     required this.error,
     required this.onChanged,
     required this.onRemove,
+    required this.onPlates,
   });
 
   @override
@@ -604,8 +638,14 @@ class _SetFieldsState extends State<_SetFields> {
           Row(
             children: [
               const SizedBox(width: 40),
-              SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec')),
-              const Spacer(),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec')),
+                ),
+              ),
+              if (widget.onPlates case final onPlates?)
+                IconButton(tooltip: 'Plates', icon: const Icon(Icons.album_outlined), onPressed: onPlates),
               IconButton(tooltip: 'Remove set', icon: const Icon(Icons.delete_outline), onPressed: widget.onRemove),
             ],
           ),

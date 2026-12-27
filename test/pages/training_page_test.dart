@@ -80,6 +80,39 @@ void main() {
     expect(await sets(), [[(62.5, 9), (80.0, 8)], []]);
   });
 
+  testWidgets('the plates of a weight are shown, with warm-up sets to add', (tester) async {
+    await logWorkout(daysAgo(7), [anExercise('Bench', [aSet(100, 5)]), anExercise('DB Curl', [aSet(10, 12)])]);
+    await logWorkout(daysAgo(0), name: 'Push', [anExercise('Bench', []), anExercise('DB Curl', [])]);
+    await open(tester);
+    await tap(tester, find.byTooltip('Plates'));
+    expect(find.text('25 + 15 on each side'), findsOneWidget);
+    await tap(tester, find.text('Add warm-up sets'));
+    expect(find.text('10 reps • 20.0 kg • Warm-up'), findsOneWidget);
+    expect(find.text('3 reps • 75.0 kg • Warm-up'), findsOneWidget);
+
+    // a weight the plates can't make
+    await tap(tester, find.text('5 reps • 100.0 kg'));
+    await type(tester, field('kg'), '101');
+    await tap(tester, find.byTooltip('Plates'));
+    expect(find.text('Add warm-up sets'), findsNothing, reason: 'there are some');
+    await tap(tester, find.text('102.5 kg'));
+    expect(find.text('5 reps • 102.5 kg'), findsOneWidget);
+    expect(tester.widget<TextField>(field('kg')).controller!.text, '102.5');
+
+    // another bar
+    await tap(tester, find.byTooltip('Plates'));
+    await tap(tester, find.text('Bar and plates'));
+    await type(tester, field('Bar (kg)'), '15');
+    await tap(tester, find.byTooltip('More 0.5 kg'));
+    await tap(tester, find.text('Save'));
+    expect((await StorageService.getBarSetup(WeightUnit.kg)).pairs[0.5], 1);
+    expect((await StorageService.getBarSetup(WeightUnit.lb)).bar, 45, reason: 'has its own');
+    await tap(tester, find.text('Close'));
+
+    await tap(tester, find.text('12 reps • 10.0 kg'));
+    expect(find.byTooltip('Plates'), findsNothing, reason: 'dumbbells have none');
+  });
+
   testWidgets('goes on where the user left off', (tester) async {
     await start(tester);
     await tap(tester, find.byTooltip('Log set 1 of Bench'));

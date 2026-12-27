@@ -220,6 +220,28 @@ class $SettingsTable extends Settings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _platesKgMeta = const VerificationMeta(
+    'platesKg',
+  );
+  @override
+  late final GeneratedColumn<String> platesKg = GeneratedColumn<String>(
+    'plates_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _platesLbMeta = const VerificationMeta(
+    'platesLb',
+  );
+  @override
+  late final GeneratedColumn<String> platesLb = GeneratedColumn<String>(
+    'plates_lb',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -239,6 +261,8 @@ class $SettingsTable extends Settings
     trainingReminderMinutes,
     updateCheckDay,
     equipment,
+    platesKg,
+    platesLb,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -378,6 +402,18 @@ class $SettingsTable extends Settings
         equipment.isAcceptableOrUnknown(data['equipment']!, _equipmentMeta),
       );
     }
+    if (data.containsKey('plates_kg')) {
+      context.handle(
+        _platesKgMeta,
+        platesKg.isAcceptableOrUnknown(data['plates_kg']!, _platesKgMeta),
+      );
+    }
+    if (data.containsKey('plates_lb')) {
+      context.handle(
+        _platesLbMeta,
+        platesLb.isAcceptableOrUnknown(data['plates_lb']!, _platesLbMeta),
+      );
+    }
     return context;
   }
 
@@ -455,6 +491,14 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}equipment'],
       ),
+      platesKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plates_kg'],
+      ),
+      platesLb: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plates_lb'],
+      ),
     );
   }
 
@@ -482,6 +526,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int? trainingReminderMinutes;
   final String? updateCheckDay;
   final String? equipment;
+  final String? platesKg;
+  final String? platesLb;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -500,6 +546,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.trainingReminderMinutes,
     this.updateCheckDay,
     this.equipment,
+    this.platesKg,
+    this.platesLb,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -538,6 +586,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     }
     if (!nullToAbsent || equipment != null) {
       map['equipment'] = Variable<String>(equipment);
+    }
+    if (!nullToAbsent || platesKg != null) {
+      map['plates_kg'] = Variable<String>(platesKg);
+    }
+    if (!nullToAbsent || platesLb != null) {
+      map['plates_lb'] = Variable<String>(platesLb);
     }
     return map;
   }
@@ -579,6 +633,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       equipment: equipment == null && nullToAbsent
           ? const Value.absent()
           : Value(equipment),
+      platesKg: platesKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platesKg),
+      platesLb: platesLb == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platesLb),
     );
   }
 
@@ -609,6 +669,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       ),
       updateCheckDay: serializer.fromJson<String?>(json['updateCheckDay']),
       equipment: serializer.fromJson<String?>(json['equipment']),
+      platesKg: serializer.fromJson<String?>(json['platesKg']),
+      platesLb: serializer.fromJson<String?>(json['platesLb']),
     );
   }
   @override
@@ -634,6 +696,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       ),
       'updateCheckDay': serializer.toJson<String?>(updateCheckDay),
       'equipment': serializer.toJson<String?>(equipment),
+      'platesKg': serializer.toJson<String?>(platesKg),
+      'platesLb': serializer.toJson<String?>(platesLb),
     };
   }
 
@@ -655,6 +719,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<int?> trainingReminderMinutes = const Value.absent(),
     Value<String?> updateCheckDay = const Value.absent(),
     Value<String?> equipment = const Value.absent(),
+    Value<String?> platesKg = const Value.absent(),
+    Value<String?> platesLb = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -681,6 +747,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
         ? updateCheckDay.value
         : this.updateCheckDay,
     equipment: equipment.present ? equipment.value : this.equipment,
+    platesKg: platesKg.present ? platesKg.value : this.platesKg,
+    platesLb: platesLb.present ? platesLb.value : this.platesLb,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -723,6 +791,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? data.updateCheckDay.value
           : this.updateCheckDay,
       equipment: data.equipment.present ? data.equipment.value : this.equipment,
+      platesKg: data.platesKg.present ? data.platesKg.value : this.platesKg,
+      platesLb: data.platesLb.present ? data.platesLb.value : this.platesLb,
     );
   }
 
@@ -745,7 +815,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('planRotates: $planRotates, ')
           ..write('trainingReminderMinutes: $trainingReminderMinutes, ')
           ..write('updateCheckDay: $updateCheckDay, ')
-          ..write('equipment: $equipment')
+          ..write('equipment: $equipment, ')
+          ..write('platesKg: $platesKg, ')
+          ..write('platesLb: $platesLb')
           ..write(')'))
         .toString();
   }
@@ -769,6 +841,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     trainingReminderMinutes,
     updateCheckDay,
     equipment,
+    platesKg,
+    platesLb,
   );
   @override
   bool operator ==(Object other) =>
@@ -790,7 +864,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.planRotates == this.planRotates &&
           other.trainingReminderMinutes == this.trainingReminderMinutes &&
           other.updateCheckDay == this.updateCheckDay &&
-          other.equipment == this.equipment);
+          other.equipment == this.equipment &&
+          other.platesKg == this.platesKg &&
+          other.platesLb == this.platesLb);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -811,6 +887,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int?> trainingReminderMinutes;
   final Value<String?> updateCheckDay;
   final Value<String?> equipment;
+  final Value<String?> platesKg;
+  final Value<String?> platesLb;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -829,6 +907,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.trainingReminderMinutes = const Value.absent(),
     this.updateCheckDay = const Value.absent(),
     this.equipment = const Value.absent(),
+    this.platesKg = const Value.absent(),
+    this.platesLb = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -848,6 +928,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.trainingReminderMinutes = const Value.absent(),
     this.updateCheckDay = const Value.absent(),
     this.equipment = const Value.absent(),
+    this.platesKg = const Value.absent(),
+    this.platesLb = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -867,6 +949,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<int>? trainingReminderMinutes,
     Expression<String>? updateCheckDay,
     Expression<String>? equipment,
+    Expression<String>? platesKg,
+    Expression<String>? platesLb,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -888,6 +972,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
         'training_reminder_minutes': trainingReminderMinutes,
       if (updateCheckDay != null) 'update_check_day': updateCheckDay,
       if (equipment != null) 'equipment': equipment,
+      if (platesKg != null) 'plates_kg': platesKg,
+      if (platesLb != null) 'plates_lb': platesLb,
     });
   }
 
@@ -909,6 +995,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<int?>? trainingReminderMinutes,
     Value<String?>? updateCheckDay,
     Value<String?>? equipment,
+    Value<String?>? platesKg,
+    Value<String?>? platesLb,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -929,6 +1017,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           trainingReminderMinutes ?? this.trainingReminderMinutes,
       updateCheckDay: updateCheckDay ?? this.updateCheckDay,
       equipment: equipment ?? this.equipment,
+      platesKg: platesKg ?? this.platesKg,
+      platesLb: platesLb ?? this.platesLb,
     );
   }
 
@@ -988,6 +1078,12 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (equipment.present) {
       map['equipment'] = Variable<String>(equipment.value);
     }
+    if (platesKg.present) {
+      map['plates_kg'] = Variable<String>(platesKg.value);
+    }
+    if (platesLb.present) {
+      map['plates_lb'] = Variable<String>(platesLb.value);
+    }
     return map;
   }
 
@@ -1010,7 +1106,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('planRotates: $planRotates, ')
           ..write('trainingReminderMinutes: $trainingReminderMinutes, ')
           ..write('updateCheckDay: $updateCheckDay, ')
-          ..write('equipment: $equipment')
+          ..write('equipment: $equipment, ')
+          ..write('platesKg: $platesKg, ')
+          ..write('platesLb: $platesLb')
           ..write(')'))
         .toString();
   }
@@ -7936,6 +8034,8 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int?> trainingReminderMinutes,
       Value<String?> updateCheckDay,
       Value<String?> equipment,
+      Value<String?> platesKg,
+      Value<String?> platesLb,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -7956,6 +8056,8 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int?> trainingReminderMinutes,
       Value<String?> updateCheckDay,
       Value<String?> equipment,
+      Value<String?> platesKg,
+      Value<String?> platesLb,
     });
 
 class $$SettingsTableFilterComposer
@@ -8049,6 +8151,16 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get equipment => $composableBuilder(
     column: $table.equipment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get platesKg => $composableBuilder(
+    column: $table.platesKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get platesLb => $composableBuilder(
+    column: $table.platesLb,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -8146,6 +8258,16 @@ class $$SettingsTableOrderingComposer
     column: $table.equipment,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get platesKg => $composableBuilder(
+    column: $table.platesKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get platesLb => $composableBuilder(
+    column: $table.platesLb,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -8229,6 +8351,12 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<String> get equipment =>
       $composableBuilder(column: $table.equipment, builder: (column) => column);
+
+  GeneratedColumn<String> get platesKg =>
+      $composableBuilder(column: $table.platesKg, builder: (column) => column);
+
+  GeneratedColumn<String> get platesLb =>
+      $composableBuilder(column: $table.platesLb, builder: (column) => column);
 }
 
 class $$SettingsTableTableManager
@@ -8279,6 +8407,8 @@ class $$SettingsTableTableManager
                 Value<int?> trainingReminderMinutes = const Value.absent(),
                 Value<String?> updateCheckDay = const Value.absent(),
                 Value<String?> equipment = const Value.absent(),
+                Value<String?> platesKg = const Value.absent(),
+                Value<String?> platesLb = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -8297,6 +8427,8 @@ class $$SettingsTableTableManager
                 trainingReminderMinutes: trainingReminderMinutes,
                 updateCheckDay: updateCheckDay,
                 equipment: equipment,
+                platesKg: platesKg,
+                platesLb: platesLb,
               ),
           createCompanionCallback:
               ({
@@ -8317,6 +8449,8 @@ class $$SettingsTableTableManager
                 Value<int?> trainingReminderMinutes = const Value.absent(),
                 Value<String?> updateCheckDay = const Value.absent(),
                 Value<String?> equipment = const Value.absent(),
+                Value<String?> platesKg = const Value.absent(),
+                Value<String?> platesLb = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -8335,6 +8469,8 @@ class $$SettingsTableTableManager
                 trainingReminderMinutes: trainingReminderMinutes,
                 updateCheckDay: updateCheckDay,
                 equipment: equipment,
+                platesKg: platesKg,
+                platesLb: platesLb,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -128,6 +128,7 @@ void main() {
       await StorageService.savePinnedNote('Bench', 'Seat on 4');
       expect((await StorageService.getExerciseLibrary()).owned, isEmpty);
       await StorageService.setFavorite('lib-pull-up', true);
+      expect((await StorageService.getBarSetup(WeightUnit.kg)).bar, 20);
       await StorageService.saveEquipment({Equipment.cable});
       final library = await StorageService.getExerciseLibrary();
       expect([library.favorites, library.owned], [{'lib-pull-up'}, {Equipment.cable}]);

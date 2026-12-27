@@ -57,6 +57,11 @@ class ExerciseTraining {
     ));
   }
 
+  /// Whether it makes sense to offer warm-up sets.
+  bool get needsWarmUp => logged.isEmpty && !planned.any((set) => set.isWarmUp);
+
+  void addWarmUps(List<SetEntry> warmUps) => planned.insertAll(0, warmUps);
+
   double get _heaviest => planned.where((set) => !set.isWarmUp).fold(0.0, (weight, set) => max(weight, set.weightKg));
 
   bool _isFilled(SetEntry set) => !set.isWarmUp && set.kind != SetKind.drop && set.weightKg > _heaviest - 0.01;

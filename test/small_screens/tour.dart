@@ -374,6 +374,14 @@ class _Tour {
     await tester.enterText(field('Note'), 'Slept badly and had no breakfast, so everything felt heavier than last week');
     await step('workout-note', () => press(find.text('Save')));
     await step('training-new-set', () => press(find.text('Add Set').last));
+    await step('plates', () => press(find.byTooltip('Plates')));
+    await step('bar-and-plates', () => press(find.text('Bar and plates')));
+    await keyboard();
+    await step('plates-closest', () async {
+      await tester.enterText(find.byType(TextField).last, '9.3');
+      await press(find.text('Save'));
+    });
+    await press(find.text('Close'));
     await step('set-type', () => press(find.byTooltip('Type of set 2 of Bench')));
     await step('reps-left', () => press(find.textContaining('Reps left')));
     await cancel();

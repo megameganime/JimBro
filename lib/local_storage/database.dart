@@ -40,6 +40,9 @@ class Settings extends Table {
   TextColumn get updateCheckDay => text().nullable()();
   // what the user can train with, separated by commas
   TextColumn get equipment => text().nullable()();
+  // the bar and plates for each unit, see BarSetup
+  TextColumn get platesKg => text().nullable()();
+  TextColumn get platesLb => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -412,6 +415,8 @@ class AppDatabase extends _$AppDatabase {
           if (from < 12) {
             await m.createTable(favoriteExercises);
             await m.addColumn(settings, settings.equipment);
+            await m.addColumn(settings, settings.platesKg);
+            await m.addColumn(settings, settings.platesLb);
             if (from >= 2) await m.addColumn(customExercises, customExercises.equipment);
             await m.addColumn(workouts, workouts.note);
             await m.addColumn(workoutExercises, workoutExercises.note);

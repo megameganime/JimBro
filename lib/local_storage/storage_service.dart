@@ -11,6 +11,7 @@ import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/health_data.dart';
+import 'package:jim_bro/logic/plates.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
@@ -731,6 +732,15 @@ class StorageService {
     await _db.into(_db.exerciseOptions).insertOnConflictUpdate(
         ExerciseOptionsCompanion.insert(name: exerciseKey(exercise), weightStepKg: Value(kg)));
   }
+
+  /// The bar and plates the user has in [unit].
+  static Future<BarSetup> getBarSetup(WeightUnit unit) async {
+    final settings = await _db.select(_db.settings).getSingle();
+    return BarSetup.tryParse(unit == WeightUnit.kg ? settings.platesKg : settings.platesLb) ?? BarSetup.usual(unit);
+  }
+
+  static Future<void> saveBarSetup(WeightUnit unit, BarSetup setup) => _db.update(_db.settings).write(
+      unit == WeightUnit.kg ? SettingsCompanion(platesKg: Value('$setup')) : SettingsCompanion(platesLb: Value('$setup')));
 
   /// The notes that are shown every time, by [exerciseKey] of their exercise.
   static Future<Map<String, String>> getPinnedNotes() async {
