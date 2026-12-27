@@ -13,6 +13,7 @@ void main() {
     expect(builtInExercises.map((exercise) => exercise.name.toLowerCase()).toSet(), hasLength(builtInExercises.length));
     for (final exercise in builtInExercises) {
       expect(exercise.muscle, isNotEmpty, reason: exercise.name);
+      expect(exercise.equipment, isNotNull, reason: exercise.name);
       expect(exercise.description.length, greaterThan(40), reason: exercise.name);
       final video = exercise.videoUrl;
       if (video != null) expect(Uri.parse(video).isScheme('https'), isTrue, reason: exercise.name);
@@ -37,6 +38,33 @@ void main() {
         expect(library.find(alternative), isNotNull, reason: alternative);
       }
     }
+  });
+
+  test('text, muscle, equipment and favorites can be combined', () {
+    final library = ExerciseLibrary(
+      const [ExerciseInfo(id: 'own', name: 'Plate press', muscle: 'Chest', isCustom: true)],
+      {'lib-db-bench-press', 'lib-pull-up', 'own'},
+      {Equipment.dumbbells},
+    );
+    List<String> search(String query, {String? muscle, Equipment? equipment, bool possible = false, bool favorites = false}) => [
+          for (final exercise in library.search(query,
+              muscle: muscle, equipment: equipment, onlyPossible: possible, onlyFavorites: favorites))
+            exercise.name,
+        ];
+    expect(search('', favorites: true), ['Plate press', 'DB Bench Press', 'Pull-Up']);
+    expect(search('press', favorites: true, muscle: 'Chest', equipment: Equipment.dumbbells), ['DB Bench Press']);
+    expect(search('press', muscle: 'Chest', possible: true),
+        ['Plate press', '45° Incline DB Press', 'DB Bench Press'], reason: 'nobody said what the first one needs');
+    expect(search('', equipment: Equipment.cable, possible: true), isEmpty);
+    expect(search('', possible: true), contains('Pull-Up'), reason: 'body weight is always there');
+  });
+
+  test('swaps the user has the equipment for come first', () {
+    final exercise = library.find('Cable Crossover Ladder')!;
+    final all = library.alternativesFor(exercise).map((other) => other.name).toList();
+    expect(all, ['Pec Deck', 'Bottom-Half DB Flye']);
+    expect(ExerciseLibrary(const [], const {}, {Equipment.dumbbells}).alternativesFor(exercise).map((other) => other.name),
+        all.reversed);
   });
 
   test('search finds exercises by name, muscle and common words', () {

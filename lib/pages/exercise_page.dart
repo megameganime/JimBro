@@ -44,7 +44,7 @@ class _ExercisePageState extends State<ExercisePage> {
   }
 
   Future<void> _load() async {
-    final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final library = await StorageService.getExerciseLibrary();
     final sessions = await StorageService.getExerciseHistory(_name);
     final unit = await StorageService.getUnit();
     final step = await StorageService.getWeightStep(_name);
@@ -83,7 +83,10 @@ class _ExercisePageState extends State<ExercisePage> {
       appBar: glassAppBar(
         context,
         title: Text(_name),
-        actions: [IconButton(tooltip: 'Note', icon: const Icon(Icons.edit_note), onPressed: library == null ? null : _editNote)],
+        actions: [
+          if (library?.find(_name) case final info?) FavoriteButton(info, library!, onChanged: _load),
+          IconButton(tooltip: 'Note', icon: const Icon(Icons.edit_note), onPressed: library == null ? null : _editNote),
+        ],
       ),
       body: library == null ? const SizedBox.shrink() : Builder(builder: (context) => _buildList(context, library)),
     );
@@ -122,6 +125,7 @@ class _ExercisePageState extends State<ExercisePage> {
             child: Eyebrow([
               exercise.muscle,
               if (area != null && area != exercise.muscle) area,
+              if (exercise.equipment case final equipment?) equipment.label,
               if (exercise.isCustom) 'Your exercise',
             ].join(' • ')),
           ),

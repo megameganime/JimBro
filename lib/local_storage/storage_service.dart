@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:jim_bro/data/activities.dart';
-import 'package:jim_bro/data/exercise_library.dart' show builtInTemplates;
+import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/backup.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
@@ -613,6 +613,25 @@ class StorageService {
   }
 
   // ----- Exercise library -----
+  static Future<ExerciseLibrary> getExerciseLibrary() async => ExerciseLibrary(
+        await getCustomExercises(),
+        {for (final row in await _db.select(_db.favoriteExercises).get()) row.exerciseId},
+        await _getEquipment(),
+      );
+
+  static Future<void> setFavorite(String exerciseId, bool favorite) => favorite
+      ? _db.into(_db.favoriteExercises).insertOnConflictUpdate(FavoriteExercisesCompanion.insert(exerciseId: exerciseId))
+      : (_db.delete(_db.favoriteExercises)..where((f) => f.exerciseId.equals(exerciseId))).go();
+
+  static Future<Set<Equipment>> _getEquipment() async {
+    final names = (await _db.select(_db.settings).getSingle()).equipment?.split(',') ?? const [];
+    return {for (final name in names) ?Equipment.values.asNameMap()[name]};
+  }
+
+  /// Saves what the user can train with. Nothing means that they didn't say it.
+  static Future<void> saveEquipment(Set<Equipment> equipment) => _db.update(_db.settings).write(
+      SettingsCompanion(equipment: Value(equipment.isEmpty ? null : equipment.map((item) => item.name).join(','))));
+
   /// Exercises the user created, sorted by name.
   static Future<List<ExerciseInfo>> getCustomExercises() async {
     final rows = await (_db.select(_db.customExercises)
@@ -626,6 +645,7 @@ class StorageService {
           muscle: row.muscle,
           description: row.description,
           videoUrl: row.videoUrl,
+          equipment: row.equipment,
           isCustom: true,
         ),
     ];
@@ -659,6 +679,7 @@ class StorageService {
             muscle: exercise.muscle,
             description: Value(exercise.description),
             videoUrl: Value(exercise.videoUrl),
+            equipment: Value(exercise.equipment),
           ));
       });
 
@@ -676,8 +697,10 @@ class StorageService {
   }
 
   /// Removes an exercise from the library. Logged workouts keep it.
-  static Future<void> deleteCustomExercise(String id) =>
-      (_db.delete(_db.customExercises)..where((e) => e.id.equals(id))).go();
+  static Future<void> deleteCustomExercise(String id) => _db.transaction(() async {
+        await (_db.delete(_db.customExercises)..where((e) => e.id.equals(id))).go();
+        await setFavorite(id, false);
+      });
 
   // ----- Workouts -----
   /// Saves a workout, replacing one with the same id. Weights are expected in the user's

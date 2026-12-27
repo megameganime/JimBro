@@ -83,7 +83,7 @@ class HomePageState extends State<HomePage> with RouteAware {
     final planOfTheDay = await StorageService.getPlanOfTheDay();
     final suggestions = await StorageService.getSuggestions(planOfTheDay);
     final unit = await StorageService.getUnit();
-    final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final library = await StorageService.getExerciseLibrary();
     if (!mounted) return;
     setState(() {
       _plan = plan;

@@ -438,6 +438,10 @@ class _Tour {
 
   Future<void> _library() async {
     await step('library', () => press(find.text('Exercise library')));
+    await step('equipment', () => press(find.text('What I have')));
+    await press(find.widgetWithText(FilterChip, 'Dumbbells'));
+    await step('library-what-i-have', () => press(find.text('Save')));
+    await press(find.text('What I have'));
     await step('library-search', () => tester.enterText(find.byType(TextField), 'smith'));
     await keyboard();
     await step('new-exercise', () => press(find.byTooltip('New exercise')));

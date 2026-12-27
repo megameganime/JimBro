@@ -23,6 +23,9 @@ class ExerciseLibraryPage extends StatefulWidget {
 class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   final _searchController = TextEditingController();
   late String? _muscle = widget.initialMuscle;
+  Equipment? _equipment;
+  bool _onlyPossible = false;
+  bool _onlyFavorites = false;
   ExerciseLibrary? _library;
 
   @override
@@ -38,13 +41,22 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   }
 
   Future<void> _load() async {
-    final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final library = await StorageService.getExerciseLibrary();
     if (!mounted) return;
     setState(() {
       _library = library;
       // the user's last exercise for a muscle may be gone
       if (!library.muscles.contains(_muscle)) _muscle = null;
+      if (library.owned.isEmpty) _onlyPossible = false;
     });
+  }
+
+  Future<void> _chooseEquipment(ExerciseLibrary library) async {
+    final owned = await _askEquipment(context, library.owned);
+    if (owned == null) return;
+    await StorageService.saveEquipment(owned);
+    await _load();
+    if (mounted) setState(() => _onlyPossible = owned.isNotEmpty);
   }
 
   Future<void> _create(ExerciseLibrary library, {String name = ''}) async {
@@ -83,7 +95,13 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
 
   Widget _buildList(BuildContext context, ExerciseLibrary library) {
     final query = _searchController.text.trim();
-    final found = library.search(query, muscle: _muscle);
+    final found = library.search(
+      query,
+      muscle: _muscle,
+      equipment: _equipment,
+      onlyPossible: _onlyPossible,
+      onlyFavorites: _onlyFavorites,
+    );
     final groups = [
       for (final muscle in library.muscles)
         if (found.any((exercise) => exercise.muscle == muscle))
@@ -125,17 +143,62 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
             ),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String?>(
-            key: ValueKey(_muscle),
-            isExpanded: true,
-            initialValue: _muscle,
-            decoration: const InputDecoration(labelText: 'Muscle group'),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('All muscles')),
-              for (final muscle in library.muscles)
-                DropdownMenuItem(value: muscle, child: Text(muscle, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (muscle) => setState(() => _muscle = muscle),
+          FieldPair(
+            DropdownButtonFormField<String?>(
+              key: ValueKey(_muscle),
+              isExpanded: true,
+              initialValue: _muscle,
+              decoration: const InputDecoration(labelText: 'Muscle group'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('All muscles')),
+                for (final muscle in library.muscles)
+                  DropdownMenuItem(value: muscle, child: Text(muscle, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (muscle) => setState(() => _muscle = muscle),
+            ),
+            DropdownButtonFormField<Equipment?>(
+              isExpanded: true,
+              initialValue: _equipment,
+              decoration: const InputDecoration(labelText: 'Equipment'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('All equipment')),
+                for (final equipment in Equipment.values)
+                  DropdownMenuItem(value: equipment, child: Text(equipment.label, overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (equipment) => setState(() => _equipment = equipment),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                FilterChip(
+                  // the check mark takes its place
+                  avatar: _onlyFavorites ? null : const Icon(Icons.star_outline),
+                  label: const Text('Favorites'),
+                  selected: _onlyFavorites,
+                  onSelected: (selected) => setState(() => _onlyFavorites = selected),
+                ),
+                FilterChip(
+                  avatar: _onlyPossible ? null : const Icon(Icons.home_outlined),
+                  label: const Text('What I have'),
+                  selected: _onlyPossible,
+                  onSelected: (selected) => selected && library.owned.isEmpty
+                      ? _chooseEquipment(library)
+                      : setState(() => _onlyPossible = selected),
+                ),
+                if (library.owned.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Change what I have',
+                    icon: const Icon(Icons.tune),
+                    onPressed: () => _chooseEquipment(library),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -177,19 +240,81 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
                   : exercise.area == null || exercise.area == muscle
                       ? null
                       : Text(exercise.area!),
-              trailing: widget.selecting
-                  ? IconButton(
-                      tooltip: 'About ${exercise.name}',
-                      icon: const Icon(Icons.info_outline),
-                      onPressed: () => _showInfo(exercise),
-                    )
-                  : const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FavoriteButton(exercise, library, onChanged: _load),
+                  widget.selecting
+                      ? IconButton(
+                          tooltip: 'About ${exercise.name}',
+                          icon: const Icon(Icons.info_outline),
+                          onPressed: () => _showInfo(exercise),
+                        )
+                      : const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.chevron_right)),
+                ],
+              ),
               onTap: () => widget.selecting ? Navigator.of(context).pop(exercise) : _showInfo(exercise),
             ),
         ],
       ),
     );
   }
+}
+
+/// Star that adds [exercise] to the favorites or removes it.
+class FavoriteButton extends StatelessWidget {
+  final ExerciseInfo exercise;
+  final ExerciseLibrary library;
+  final Future<void> Function() onChanged;
+
+  const FavoriteButton(this.exercise, this.library, {super.key, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final isFavorite = library.isFavorite(exercise);
+    return IconButton(
+      tooltip: '${isFavorite ? 'Remove' : 'Add'} ${exercise.name} ${isFavorite ? 'from' : 'to'} favorites',
+      isSelected: isFavorite,
+      icon: const Icon(Icons.star_outline),
+      selectedIcon: const Icon(Icons.star, color: Color(0xFFF5B301)),
+      onPressed: () async {
+        await StorageService.setFavorite(exercise.id, !isFavorite);
+        await onChanged();
+      },
+    );
+  }
+}
+
+/// Lets the user choose what they can train with. Null if cancelled.
+Future<Set<Equipment>?> _askEquipment(BuildContext context, Set<Equipment> owned) {
+  final chosen = {...owned};
+  return showGlassDialog<Set<Equipment>>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => GlassDialog(
+        title: const Text('What I have'),
+        content: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            // body weight is always there
+            for (final equipment in Equipment.values)
+              if (equipment != Equipment.bodyWeight)
+                FilterChip(
+                  label: Text(equipment.label),
+                  selected: chosen.contains(equipment),
+                  onSelected: (selected) =>
+                      setDialogState(() => selected ? chosen.add(equipment) : chosen.remove(equipment)),
+                ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(chosen), child: const Text('Save')),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Opens the library to pick an exercise.
@@ -215,6 +340,7 @@ Future<ExerciseInfo?> pickReplacement(BuildContext context, ExerciseInfo exercis
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.swap_horiz),
               title: Text(alternative.name),
+              subtitle: alternative.equipment == null ? null : Text(alternative.equipment!.label),
               onTap: () => Navigator.of(ctx).pop(alternative),
             ),
         ],
@@ -265,6 +391,7 @@ class _ExerciseFormState extends State<_ExerciseForm> {
   late final _muscle = TextEditingController(text: widget.existing?.muscle);
   late final _description = TextEditingController(text: widget.existing?.description);
   late final _video = TextEditingController(text: widget.existing?.videoUrl);
+  late Equipment? _equipment = widget.existing?.equipment;
   String? _nameError, _muscleError, _videoError;
   List<String> _usedNames = [];
 
@@ -322,6 +449,7 @@ class _ExerciseFormState extends State<_ExerciseForm> {
       ),
       description: _description.text.trim(),
       videoUrl: videoUrl,
+      equipment: _equipment,
       isCustom: true,
     );
     await StorageService.saveCustomExercise(exercise);
@@ -369,6 +497,17 @@ class _ExerciseFormState extends State<_ExerciseForm> {
             ],
           ),
           const SizedBox(height: 14),
+          DropdownButtonFormField<Equipment?>(
+            isExpanded: true,
+            initialValue: _equipment,
+            decoration: const InputDecoration(labelText: 'Equipment (optional)'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Not set')),
+              for (final equipment in Equipment.values) DropdownMenuItem(value: equipment, child: Text(equipment.label)),
+            ],
+            onChanged: (equipment) => _equipment = equipment,
+          ),
+          const SizedBox(height: 10),
           TextField(
             controller: _description,
             textCapitalization: TextCapitalization.sentences,

@@ -49,6 +49,31 @@ void main() {
     expect(find.text('No exercises found'), findsOneWidget);
   });
 
+  testWidgets('favorites and what the user has are kept and can be combined', (tester) async {
+    await open(tester);
+    await type(tester, find.byType(TextField), 'bench press');
+    await tap(tester, find.byTooltip('Add DB Bench Press to favorites'));
+    await tap(tester, find.byTooltip('Add Barbell Bench Press to favorites'));
+    await tap(tester, find.byTooltip('Clear search'));
+    await tap(tester, find.text('Favorites'));
+    expect(find.byTooltip('Remove DB Bench Press from favorites'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsNWidgets(2));
+
+    await tap(tester, find.text('What I have'));
+    await tap(tester, find.widgetWithText(FilterChip, 'Dumbbells'));
+    await tap(tester, find.text('Save'));
+    expect(find.text('Barbell Bench Press'), findsNothing);
+    expect(find.text('DB Bench Press'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox()); // the app was closed
+    await open(tester);
+    await tap(tester, find.text('What I have')); // doesn't ask again
+    await tap(tester, find.text('Favorites'));
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    await tap(tester, find.byTooltip('Remove DB Bench Press from favorites'));
+    expect(find.text('No exercises found'), findsOneWidget);
+  });
+
   testWidgets('mistakes in the form are explained', (tester) async {
     await open(tester);
     await tap(tester, find.byTooltip('New exercise'));

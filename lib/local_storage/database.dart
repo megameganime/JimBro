@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/local_storage/legacy_import.dart';
+import 'package:jim_bro/models/exercise_info.dart' show Equipment;
 import 'package:jim_bro/models/workout_models.dart' show SetKind;
 import 'package:path_provider/path_provider.dart';
 
@@ -37,6 +38,8 @@ class Settings extends Table {
   IntColumn get trainingReminderMinutes => integer().nullable()();
   // the last day the app looked for a newer version of itself
   TextColumn get updateCheckDay => text().nullable()();
+  // what the user can train with, separated by commas
+  TextColumn get equipment => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -124,9 +127,19 @@ class CustomExercises extends Table {
   TextColumn get muscle => text()();
   TextColumn get description => text().withDefault(const Constant(''))();
   TextColumn get videoUrl => text().nullable()();
+  TextColumn get equipment => textEnum<Equipment>().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Exercises the user marked with a star. The built-in ones aren't in the database.
+@DataClassName('FavoriteRow')
+class FavoriteExercises extends Table {
+  TextColumn get exerciseId => text()();
+
+  @override
+  Set<Column> get primaryKey => {exerciseId};
 }
 
 @DataClassName('WorkoutRow')
@@ -303,6 +316,7 @@ class TrainingWeek extends Table {
   ExerciseOptions,
   PlannedWorkouts,
   PreviousData,
+  FavoriteExercises,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -396,6 +410,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 11) await m.addColumn(settings, settings.updateCheckDay);
           if (from < 12) {
+            await m.createTable(favoriteExercises);
+            await m.addColumn(settings, settings.equipment);
+            if (from >= 2) await m.addColumn(customExercises, customExercises.equipment);
             await m.addColumn(workouts, workouts.note);
             await m.addColumn(workoutExercises, workoutExercises.note);
             await m.addColumn(workoutExercises, workoutExercises.superset);

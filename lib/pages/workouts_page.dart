@@ -57,7 +57,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   Future<void> _loadAll() async {
     final unit = await StorageService.getUnit();
     final templates = await StorageService.getAllTemplates();
-    final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final library = await StorageService.getExerciseLibrary();
     final pinnedNotes = await StorageService.getPinnedNotes();
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     final usedNames = await StorageService.getUsedExerciseNames();
@@ -93,7 +93,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   Iterable<String> get _nameOptions => _usedNames.followedBy(_library.exercises.map((exercise) => exercise.name));
 
   Future<void> _reloadLibrary() async {
-    final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final library = await StorageService.getExerciseLibrary();
     final pinnedNotes = await StorageService.getPinnedNotes();
     if (!mounted) return;
     setState(() {

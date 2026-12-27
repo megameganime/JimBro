@@ -7,7 +7,20 @@ import 'package:jim_bro/models/workout_models.dart';
 class ExerciseLibrary {
   final List<ExerciseInfo> exercises;
 
-  ExerciseLibrary([List<ExerciseInfo> custom = const []]) : exercises = [...custom, ...builtInExercises];
+  /// IDs of the exercises the user marked with a star.
+  final Set<String> favorites;
+
+  /// What the user can train with, or empty when they didn't say it.
+  final Set<Equipment> owned;
+
+  ExerciseLibrary([List<ExerciseInfo> custom = const [], this.favorites = const {}, this.owned = const {}])
+      : exercises = [...custom, ...builtInExercises];
+
+  bool isFavorite(ExerciseInfo exercise) => favorites.contains(exercise.id);
+
+  /// Whether the user has what [exercise] needs, as far as the app knows.
+  bool isPossible(ExerciseInfo exercise) =>
+      owned.isEmpty || const {null, Equipment.bodyWeight}.contains(exercise.equipment) || owned.contains(exercise.equipment);
 
   /// Muscle groups in display order: the built-in ones, then the user's own.
   late final List<String> muscles = {
@@ -23,9 +36,12 @@ class ExerciseLibrary {
 
   ExerciseInfo? find(String name) => _byName[_key(name)];
 
-  /// Exercises that can take the place of [exercise] in a workout.
-  List<ExerciseInfo> alternativesFor(ExerciseInfo exercise) =>
-      (_alternatives[exercise.name] ?? const <String>{}).map(find).nonNulls.toList();
+  /// Exercises that can take the place of [exercise] in a workout, first those the user has the
+  /// equipment for.
+  List<ExerciseInfo> alternativesFor(ExerciseInfo exercise) {
+    final all = (_alternatives[exercise.name] ?? const <String>{}).map(find).nonNulls;
+    return [...all.where(isPossible), ...all.where((other) => !isPossible(other))];
+  }
 
   // every exercise in a template slot can replace the others in that slot
   static final Map<String, Set<String>> _alternatives = () {
@@ -39,12 +55,20 @@ class ExerciseLibrary {
     return result;
   }();
 
-  /// Exercises whose name or muscles contain every word of [query], optionally only those
-  /// of one [muscle] group.
-  List<ExerciseInfo> search(String query, {String? muscle}) {
+  /// Exercises whose name, muscles or equipment contain every word of [query], optionally only those
+  /// of one [muscle] group, with one kind of [equipment], with what the user has or their favorites.
+  List<ExerciseInfo> search(
+    String query, {
+    String? muscle,
+    Equipment? equipment,
+    bool onlyPossible = false,
+    bool onlyFavorites = false,
+  }) {
     final words = _searchable(query).split(' ').where((word) => word.isNotEmpty);
     return exercises.where((exercise) {
       if (muscle != null && exercise.muscle != muscle) return false;
+      if (equipment != null && exercise.equipment != equipment) return false;
+      if (onlyPossible && !isPossible(exercise) || onlyFavorites && !isFavorite(exercise)) return false;
       final text = _searchText(exercise);
       return words.every(text.contains);
     }).toList();
@@ -53,7 +77,7 @@ class ExerciseLibrary {
   static String _searchable(String text) => text.toLowerCase().replaceAll(RegExp('[^\\p{L}\\p{N}]+', unicode: true), ' ');
 
   static String _searchText(ExerciseInfo exercise) {
-    final text = _searchable('${exercise.name} ${exercise.muscle} ${exercise.area ?? ''}');
+    final text = _searchable('${exercise.name} ${exercise.muscle} ${exercise.area ?? ''} ${exercise.equipment?.label ?? ''}');
     return [
       text,
       // other words people search for

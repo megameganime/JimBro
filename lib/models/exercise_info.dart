@@ -1,3 +1,17 @@
+/// What is needed to do an exercise.
+enum Equipment {
+  barbell('Barbell'),
+  dumbbells('Dumbbells'),
+  cable('Cable'),
+  machine('Machine'),
+  bodyWeight('Body weight'),
+  other('Other');
+
+  const Equipment(this.label);
+
+  final String label;
+}
+
 /// An exercise in the library, either built in or created by the user.
 class ExerciseInfo {
   final String id;
@@ -8,6 +22,9 @@ class ExerciseInfo {
 
   /// More precise part of the muscle group, such as 'Upper chest'.
   final String? area;
+
+  /// Null when the user didn't say it for their own exercise.
+  final Equipment? equipment;
   final String description;
   final String? videoUrl;
   final bool isCustom;
@@ -17,6 +34,7 @@ class ExerciseInfo {
     required this.name,
     required this.muscle,
     this.area,
+    this.equipment,
     this.description = '',
     this.videoUrl,
     this.isCustom = false,

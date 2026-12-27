@@ -126,6 +126,11 @@ void main() {
       // everything added since then works on the old data
       expect([workout.note, workout.exercises.single.note, await StorageService.getPinnedNotes()], [null, null, isEmpty]);
       await StorageService.savePinnedNote('Bench', 'Seat on 4');
+      expect((await StorageService.getExerciseLibrary()).owned, isEmpty);
+      await StorageService.setFavorite('lib-pull-up', true);
+      await StorageService.saveEquipment({Equipment.cable});
+      final library = await StorageService.getExerciseLibrary();
+      expect([library.favorites, library.owned], [{'lib-pull-up'}, {Equipment.cable}]);
       expect([workout.exercises.single.superset, workout.exercises.single.sets.single.kind, ...template.exerciseSupersets], [false, null, false]);
       expect(await StorageService.getPinnedNotes(), {'bench': 'Seat on 4'});
       expect(await StorageService.wasUpdateChecked(), isFalse);
