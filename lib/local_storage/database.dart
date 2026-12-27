@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/local_storage/legacy_import.dart';
+import 'package:jim_bro/models/workout_models.dart' show SetKind;
 import 'package:path_provider/path_provider.dart';
 
 part 'database.g.dart';
@@ -108,6 +109,8 @@ class TemplateExercises extends Table {
   TextColumn get exerciseId => text()();
   TextColumn get name => text()();
   TextColumn get target => text().nullable()();
+  // whether it's done in turns with the next one
+  BoolColumn get superset => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {templateId, position};
@@ -158,6 +161,8 @@ class WorkoutExercises extends Table {
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get target => text().nullable()();
   TextColumn get note => text().nullable()();
+  // whether it's done in turns with the next one
+  BoolColumn get superset => boolean().withDefault(const Constant(false))();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -210,6 +215,10 @@ class WorkoutSets extends Table {
   RealColumn get weightKg => real()();
   IntColumn get reps => integer()();
   IntColumn get durationSeconds => integer().nullable()();
+  // null when it was logged before sets had a kind
+  TextColumn get kind => textEnum<SetKind>().nullable()();
+  // how many more reps would have been possible
+  IntColumn get repsLeft => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {workoutExerciseId, position};
@@ -389,6 +398,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 12) {
             await m.addColumn(workouts, workouts.note);
             await m.addColumn(workoutExercises, workoutExercises.note);
+            await m.addColumn(workoutExercises, workoutExercises.superset);
+            await m.addColumn(templateExercises, templateExercises.superset);
+            await m.addColumn(workoutSets, workoutSets.kind);
+            await m.addColumn(workoutSets, workoutSets.repsLeft);
             if (from >= 10) await m.addColumn(exerciseOptions, exerciseOptions.note);
           }
           await customStatement('PRAGMA user_version = $schemaVersion');

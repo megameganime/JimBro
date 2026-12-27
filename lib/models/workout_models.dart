@@ -23,6 +23,9 @@ class WorkoutTemplate {
 
   /// What to aim for per exercise, such as '2–3 sets of 8–10 reps', or null.
   final List<String?> exerciseTargets;
+
+  /// Whether an exercise is done together with the next one, see [Exercise.superset].
+  final List<bool> exerciseSupersets;
   final DateTime createdAt;
 
   /// Comes with the app, so it can't be deleted.
@@ -34,20 +37,23 @@ class WorkoutTemplate {
     required this.exerciseNames,
     List<String>? exerciseIds,
     List<String?>? exerciseTargets,
+    List<bool>? exerciseSupersets,
     DateTime? createdAt,
     this.isBuiltIn = false,
-  })  : exerciseTargets = exerciseTargets ?? List<String?>.filled(exerciseNames.length, null),
+  })  : exerciseSupersets = exerciseSupersets ?? List<bool>.filled(exerciseNames.length, false),
+        exerciseTargets = exerciseTargets ?? List<String?>.filled(exerciseNames.length, null),
         exerciseIds = exerciseIds ?? List<String>.generate(exerciseNames.length, (_) => _newId()),
         createdAt = createdAt ?? DateTime.now();
 
   factory WorkoutTemplate.create(String name,
-      [List<String>? exerciseNames, List<String>? exerciseIds, List<String?>? exerciseTargets]) {
+      [List<String>? exerciseNames, List<String>? exerciseIds, List<String?>? exerciseTargets, List<bool>? exerciseSupersets]) {
     return WorkoutTemplate(
       id: _newId(),
       name: name,
       exerciseNames: exerciseNames ?? [],
       exerciseIds: exerciseIds,
       exerciseTargets: exerciseTargets,
+      exerciseSupersets: exerciseSupersets,
       createdAt: DateTime.now(),
     );
   }
@@ -146,7 +152,13 @@ class WorkoutInstance {
         date: DateTime.now(),
         exercises: [
           for (final (i, name) in template.exerciseNames.indexed)
-            Exercise(id: template.exerciseIds[i], name: name, sets: [], target: template.exerciseTargets[i]),
+            Exercise(
+              id: template.exerciseIds[i],
+              name: name,
+              sets: [],
+              target: template.exerciseTargets[i],
+              superset: template.exerciseSupersets[i],
+            ),
         ],
       );
 
@@ -198,23 +210,28 @@ class Exercise {
   /// What was special this time, such as 'left shoulder hurt'.
   final String? note;
 
+  /// Whether it's done in turns with the next exercise of the workout. Means nothing for the last one.
+  final bool superset;
+
   Exercise({
     required this.id,
     required this.name,
     required this.sets,
     DateTime? createdAt,
     this.target,
+    this.superset = false,
     String? note,
   })  : createdAt = createdAt ?? DateTime.now(),
         note = textOrNull(note);
 
   /// Without a value, everything stays as it is. An empty [note] removes it.
-  Exercise copyWith({List<SetEntry>? sets, String? note}) => Exercise(
+  Exercise copyWith({List<SetEntry>? sets, String? note, bool? superset}) => Exercise(
         id: id,
         name: name,
         sets: sets ?? this.sets,
         createdAt: createdAt,
         target: target,
+        superset: superset ?? this.superset,
         note: note ?? this.note,
       );
 
@@ -246,20 +263,58 @@ class Exercise {
   }
 }
 
+/// What a set was for.
+enum SetKind {
+  working('Working set', ''),
+  warmUp('Warm-up', 'W'),
+  drop('Drop set', 'D'),
+  failure('To failure', 'F');
+
+  const SetKind(this.label, this.mark);
+
+  final String label;
+
+  /// Shown in place of the number of the set.
+  final String mark;
+}
+
 class SetEntry {
   // Stored internally as kilograms
   final double weightKg;
   final int reps;
   final int? durationSeconds;
 
+  /// Null for sets that were logged before they had a kind. Those may include warm-ups.
+  final SetKind? kind;
+
+  /// How many more reps would have been possible, if the user said so.
+  final int? repsLeft;
+
   SetEntry({
     required this.weightKg,
     required this.reps,
     this.durationSeconds,
+    this.kind,
+    this.repsLeft,
   });
 
-  SetEntry copyWith({double? weightKg}) =>
-      SetEntry(weightKg: weightKg ?? this.weightKg, reps: reps, durationSeconds: durationSeconds);
+  bool get isWarmUp => kind == SetKind.warmUp;
+
+  /// Without a value, everything stays as it is.
+  SetEntry copyWith({
+    double? weightKg,
+    int? reps,
+    int? Function()? durationSeconds,
+    SetKind? kind,
+    int? Function()? repsLeft,
+  }) =>
+      SetEntry(
+        weightKg: weightKg ?? this.weightKg,
+        reps: reps ?? this.reps,
+        durationSeconds: durationSeconds == null ? this.durationSeconds : durationSeconds(),
+        kind: kind ?? this.kind,
+        repsLeft: repsLeft == null ? this.repsLeft : repsLeft(),
+      );
 
   Map<String, dynamic> toJson() => {
         'weightKg': weightKg,

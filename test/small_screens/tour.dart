@@ -28,11 +28,12 @@ const _sizes = {
 };
 
 /// Goes through every page and dialog on every size. Anything that is cut off or overflows is
-/// reported together with the step it happened in.
-void testEverySize({required double textScale}) {
+/// reported together with the step it happened in. Half of the sizes are tested at a time, because
+/// tests in different files run at the same time.
+void testSizes({required double textScale, required bool firstHalf}) {
   setUpAll(loadFonts);
 
-  for (final MapEntry(key: name, value: size) in _sizes.entries) {
+  for (final MapEntry(key: name, value: size) in firstHalf ? _sizes.entries.take(3) : _sizes.entries.skip(3)) {
     final id = '${name.replaceAll(' ', '-')}${textScale == 1 ? '' : '-large-text'}';
     testWidgets('everything fits on a $name, text x$textScale', (tester) async {
       // every theme and unit gets its share of the sizes
@@ -75,9 +76,10 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
   await logWorkout(daysAgo(7), [
     anExercise('Bench', [aSet(100, 8), aSet(105, 6, 30)]).copyWith(note: 'Left shoulder hurt a little, so I stopped early'),
     anExercise('Dips', [aSet(10, 12)]),
-  ]);
+  ].map((exercise) => exercise.copyWith(superset: true)).toList());
   await logWorkout(daysAgo(0), name: 'Upper body with a bit of everything and stretching', [
-    anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35)]).copyWith(note: 'Slower on the way down'),
+    anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35).copyWith(kind: SetKind.drop, repsLeft: () => 5)])
+        .copyWith(note: 'Slower on the way down', superset: true),
     anExercise('Dips', []),
   ]);
   for (final (days, activity) in [(0, rowing), (2, findActivity('cross_country_skiing')), (9, running), (20, cycling)]) {
@@ -372,6 +374,9 @@ class _Tour {
     await tester.enterText(field('Note'), 'Slept badly and had no breakfast, so everything felt heavier than last week');
     await step('workout-note', () => press(find.text('Save')));
     await step('training-new-set', () => press(find.text('Add Set').last));
+    await step('set-type', () => press(find.byTooltip('Type of set 2 of Bench')));
+    await step('reps-left', () => press(find.textContaining('Reps left')));
+    await cancel();
     await step('training-rest', () => press(find.byTooltip('Log set 1 of Dips')));
     await keyboard();
     await step('training-end', () => scrollTo(find.text('Finish workout').last));

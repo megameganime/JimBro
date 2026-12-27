@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/formats.dart';
+import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/notes.dart';
+import 'package:jim_bro/widgets/set_kind.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/target_dialog.dart';
 
@@ -30,8 +33,13 @@ List<SetEntry> findSets(String exerciseId, String exerciseName, List<Exercise> e
     findExercise(exerciseId, exerciseName, exercises)?.sets ?? [];
 
 /// One line describing [set], whose weight is already in [unit].
-String describeSet(SetEntry set, WeightUnit unit) =>
-    '${set.reps} reps • ${unit.format(set.weightKg)}${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}';
+String describeSet(SetEntry set, WeightUnit unit) => [
+      '${set.reps} reps',
+      unit.format(set.weightKg),
+      if (set.durationSeconds case final seconds?) '${seconds}s',
+      if (set.kind case final kind? when kind != SetKind.working) kind.label,
+      if (set.repsLeft case final left?) '${formatRepsLeft(left)} left',
+    ].join(' • ');
 
 /// What the template says to aim for.
 class TargetText extends StatelessWidget {
@@ -93,10 +101,11 @@ class ExerciseEditorState {
   final DateTime createdAt;
   String? target;
   String? note;
+  bool superset;
   final TextEditingController nameController;
   final List<SetEditorState> setEditors = [];
 
-  ExerciseEditorState({String? id, DateTime? createdAt, String? name, this.target, this.note, List<SetEntry>? existingSets})
+  ExerciseEditorState({String? id, DateTime? createdAt, String? name, this.target, this.note, this.superset = false, List<SetEntry>? existingSets})
       : id = id ?? Exercise.create(name ?? '').id,
         createdAt = createdAt ?? DateTime.now(),
         nameController = TextEditingController(text: name ?? '') {
@@ -115,6 +124,7 @@ class ExerciseEditorState {
           name: exercise.name,
           target: exercise.target,
           note: exercise.note,
+          superset: exercise.superset,
           existingSets: exercise.sets,
         );
 
@@ -124,8 +134,25 @@ class ExerciseEditorState {
             id: i < template.exerciseIds.length ? template.exerciseIds[i] : null,
             name: template.exerciseNames[i],
             target: i < template.exerciseTargets.length ? template.exerciseTargets[i] : null,
+            superset: template.exerciseSupersets[i],
           ),
       ];
+
+  /// Removes the one at [index] from [exercises].
+  static void remove(List<ExerciseEditorState> exercises, int index) {
+    final removed = exercises.removeAt(index);
+    // the one before it has nothing to take turns with anymore
+    if (index > 0 && !removed.superset) exercises[index - 1].superset = false;
+  }
+
+  /// Puts [exercises] into another [order]. Supersets that were pulled apart are none anymore.
+  static List<ExerciseEditorState> sort(List<ExerciseEditorState> exercises, List<int> order) {
+    for (final (place, index) in order.indexed) {
+      final isTogether = place + 1 < order.length && order[place + 1] == index + 1;
+      if (!isTogether) exercises[index].superset = false;
+    }
+    return [for (final index in order) exercises[index]];
+  }
 
   String get displayName {
     final name = nameController.text.trim();
@@ -141,14 +168,8 @@ class ExerciseEditorState {
       createdAt: createdAt,
       target: target,
       note: note,
-      sets: [
-        for (final set in setEditors)
-          SetEntry(
-            weightKg: unit.tryParse(set.weightController.text) ?? 0.0,
-            reps: int.tryParse(set.repsController.text) ?? 0,
-            durationSeconds: int.tryParse(set.durationController.text),
-          ),
-      ],
+      superset: superset,
+      sets: [for (final set in setEditors) set.toSet(unit)],
     );
   }
 
@@ -200,10 +221,12 @@ class ExerciseEditorState {
     Exercise? previous,
     required Map<String, String> pinnedNotes,
     bool showAddSet = true,
+    // whether it can be done in turns with the one below it
+    bool hasNext = false,
     required WeightUnit unit,
   }) {
     final previousSets = previous?.sets ?? const <SetEntry>[];
-    return Card(
+    final card = Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -256,6 +279,13 @@ class ExerciseEditorState {
                           label: const Text('Notes'),
                           onPressed: editNotes,
                         ),
+                      if (hasNext)
+                        TextButton.icon(
+                          style: style,
+                          icon: Icon(superset ? Icons.link_off : Icons.link, size: 18),
+                          label: Text(superset ? 'No superset' : 'Superset'),
+                          onPressed: () => setState(() => superset = !superset),
+                        ),
                     ],
                   ),
                   Padding(
@@ -275,7 +305,7 @@ class ExerciseEditorState {
                 for (var i = 0; i < setEditors.length; i++)
                   (() {
                     final idx = i;
-                    return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit, suggestions: [
+                    return setEditors[idx].buildEditor(setState, number: idx + 1, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit, suggestions: [
                       // the other sets of this workout, then the ones from last time
                       for (final (j, set) in setEditors.indexed)
                         if (j != idx) (reps: set.repsController.text, weight: set.weightController.text, seconds: set.durationController.text),
@@ -285,7 +315,8 @@ class ExerciseEditorState {
                   })(),
                 if (showAddSet)
                   TextButton.icon(
-                    onPressed: () => setState(() => setEditors.add(SetEditorState())),
+                    onPressed: () => setState(() => setEditors.add(
+                        SetEditorState(nextKind([for (final set in setEditors) set.kind], RepTarget.tryParse(target))))),
                     icon: const Icon(Icons.add),
                     label: const Text('Add Set'),
                   ),
@@ -295,6 +326,7 @@ class ExerciseEditorState {
         ),
       ),
     );
+    return hasNext && superset ? Column(children: [card, const SupersetLink()]) : card;
   }
 }
 
@@ -302,10 +334,21 @@ class SetEditorState {
   final TextEditingController repsController = TextEditingController();
   final TextEditingController weightController = TextEditingController();
   final TextEditingController durationController = TextEditingController();
+  SetKind? kind;
+  int? repsLeft;
 
-  SetEditorState();
+  SetEditorState(this.kind);
 
-  SetEditorState.fromSetEntry(SetEntry s) {
+  /// The typed values, with the weight in [unit].
+  SetEntry toSet(WeightUnit unit) => SetEntry(
+        weightKg: unit.tryParse(weightController.text) ?? 0,
+        reps: int.tryParse(repsController.text) ?? 0,
+        durationSeconds: int.tryParse(durationController.text),
+        kind: kind,
+        repsLeft: repsLeft,
+      );
+
+  SetEditorState.fromSetEntry(SetEntry s) : kind = s.kind, repsLeft = s.repsLeft {
     repsController.text = s.reps.toString();
     // SetEntry.weightKg is holding display units if service converted on load
     weightController.text = Formats.decimal(s.weightKg);
@@ -314,6 +357,7 @@ class SetEditorState {
 
   Widget buildEditor(
     void Function(void Function()) setState, {
+    required int number,
     required VoidCallback onRemove,
     required WeightUnit unit,
     required List<({String reps, String weight, String seconds})> suggestions,
@@ -333,16 +377,30 @@ class SetEditorState {
                   keyboardType: TextInputType.numberWithOptions(decimal: decimal),
                 ),
               );
-          return Row(
+          final remove = IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove);
+          final type = SetKindButton(
+            number: number,
+            kind: kind,
+            repsLeft: repsLeft,
+            name: 'set $number',
+            onChanged: (changed, left) => setState(() {
+              kind = changed;
+              repsLeft = left;
+            }),
+          );
+          final fields = Row(
             children: [
               field(repsController, 'Reps', suggestions.map((set) => set.reps), flex: 5),
               const SizedBox(width: 6),
               field(weightController, unit.label, suggestions.map((set) => set.weight), flex: 6, decimal: true),
               const SizedBox(width: 6),
               field(durationController, 'Sec', suggestions.map((set) => set.seconds), flex: 5),
-              IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove),
             ],
           );
+          // the numbers need all of a narrow screen
+          return MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(340)
+              ? Column(children: [Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [type, remove]), fields])
+              : Row(children: [type, const SizedBox(width: 6), Expanded(child: fields), remove]);
         },
       ),
     );

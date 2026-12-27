@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/workout_models.dart';
 
 /// The sets of one exercise while training: those that were done, and those still to do.
@@ -18,7 +19,9 @@ class ExerciseTraining {
   ExerciseTraining(this.exercise, {Exercise? lastTime})
       : note = exercise.note,
         logged = [...exercise.sets],
-        planned = [...?lastTime?.sets.skip(exercise.sets.length)],
+        planned = [
+          ...withKinds(lastTime?.sets ?? const [], RepTarget.tryParse(exercise.target)).skip(exercise.sets.length),
+        ],
         lastNote = lastTime?.note {
     if (logged.isEmpty && planned.isEmpty) addSet();
   }
@@ -46,28 +49,53 @@ class ExerciseTraining {
   void takeBack(int index) => planned.insert(0, logged.removeAt(index));
 
   /// Adds a set to do, like the one before it.
-  void addSet() => planned.add(sets.lastOrNull ?? SetEntry(weightKg: 0, reps: 0));
+  void addSet() {
+    final last = sets.lastOrNull ?? SetEntry(weightKg: 0, reps: 0);
+    planned.add(last.copyWith(
+      kind: nextKind([for (final set in sets) set.kind], RepTarget.tryParse(exercise.target)),
+      repsLeft: () => null,
+    ));
+  }
+
+  double get _heaviest => planned.where((set) => !set.isWarmUp).fold(0.0, (weight, set) => max(weight, set.weightKg));
+
+  bool _isFilled(SetEntry set) => !set.isWarmUp && set.kind != SetKind.drop && set.weightKg > _heaviest - 0.01;
 
   /// Puts [suggestion] into the heaviest sets that are still to do. Lighter ones are warm-ups.
   void fill(SetEntry suggestion) {
-    final heaviest = planned.fold(0.0, (weight, set) => max(weight, set.weightKg));
+    final filled = [for (final set in planned) _isFilled(set)];
     for (final (i, set) in planned.indexed) {
-      if (set.weightKg > heaviest - 0.01) planned[i] = suggestion;
+      if (filled[i]) planned[i] = SetEntry(weightKg: suggestion.weightKg, reps: suggestion.reps, kind: set.kind);
     }
   }
 
   /// Whether [fill] would change anything.
-  bool canFill(SetEntry suggestion) {
-    if (planned.isEmpty) return false;
-    final heaviest = planned.fold(0.0, (weight, set) => max(weight, set.weightKg));
-    return planned.any((set) =>
-        set.weightKg > heaviest - 0.01 &&
-        ((set.weightKg - suggestion.weightKg).abs() > 0.01 || set.reps != suggestion.reps));
-  }
+  bool canFill(SetEntry suggestion) => planned.any((set) =>
+      _isFilled(set) && ((set.weightKg - suggestion.weightKg).abs() > 0.01 || set.reps != suggestion.reps));
 
   void remove(int index) => isLogged(index) ? logged.removeAt(index) : planned.removeAt(index - logged.length);
 
   Exercise toExercise() => exercise.copyWith(sets: [...logged], note: note ?? '');
+}
+
+/// The [sets] of last time as they are planned now. Older ones have no kind yet: when the [target]
+/// includes warm-up sets, the first ones are, as long as they are lighter than the heaviest.
+List<SetEntry> withKinds(List<SetEntry> sets, RepTarget? target) {
+  final isOld = sets.every((set) => set.kind == null);
+  final heaviest = sets.fold(0.0, (weight, set) => max(weight, set.weightKg));
+  final warmUps = isOld ? sets.take(target?.maxWarmUps ?? 0).takeWhile((set) => set.weightKg < heaviest - 0.01).length : 0;
+  return [
+    for (final (i, set) in sets.indexed)
+      set.copyWith(kind: set.kind ?? (i < warmUps ? SetKind.warmUp : SetKind.working), repsLeft: () => null),
+  ];
+}
+
+/// What a new set behind the ones [before] it is for: a warm-up until there are as many as the
+/// [target] says, and then a working set. Drop sets come in a row.
+SetKind nextKind(List<SetKind?> before, RepTarget? target) {
+  if (before.lastOrNull == SetKind.drop) return SetKind.drop;
+  final warmUps = before.where((kind) => kind == SetKind.warmUp).length;
+  return warmUps == before.length && warmUps < (target?.minWarmUps ?? 0) ? SetKind.warmUp : SetKind.working;
 }
 
 /// Rest after a set until the user changes it for an exercise.
@@ -76,12 +104,35 @@ const defaultRest = Duration(minutes: 2);
 /// Where a set is in a workout.
 typedef SetPosition = ({int exercise, int set});
 
-/// The next set to do: in the exercise [after] if there is one left, then in the ones behind it,
-/// then in those that were skipped. Null when everything is done.
+/// The exercises that are done in turns with the one at [index], or only that one.
+({int first, int last}) findSuperset(List<ExerciseTraining> exercises, int index) {
+  var first = index, last = index;
+  while (first > 0 && exercises[first - 1].exercise.superset) {
+    first--;
+  }
+  while (last < exercises.length - 1 && exercises[last].exercise.superset) {
+    last++;
+  }
+  return (first: first, last: last);
+}
+
+/// The next set to do: in the exercise [after] or its superset if there is one left, then in the ones
+/// behind it, then in those that were skipped. Null when everything is done.
 SetPosition? findNextSet(List<ExerciseTraining> exercises, {int after = 0}) {
   for (var i = 0; i < exercises.length; i++) {
-    final index = (after + i) % exercises.length;
-    if (!exercises[index].isDone) return (exercise: index, set: exercises[index].logged.length);
+    final group = findSuperset(exercises, (after + i) % exercises.length);
+    // the one that is behind the others
+    int? next;
+    for (var index = group.first; index <= group.last; index++) {
+      if (exercises[index].isDone) continue;
+      if (next == null || exercises[index].logged.length < exercises[next].logged.length) next = index;
+    }
+    if (next != null) return (exercise: next, set: exercises[next].logged.length);
   }
   return null;
 }
+
+/// Whether the user goes on with [next] right after a set of the exercise at [index], because both are
+/// in the same round of a superset.
+bool isSameRound(List<ExerciseTraining> exercises, int index, int next) =>
+    next > index && next <= findSuperset(exercises, index).last;

@@ -1495,6 +1495,21 @@ class $TemplateExercisesTable extends TemplateExercises
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _supersetMeta = const VerificationMeta(
+    'superset',
+  );
+  @override
+  late final GeneratedColumn<bool> superset = GeneratedColumn<bool>(
+    'superset',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("superset" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     templateId,
@@ -1502,6 +1517,7 @@ class $TemplateExercisesTable extends TemplateExercises
     exerciseId,
     name,
     target,
+    superset,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1553,6 +1569,12 @@ class $TemplateExercisesTable extends TemplateExercises
         target.isAcceptableOrUnknown(data['target']!, _targetMeta),
       );
     }
+    if (data.containsKey('superset')) {
+      context.handle(
+        _supersetMeta,
+        superset.isAcceptableOrUnknown(data['superset']!, _supersetMeta),
+      );
+    }
     return context;
   }
 
@@ -1582,6 +1604,10 @@ class $TemplateExercisesTable extends TemplateExercises
         DriftSqlType.string,
         data['${effectivePrefix}target'],
       ),
+      superset: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}superset'],
+      )!,
     );
   }
 
@@ -1598,12 +1624,14 @@ class TemplateExerciseRow extends DataClass
   final String exerciseId;
   final String name;
   final String? target;
+  final bool superset;
   const TemplateExerciseRow({
     required this.templateId,
     required this.position,
     required this.exerciseId,
     required this.name,
     this.target,
+    required this.superset,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1615,6 +1643,7 @@ class TemplateExerciseRow extends DataClass
     if (!nullToAbsent || target != null) {
       map['target'] = Variable<String>(target);
     }
+    map['superset'] = Variable<bool>(superset);
     return map;
   }
 
@@ -1627,6 +1656,7 @@ class TemplateExerciseRow extends DataClass
       target: target == null && nullToAbsent
           ? const Value.absent()
           : Value(target),
+      superset: Value(superset),
     );
   }
 
@@ -1641,6 +1671,7 @@ class TemplateExerciseRow extends DataClass
       exerciseId: serializer.fromJson<String>(json['exerciseId']),
       name: serializer.fromJson<String>(json['name']),
       target: serializer.fromJson<String?>(json['target']),
+      superset: serializer.fromJson<bool>(json['superset']),
     );
   }
   @override
@@ -1652,6 +1683,7 @@ class TemplateExerciseRow extends DataClass
       'exerciseId': serializer.toJson<String>(exerciseId),
       'name': serializer.toJson<String>(name),
       'target': serializer.toJson<String?>(target),
+      'superset': serializer.toJson<bool>(superset),
     };
   }
 
@@ -1661,12 +1693,14 @@ class TemplateExerciseRow extends DataClass
     String? exerciseId,
     String? name,
     Value<String?> target = const Value.absent(),
+    bool? superset,
   }) => TemplateExerciseRow(
     templateId: templateId ?? this.templateId,
     position: position ?? this.position,
     exerciseId: exerciseId ?? this.exerciseId,
     name: name ?? this.name,
     target: target.present ? target.value : this.target,
+    superset: superset ?? this.superset,
   );
   TemplateExerciseRow copyWithCompanion(TemplateExercisesCompanion data) {
     return TemplateExerciseRow(
@@ -1679,6 +1713,7 @@ class TemplateExerciseRow extends DataClass
           : this.exerciseId,
       name: data.name.present ? data.name.value : this.name,
       target: data.target.present ? data.target.value : this.target,
+      superset: data.superset.present ? data.superset.value : this.superset,
     );
   }
 
@@ -1689,14 +1724,15 @@ class TemplateExerciseRow extends DataClass
           ..write('position: $position, ')
           ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
-          ..write('target: $target')
+          ..write('target: $target, ')
+          ..write('superset: $superset')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(templateId, position, exerciseId, name, target);
+      Object.hash(templateId, position, exerciseId, name, target, superset);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1705,7 +1741,8 @@ class TemplateExerciseRow extends DataClass
           other.position == this.position &&
           other.exerciseId == this.exerciseId &&
           other.name == this.name &&
-          other.target == this.target);
+          other.target == this.target &&
+          other.superset == this.superset);
 }
 
 class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
@@ -1714,6 +1751,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
   final Value<String> exerciseId;
   final Value<String> name;
   final Value<String?> target;
+  final Value<bool> superset;
   final Value<int> rowid;
   const TemplateExercisesCompanion({
     this.templateId = const Value.absent(),
@@ -1721,6 +1759,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     this.exerciseId = const Value.absent(),
     this.name = const Value.absent(),
     this.target = const Value.absent(),
+    this.superset = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TemplateExercisesCompanion.insert({
@@ -1729,6 +1768,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     required String exerciseId,
     required String name,
     this.target = const Value.absent(),
+    this.superset = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : templateId = Value(templateId),
        position = Value(position),
@@ -1740,6 +1780,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     Expression<String>? exerciseId,
     Expression<String>? name,
     Expression<String>? target,
+    Expression<bool>? superset,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1748,6 +1789,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
       if (exerciseId != null) 'exercise_id': exerciseId,
       if (name != null) 'name': name,
       if (target != null) 'target': target,
+      if (superset != null) 'superset': superset,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1758,6 +1800,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     Value<String>? exerciseId,
     Value<String>? name,
     Value<String?>? target,
+    Value<bool>? superset,
     Value<int>? rowid,
   }) {
     return TemplateExercisesCompanion(
@@ -1766,6 +1809,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
       exerciseId: exerciseId ?? this.exerciseId,
       name: name ?? this.name,
       target: target ?? this.target,
+      superset: superset ?? this.superset,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1788,6 +1832,9 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
     if (target.present) {
       map['target'] = Variable<String>(target.value);
     }
+    if (superset.present) {
+      map['superset'] = Variable<bool>(superset.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1802,6 +1849,7 @@ class TemplateExercisesCompanion extends UpdateCompanion<TemplateExerciseRow> {
           ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
           ..write('target: $target, ')
+          ..write('superset: $superset, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2466,6 +2514,21 @@ class $WorkoutExercisesTable extends WorkoutExercises
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _supersetMeta = const VerificationMeta(
+    'superset',
+  );
+  @override
+  late final GeneratedColumn<bool> superset = GeneratedColumn<bool>(
+    'superset',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("superset" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2476,6 +2539,7 @@ class $WorkoutExercisesTable extends WorkoutExercises
     createdAt,
     target,
     note,
+    superset,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2544,6 +2608,12 @@ class $WorkoutExercisesTable extends WorkoutExercises
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('superset')) {
+      context.handle(
+        _supersetMeta,
+        superset.isAcceptableOrUnknown(data['superset']!, _supersetMeta),
+      );
+    }
     return context;
   }
 
@@ -2589,6 +2659,10 @@ class $WorkoutExercisesTable extends WorkoutExercises
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      superset: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}superset'],
+      )!,
     );
   }
 
@@ -2608,6 +2682,7 @@ class WorkoutExerciseRow extends DataClass
   final DateTime createdAt;
   final String? target;
   final String? note;
+  final bool superset;
   const WorkoutExerciseRow({
     required this.id,
     required this.workoutId,
@@ -2617,6 +2692,7 @@ class WorkoutExerciseRow extends DataClass
     required this.createdAt,
     this.target,
     this.note,
+    required this.superset,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2633,6 +2709,7 @@ class WorkoutExerciseRow extends DataClass
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    map['superset'] = Variable<bool>(superset);
     return map;
   }
 
@@ -2648,6 +2725,7 @@ class WorkoutExerciseRow extends DataClass
           ? const Value.absent()
           : Value(target),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      superset: Value(superset),
     );
   }
 
@@ -2665,6 +2743,7 @@ class WorkoutExerciseRow extends DataClass
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       target: serializer.fromJson<String?>(json['target']),
       note: serializer.fromJson<String?>(json['note']),
+      superset: serializer.fromJson<bool>(json['superset']),
     );
   }
   @override
@@ -2679,6 +2758,7 @@ class WorkoutExerciseRow extends DataClass
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'target': serializer.toJson<String?>(target),
       'note': serializer.toJson<String?>(note),
+      'superset': serializer.toJson<bool>(superset),
     };
   }
 
@@ -2691,6 +2771,7 @@ class WorkoutExerciseRow extends DataClass
     DateTime? createdAt,
     Value<String?> target = const Value.absent(),
     Value<String?> note = const Value.absent(),
+    bool? superset,
   }) => WorkoutExerciseRow(
     id: id ?? this.id,
     workoutId: workoutId ?? this.workoutId,
@@ -2700,6 +2781,7 @@ class WorkoutExerciseRow extends DataClass
     createdAt: createdAt ?? this.createdAt,
     target: target.present ? target.value : this.target,
     note: note.present ? note.value : this.note,
+    superset: superset ?? this.superset,
   );
   WorkoutExerciseRow copyWithCompanion(WorkoutExercisesCompanion data) {
     return WorkoutExerciseRow(
@@ -2713,6 +2795,7 @@ class WorkoutExerciseRow extends DataClass
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       target: data.target.present ? data.target.value : this.target,
       note: data.note.present ? data.note.value : this.note,
+      superset: data.superset.present ? data.superset.value : this.superset,
     );
   }
 
@@ -2726,7 +2809,8 @@ class WorkoutExerciseRow extends DataClass
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
           ..write('target: $target, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('superset: $superset')
           ..write(')'))
         .toString();
   }
@@ -2741,6 +2825,7 @@ class WorkoutExerciseRow extends DataClass
     createdAt,
     target,
     note,
+    superset,
   );
   @override
   bool operator ==(Object other) =>
@@ -2753,7 +2838,8 @@ class WorkoutExerciseRow extends DataClass
           other.name == this.name &&
           other.createdAt == this.createdAt &&
           other.target == this.target &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.superset == this.superset);
 }
 
 class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
@@ -2765,6 +2851,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
   final Value<DateTime> createdAt;
   final Value<String?> target;
   final Value<String?> note;
+  final Value<bool> superset;
   const WorkoutExercisesCompanion({
     this.id = const Value.absent(),
     this.workoutId = const Value.absent(),
@@ -2774,6 +2861,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     this.createdAt = const Value.absent(),
     this.target = const Value.absent(),
     this.note = const Value.absent(),
+    this.superset = const Value.absent(),
   });
   WorkoutExercisesCompanion.insert({
     this.id = const Value.absent(),
@@ -2784,6 +2872,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     required DateTime createdAt,
     this.target = const Value.absent(),
     this.note = const Value.absent(),
+    this.superset = const Value.absent(),
   }) : workoutId = Value(workoutId),
        position = Value(position),
        exerciseId = Value(exerciseId),
@@ -2798,6 +2887,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     Expression<DateTime>? createdAt,
     Expression<String>? target,
     Expression<String>? note,
+    Expression<bool>? superset,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2808,6 +2898,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (target != null) 'target': target,
       if (note != null) 'note': note,
+      if (superset != null) 'superset': superset,
     });
   }
 
@@ -2820,6 +2911,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     Value<DateTime>? createdAt,
     Value<String?>? target,
     Value<String?>? note,
+    Value<bool>? superset,
   }) {
     return WorkoutExercisesCompanion(
       id: id ?? this.id,
@@ -2830,6 +2922,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
       createdAt: createdAt ?? this.createdAt,
       target: target ?? this.target,
       note: note ?? this.note,
+      superset: superset ?? this.superset,
     );
   }
 
@@ -2860,6 +2953,9 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (superset.present) {
+      map['superset'] = Variable<bool>(superset.value);
+    }
     return map;
   }
 
@@ -2873,7 +2969,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExerciseRow> {
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
           ..write('target: $target, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('superset: $superset')
           ..write(')'))
         .toString();
   }
@@ -2942,12 +3039,34 @@ class $WorkoutSetsTable extends WorkoutSets
     requiredDuringInsert: false,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<SetKind?, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<SetKind?>($WorkoutSetsTable.$converterkindn);
+  static const VerificationMeta _repsLeftMeta = const VerificationMeta(
+    'repsLeft',
+  );
+  @override
+  late final GeneratedColumn<int> repsLeft = GeneratedColumn<int>(
+    'reps_left',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     workoutExerciseId,
     position,
     weightKg,
     reps,
     durationSeconds,
+    kind,
+    repsLeft,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3005,6 +3124,12 @@ class $WorkoutSetsTable extends WorkoutSets
         ),
       );
     }
+    if (data.containsKey('reps_left')) {
+      context.handle(
+        _repsLeftMeta,
+        repsLeft.isAcceptableOrUnknown(data['reps_left']!, _repsLeftMeta),
+      );
+    }
     return context;
   }
 
@@ -3034,6 +3159,16 @@ class $WorkoutSetsTable extends WorkoutSets
         DriftSqlType.int,
         data['${effectivePrefix}duration_seconds'],
       ),
+      kind: $WorkoutSetsTable.$converterkindn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        ),
+      ),
+      repsLeft: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_left'],
+      ),
     );
   }
 
@@ -3041,6 +3176,11 @@ class $WorkoutSetsTable extends WorkoutSets
   $WorkoutSetsTable createAlias(String alias) {
     return $WorkoutSetsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<SetKind, String, String> $converterkind =
+      const EnumNameConverter<SetKind>(SetKind.values);
+  static JsonTypeConverter2<SetKind?, String?, String?> $converterkindn =
+      JsonTypeConverter2.asNullable($converterkind);
 }
 
 class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
@@ -3049,12 +3189,16 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
   final double weightKg;
   final int reps;
   final int? durationSeconds;
+  final SetKind? kind;
+  final int? repsLeft;
   const WorkoutSetRow({
     required this.workoutExerciseId,
     required this.position,
     required this.weightKg,
     required this.reps,
     this.durationSeconds,
+    this.kind,
+    this.repsLeft,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3065,6 +3209,14 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     map['reps'] = Variable<int>(reps);
     if (!nullToAbsent || durationSeconds != null) {
       map['duration_seconds'] = Variable<int>(durationSeconds);
+    }
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(
+        $WorkoutSetsTable.$converterkindn.toSql(kind),
+      );
+    }
+    if (!nullToAbsent || repsLeft != null) {
+      map['reps_left'] = Variable<int>(repsLeft);
     }
     return map;
   }
@@ -3078,6 +3230,10 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       durationSeconds: durationSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(durationSeconds),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+      repsLeft: repsLeft == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsLeft),
     );
   }
 
@@ -3092,6 +3248,10 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       weightKg: serializer.fromJson<double>(json['weightKg']),
       reps: serializer.fromJson<int>(json['reps']),
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
+      kind: $WorkoutSetsTable.$converterkindn.fromJson(
+        serializer.fromJson<String?>(json['kind']),
+      ),
+      repsLeft: serializer.fromJson<int?>(json['repsLeft']),
     );
   }
   @override
@@ -3103,6 +3263,10 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       'weightKg': serializer.toJson<double>(weightKg),
       'reps': serializer.toJson<int>(reps),
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
+      'kind': serializer.toJson<String?>(
+        $WorkoutSetsTable.$converterkindn.toJson(kind),
+      ),
+      'repsLeft': serializer.toJson<int?>(repsLeft),
     };
   }
 
@@ -3112,6 +3276,8 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     double? weightKg,
     int? reps,
     Value<int?> durationSeconds = const Value.absent(),
+    Value<SetKind?> kind = const Value.absent(),
+    Value<int?> repsLeft = const Value.absent(),
   }) => WorkoutSetRow(
     workoutExerciseId: workoutExerciseId ?? this.workoutExerciseId,
     position: position ?? this.position,
@@ -3120,6 +3286,8 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     durationSeconds: durationSeconds.present
         ? durationSeconds.value
         : this.durationSeconds,
+    kind: kind.present ? kind.value : this.kind,
+    repsLeft: repsLeft.present ? repsLeft.value : this.repsLeft,
   );
   WorkoutSetRow copyWithCompanion(WorkoutSetsCompanion data) {
     return WorkoutSetRow(
@@ -3132,6 +3300,8 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       durationSeconds: data.durationSeconds.present
           ? data.durationSeconds.value
           : this.durationSeconds,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      repsLeft: data.repsLeft.present ? data.repsLeft.value : this.repsLeft,
     );
   }
 
@@ -3142,14 +3312,23 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
           ..write('position: $position, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
-          ..write('durationSeconds: $durationSeconds')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('kind: $kind, ')
+          ..write('repsLeft: $repsLeft')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(workoutExerciseId, position, weightKg, reps, durationSeconds);
+  int get hashCode => Object.hash(
+    workoutExerciseId,
+    position,
+    weightKg,
+    reps,
+    durationSeconds,
+    kind,
+    repsLeft,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3158,7 +3337,9 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
           other.position == this.position &&
           other.weightKg == this.weightKg &&
           other.reps == this.reps &&
-          other.durationSeconds == this.durationSeconds);
+          other.durationSeconds == this.durationSeconds &&
+          other.kind == this.kind &&
+          other.repsLeft == this.repsLeft);
 }
 
 class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
@@ -3167,6 +3348,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
   final Value<double> weightKg;
   final Value<int> reps;
   final Value<int?> durationSeconds;
+  final Value<SetKind?> kind;
+  final Value<int?> repsLeft;
   final Value<int> rowid;
   const WorkoutSetsCompanion({
     this.workoutExerciseId = const Value.absent(),
@@ -3174,6 +3357,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     this.weightKg = const Value.absent(),
     this.reps = const Value.absent(),
     this.durationSeconds = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.repsLeft = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WorkoutSetsCompanion.insert({
@@ -3182,6 +3367,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     required double weightKg,
     required int reps,
     this.durationSeconds = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.repsLeft = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : workoutExerciseId = Value(workoutExerciseId),
        position = Value(position),
@@ -3193,6 +3380,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     Expression<double>? weightKg,
     Expression<int>? reps,
     Expression<int>? durationSeconds,
+    Expression<String>? kind,
+    Expression<int>? repsLeft,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3201,6 +3390,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
       if (weightKg != null) 'weight_kg': weightKg,
       if (reps != null) 'reps': reps,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      if (kind != null) 'kind': kind,
+      if (repsLeft != null) 'reps_left': repsLeft,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3211,6 +3402,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     Value<double>? weightKg,
     Value<int>? reps,
     Value<int?>? durationSeconds,
+    Value<SetKind?>? kind,
+    Value<int?>? repsLeft,
     Value<int>? rowid,
   }) {
     return WorkoutSetsCompanion(
@@ -3219,6 +3412,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
       weightKg: weightKg ?? this.weightKg,
       reps: reps ?? this.reps,
       durationSeconds: durationSeconds ?? this.durationSeconds,
+      kind: kind ?? this.kind,
+      repsLeft: repsLeft ?? this.repsLeft,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3241,6 +3436,14 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     if (durationSeconds.present) {
       map['duration_seconds'] = Variable<int>(durationSeconds.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $WorkoutSetsTable.$converterkindn.toSql(kind.value),
+      );
+    }
+    if (repsLeft.present) {
+      map['reps_left'] = Variable<int>(repsLeft.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3255,6 +3458,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
           ..write('durationSeconds: $durationSeconds, ')
+          ..write('kind: $kind, ')
+          ..write('repsLeft: $repsLeft, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8284,6 +8489,7 @@ typedef $$TemplateExercisesTableCreateCompanionBuilder =
       required String exerciseId,
       required String name,
       Value<String?> target,
+      Value<bool> superset,
       Value<int> rowid,
     });
 typedef $$TemplateExercisesTableUpdateCompanionBuilder =
@@ -8293,6 +8499,7 @@ typedef $$TemplateExercisesTableUpdateCompanionBuilder =
       Value<String> exerciseId,
       Value<String> name,
       Value<String?> target,
+      Value<bool> superset,
       Value<int> rowid,
     });
 
@@ -8356,6 +8563,11 @@ class $$TemplateExercisesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get superset => $composableBuilder(
+    column: $table.superset,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$TemplatesTableFilterComposer get templateId {
     final $$TemplatesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -8409,6 +8621,11 @@ class $$TemplateExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get superset => $composableBuilder(
+    column: $table.superset,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TemplatesTableOrderingComposer get templateId {
     final $$TemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8455,6 +8672,9 @@ class $$TemplateExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get target =>
       $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<bool> get superset =>
+      $composableBuilder(column: $table.superset, builder: (column) => column);
 
   $$TemplatesTableAnnotationComposer get templateId {
     final $$TemplatesTableAnnotationComposer composer = $composerBuilder(
@@ -8518,6 +8738,7 @@ class $$TemplateExercisesTableTableManager
                 Value<String> exerciseId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> target = const Value.absent(),
+                Value<bool> superset = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateExercisesCompanion(
                 templateId: templateId,
@@ -8525,6 +8746,7 @@ class $$TemplateExercisesTableTableManager
                 exerciseId: exerciseId,
                 name: name,
                 target: target,
+                superset: superset,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8534,6 +8756,7 @@ class $$TemplateExercisesTableTableManager
                 required String exerciseId,
                 required String name,
                 Value<String?> target = const Value.absent(),
+                Value<bool> superset = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateExercisesCompanion.insert(
                 templateId: templateId,
@@ -8541,6 +8764,7 @@ class $$TemplateExercisesTableTableManager
                 exerciseId: exerciseId,
                 name: name,
                 target: target,
+                superset: superset,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -9103,6 +9327,7 @@ typedef $$WorkoutExercisesTableCreateCompanionBuilder =
       required DateTime createdAt,
       Value<String?> target,
       Value<String?> note,
+      Value<bool> superset,
     });
 typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
     WorkoutExercisesCompanion Function({
@@ -9114,6 +9339,7 @@ typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<String?> target,
       Value<String?> note,
+      Value<bool> superset,
     });
 
 final class $$WorkoutExercisesTableReferences
@@ -9206,6 +9432,11 @@ class $$WorkoutExercisesTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get superset => $composableBuilder(
+    column: $table.superset,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9302,6 +9533,11 @@ class $$WorkoutExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get superset => $composableBuilder(
+    column: $table.superset,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutsTableOrderingComposer get workoutId {
     final $$WorkoutsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9357,6 +9593,9 @@ class $$WorkoutExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<bool> get superset =>
+      $composableBuilder(column: $table.superset, builder: (column) => column);
 
   $$WorkoutsTableAnnotationComposer get workoutId {
     final $$WorkoutsTableAnnotationComposer composer = $composerBuilder(
@@ -9445,6 +9684,7 @@ class $$WorkoutExercisesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> target = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<bool> superset = const Value.absent(),
               }) => WorkoutExercisesCompanion(
                 id: id,
                 workoutId: workoutId,
@@ -9454,6 +9694,7 @@ class $$WorkoutExercisesTableTableManager
                 createdAt: createdAt,
                 target: target,
                 note: note,
+                superset: superset,
               ),
           createCompanionCallback:
               ({
@@ -9465,6 +9706,7 @@ class $$WorkoutExercisesTableTableManager
                 required DateTime createdAt,
                 Value<String?> target = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<bool> superset = const Value.absent(),
               }) => WorkoutExercisesCompanion.insert(
                 id: id,
                 workoutId: workoutId,
@@ -9474,6 +9716,7 @@ class $$WorkoutExercisesTableTableManager
                 createdAt: createdAt,
                 target: target,
                 note: note,
+                superset: superset,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9577,6 +9820,8 @@ typedef $$WorkoutSetsTableCreateCompanionBuilder =
       required double weightKg,
       required int reps,
       Value<int?> durationSeconds,
+      Value<SetKind?> kind,
+      Value<int?> repsLeft,
       Value<int> rowid,
     });
 typedef $$WorkoutSetsTableUpdateCompanionBuilder =
@@ -9586,6 +9831,8 @@ typedef $$WorkoutSetsTableUpdateCompanionBuilder =
       Value<double> weightKg,
       Value<int> reps,
       Value<int?> durationSeconds,
+      Value<SetKind?> kind,
+      Value<int?> repsLeft,
       Value<int> rowid,
     });
 
@@ -9638,6 +9885,17 @@ class $$WorkoutSetsTableFilterComposer
 
   ColumnFilters<int> get durationSeconds => $composableBuilder(
     column: $table.durationSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SetKind?, SetKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get repsLeft => $composableBuilder(
+    column: $table.repsLeft,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9694,6 +9952,16 @@ class $$WorkoutSetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get repsLeft => $composableBuilder(
+    column: $table.repsLeft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutExercisesTableOrderingComposer get workoutExerciseId {
     final $$WorkoutExercisesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9740,6 +10008,12 @@ class $$WorkoutSetsTableAnnotationComposer
     column: $table.durationSeconds,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<SetKind?, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get repsLeft =>
+      $composableBuilder(column: $table.repsLeft, builder: (column) => column);
 
   $$WorkoutExercisesTableAnnotationComposer get workoutExerciseId {
     final $$WorkoutExercisesTableAnnotationComposer composer = $composerBuilder(
@@ -9798,6 +10072,8 @@ class $$WorkoutSetsTableTableManager
                 Value<double> weightKg = const Value.absent(),
                 Value<int> reps = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
+                Value<SetKind?> kind = const Value.absent(),
+                Value<int?> repsLeft = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetsCompanion(
                 workoutExerciseId: workoutExerciseId,
@@ -9805,6 +10081,8 @@ class $$WorkoutSetsTableTableManager
                 weightKg: weightKg,
                 reps: reps,
                 durationSeconds: durationSeconds,
+                kind: kind,
+                repsLeft: repsLeft,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9814,6 +10092,8 @@ class $$WorkoutSetsTableTableManager
                 required double weightKg,
                 required int reps,
                 Value<int?> durationSeconds = const Value.absent(),
+                Value<SetKind?> kind = const Value.absent(),
+                Value<int?> repsLeft = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetsCompanion.insert(
                 workoutExerciseId: workoutExerciseId,
@@ -9821,6 +10101,8 @@ class $$WorkoutSetsTableTableManager
                 weightKg: weightKg,
                 reps: reps,
                 durationSeconds: durationSeconds,
+                kind: kind,
+                repsLeft: repsLeft,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

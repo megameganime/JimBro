@@ -19,6 +19,7 @@ import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/score_badge.dart';
+import 'package:jim_bro/widgets/set_kind.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/template_items.dart';
 import 'package:jim_bro/widgets/workout_calendar.dart';
@@ -39,7 +40,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   // what was done last time, by workout instance id
   Map<String, List<Exercise>> _previousExercises = {};
   // what the scores are compared to, by workout instance id
-  Map<String, ({List<Exercise> exercises, int? workoutScore})> _comparisons = {};
+  Map<String, ({List<Exercise> exercises, WorkoutInstance? workout})> _comparisons = {};
   List<String> _usedNames = [];
   // the user's own templates, followed by the built-in ones
   List<WorkoutTemplate> _templates = builtInTemplates;
@@ -61,7 +62,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     final usedNames = await StorageService.getUsedExerciseNames();
     final previousExercises = <String, List<Exercise>>{};
-    final comparisons = <String, ({List<Exercise> exercises, int? workoutScore})>{};
+    final comparisons = <String, ({List<Exercise> exercises, WorkoutInstance? workout})>{};
     for (final inst in instances) {
       final previous =
           await StorageService.getLastTime(inst.templateId, inst.exercises.map((exercise) => exercise.name), before: inst.date);
@@ -72,7 +73,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       comparisons[inst.id] = (
         // the same template first, then any other workout
         exercises: [...previous, ...await StorageService.getEarlierExercises(names: names, before: inst.date)],
-        workoutScore: previousWorkout == null ? null : scoreWorkout(previousWorkout, unit),
+        workout: previousWorkout,
       );
     }
     if (!mounted) return;
@@ -129,7 +130,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             title: 'Change order',
             labels: [for (final exercise in exercises) exercise.displayName],
           );
-          if (order != null && context.mounted) onChanged([for (final index in order) exercises[index]]);
+          if (order != null && context.mounted) onChanged(ExerciseEditorState.sort(exercises, order));
         },
       ),
     );
@@ -233,7 +234,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             final names = named.map((exercise) => exercise.nameController.text.trim()).toList();
             return nameCtrl.text.trim() != template.name.trim() ||
                 !listEquals(names, template.exerciseNames.map((name) => name.trim()).toList()) ||
-                !listEquals(named.map((exercise) => exercise.target).toList(), template.exerciseTargets);
+                !listEquals(named.map((exercise) => exercise.target).toList(), template.exerciseTargets) ||
+                !listEquals(named.map((exercise) => exercise.superset).toList(), template.exerciseSupersets);
           }
 
           return ListenableBuilder(
@@ -313,7 +315,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           final idx = i;
                           return exercises[idx].buildEditor(
                             setDialogState,
-                            onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                            onRemove: () => setDialogState(() => ExerciseEditorState.remove(exercises, idx)),
+                            hasNext: idx < exercises.length - 1,
                             previous: findExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
                             pinnedNotes: _pinnedNotes,
                             showAddSet: selectedTemplateId != null,
@@ -360,6 +363,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       final names = templateExercises.map((exercise) => exercise.nameController.text.trim()).toList();
                       final ids = templateExercises.map((exercise) => exercise.id).toList();
                       final targets = templateExercises.map((exercise) => exercise.target).toList();
+                      final supersets = templateExercises.map((exercise) => exercise.superset).toList();
                       final template = update
                           // the same id, so what was done last time still belongs to it
                           ? WorkoutTemplate(
@@ -368,9 +372,10 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                               exerciseNames: names,
                               exerciseIds: ids,
                               exerciseTargets: targets,
+                              exerciseSupersets: supersets,
                               createdAt: current.createdAt,
                             )
-                          : WorkoutTemplate.create(workoutName, names, ids, targets);
+                          : WorkoutTemplate.create(workoutName, names, ids, targets, supersets);
                       await StorageService.saveWorkoutTemplate(template);
                       await _loadAll();
                       if (!ctx.mounted) return;
@@ -451,7 +456,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         final idx = i;
                         return exercises[idx].buildEditor(
                           setDialogState,
-                          onRemove: () => setDialogState(() => exercises.removeAt(idx)),
+                          onRemove: () => setDialogState(() => ExerciseEditorState.remove(exercises, idx)),
+                            hasNext: idx < exercises.length - 1,
                           previous: findExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
                             pinnedNotes: _pinnedNotes,
                           unit: _unit,
@@ -526,7 +532,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       date: _selectedDate,
       exercises: [
         for (final exercise in inst.exercises)
-          Exercise(id: exercise.id, name: exercise.name, sets: [], target: exercise.target),
+          Exercise(id: exercise.id, name: exercise.name, sets: [], target: exercise.target, superset: exercise.superset),
       ],
     ));
   }
@@ -556,6 +562,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       [for (final exercise in inst.exercises) exercise.name],
       [for (final exercise in inst.exercises) exercise.id],
       [for (final exercise in inst.exercises) exercise.target],
+      [for (final exercise in inst.exercises) exercise.superset],
     );
     await StorageService.saveWorkoutTemplate(template);
     // a workout from another template stays part of that one's history
@@ -597,7 +604,18 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     }
 
     final comparison = _comparisons[inst.id];
-    final score = scoreWorkout(inst, _unit);
+    final lastByIndex = [
+      for (final ex in inst.exercises) findSets(ex.id, ex.name, comparison?.exercises ?? []),
+    ];
+    // the same rule for everything that is compared
+    final countWarmUps = haveOldSets([
+      for (final exercise in inst.exercises.followedBy(comparison?.workout?.exercises ?? [])) ...exercise.sets,
+      for (final sets in lastByIndex) ...sets,
+    ]);
+    int scoreOf(List<SetEntry> sets) => scoreSets(sets, _unit, countWarmUps: countWarmUps);
+    final score = scoreWorkout(inst, _unit, countWarmUps: countWarmUps);
+    final previousScore =
+        comparison?.workout == null ? null : scoreWorkout(comparison!.workout!, _unit, countWarmUps: countWarmUps);
 
     return GlassCard(
       padding: EdgeInsets.zero,
@@ -614,7 +632,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             if (inst.note case final note?) NoteText(note, onTap: () => _editWorkoutNote(inst)),
             if (score > 0) ...[
               const SizedBox(height: 6),
-              ScoreBadge(score: score, previous: comparison?.workoutScore, inProgress: !inst.isFinished),
+              ScoreBadge(score: score, previous: previousScore, inProgress: !inst.isFinished),
             ],
             if (previousTotal > 0) ...[
               const SizedBox(height: 10),
@@ -643,9 +661,9 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               final idx = i;
               final ex = inst.exercises[idx];
               final previousSets = previousByIndex[idx];
-              final lastSets = findSets(ex.id, ex.name, comparison?.exercises ?? []);
-              final exerciseScore = scoreSets(ex.sets, _unit);
-              return ListTile(
+              final lastSets = lastByIndex[idx];
+              final exerciseScore = scoreOf(ex.sets);
+              final tile = ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 title: Row(
                   children: [
@@ -682,7 +700,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: ScoreBadge(
                           score: exerciseScore,
-                          previous: lastSets.isEmpty ? null : scoreSets(lastSets, _unit),
+                          previous: lastSets.isEmpty ? null : scoreOf(lastSets),
                           inProgress: !inst.isFinished && ex.sets.length < lastSets.length,
                         ),
                       ),
@@ -701,6 +719,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   ],
                 ),
               );
+              return ex.superset && idx < inst.exercises.length - 1 ? Column(children: [tile, const SupersetLink()]) : tile;
             })(),
           OverflowBar(
             children: [

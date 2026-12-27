@@ -163,12 +163,12 @@ void main() {
 
   test('the tables for spreadsheets have a row for every set and weight', () async {
     await _fill();
-    expect((await StorageService.getWorkoutTable()).first, ['Date', 'Workout', 'Exercise', 'Set', 'Reps', 'Weight (lb)', 'Seconds']);
+    expect((await StorageService.getWorkoutTable()).first, ['Date', 'Workout', 'Exercise', 'Set', 'Reps', 'Weight (lb)', 'Seconds', 'Type']);
     expect((await StorageService.getWeightTable()).last.last, '176.4');
     await StorageService.setUnit(WeightUnit.kg);
     expect((await StorageService.getWorkoutTable()).skip(1).map((row) => row.sublist(1)), [
-      ['Straße "é", 💪', 'Bench', 1, 8, '82.5', 30],
-      ['Straße "é", 💪', 'Bench', 2, 8, '80.0', null],
+      ['Straße "é", 💪', 'Bench', 1, 8, '82.5', 30, null],
+      ['Straße "é", 💪', 'Bench', 2, 8, '80.0', null, null],
     ]);
     expect((await StorageService.getWeightTable()).last, [StorageService.dayKey(daysAgo(2)), '80.0']);
   });

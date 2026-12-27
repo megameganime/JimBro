@@ -19,6 +19,7 @@ import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/rest_bar.dart';
+import 'package:jim_bro/widgets/set_kind.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Logs the sets of a workout one after the other while training. Everything is saved right away.
@@ -156,7 +157,11 @@ class _TrainingPageState extends State<TrainingPage> {
       );
     });
     _save();
-    _startRest(training);
+    if (_open case final open? when isSameRound(exercises, exercise, open.exercise)) {
+      setState(() => _rest = null);
+    } else {
+      _startRest(training);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _showOpen());
   }
 
@@ -294,10 +299,16 @@ class _TrainingPageState extends State<TrainingPage> {
                     child: NoteText(note, onTap: _editWorkoutNote),
                   ),
                 for (final (index, exercise) in exercises.indexed)
-                  Padding(
+                  Column(
                     key: ObjectKey(exercise),
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _buildExercise(index, exercise),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildExercise(index, exercise),
+                      if (exercise.exercise.superset && index < exercises.length - 1)
+                        const SupersetLink()
+                      else
+                        const SizedBox(height: 14),
+                    ],
                   ),
                 TextButton.icon(
                   icon: const Icon(Icons.add),
@@ -411,7 +422,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final p = context.palette;
     final isLogged = training.isLogged(i), isOpen = _open == (exercise: index, set: i);
     final name = 'set ${i + 1} of ${training.exercise.name}';
-    final record = isLogged
+    final record = isLogged && !set.isWarmUp
         ? findNewRecord(set, history: [for (final session in _history[training.exercise.name] ?? const <ExerciseSession>[]) ...session.sets], before: training.logged.sublist(0, i))
         : null;
     return Column(
@@ -423,10 +434,14 @@ class _TrainingPageState extends State<TrainingPage> {
           onTap: () => setState(() => _open = isOpen ? null : (exercise: index, set: i)),
           child: Row(
             children: [
-              SizedBox(
-                width: MediaQuery.textScalerOf(context).scale(22),
-                child: Text('${i + 1}', style: TextStyle(color: p.muted)),
+              SetKindButton(
+                number: i + 1,
+                kind: set.kind,
+                repsLeft: set.repsLeft,
+                name: name,
+                onChanged: (kind, left) => _change(index, i, set.copyWith(kind: kind, repsLeft: () => left)),
               ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -515,10 +530,10 @@ class _SetFieldsState extends State<_SetFields> {
   int get _repsNow => int.tryParse(_reps.text) ?? 0;
   double get _weightNow => widget.unit.tryParse(_weight.text) ?? 0;
 
-  void _changed() => widget.onChanged(SetEntry(
+  void _changed() => widget.onChanged(widget.set.copyWith(
         reps: _repsNow,
         weightKg: _weightNow,
-        durationSeconds: int.tryParse(_seconds.text),
+        durationSeconds: () => int.tryParse(_seconds.text),
       ));
 
   void _setReps(int reps) {

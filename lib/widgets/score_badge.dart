@@ -65,7 +65,7 @@ class ScoreBadge extends StatelessWidget {
         builder: (ctx) => GlassDialog(
           title: const Text('Score'),
           content: const Text(
-            'More weight, more reps, longer sets and more sets all raise the score. Light warm-up sets count less.\n\n'
+            'More weight, more reps, longer sets and more sets all raise the score. Warm-up sets don\'t count.\n\n'
             'The arrow shows the change since the last time you did the same exercise or workout.',
           ),
           actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],

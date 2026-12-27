@@ -27,9 +27,10 @@ SetEntry? suggestSet(RepTarget? target, Iterable<List<SetEntry>> earlier, {requi
   return suggest(weight, reps + 1);
 }
 
-/// The sets with the heaviest weight. Lighter ones are warm-ups, or were done when already tired.
+/// The sets with the heaviest weight. Lighter ones were done when already tired, or are warm-ups from
+/// before sets had a kind.
 List<SetEntry> _workingSets(List<SetEntry> sets) {
-  final counted = sets.where((set) => set.reps > 0).toList();
+  final counted = sets.where((set) => set.reps > 0 && !set.isWarmUp && set.kind != SetKind.drop).toList();
   final heaviest = counted.fold(0.0, (weight, set) => max(weight, set.weightKg));
   return counted.where((set) => set.weightKg > heaviest - 0.01).toList();
 }

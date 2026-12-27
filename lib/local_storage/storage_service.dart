@@ -456,7 +456,7 @@ class StorageService {
           ..orderBy([(w) => OrderingTerm.asc(w.day), (w) => OrderingTerm.asc(w.rowId)]))
         .get();
     return [
-      ['Date', 'Workout', 'Exercise', 'Set', 'Reps', 'Weight (${unit.label})', 'Seconds'],
+      ['Date', 'Workout', 'Exercise', 'Set', 'Reps', 'Weight (${unit.label})', 'Seconds', 'Type'],
       for (final workout in await _load(rows))
         for (final exercise in workout.exercises)
           for (final (i, set) in exercise.sets.indexed)
@@ -468,6 +468,7 @@ class StorageService {
               set.reps,
               set.weightKg.toStringAsFixed(1),
               set.durationSeconds,
+              set.kind?.label,
             ],
     ];
   }
@@ -530,6 +531,7 @@ class StorageService {
         exerciseNames: own.map((e) => e.name).toList(),
         exerciseIds: own.map((e) => e.exerciseId).toList(),
         exerciseTargets: own.map((e) => e.target).toList(),
+        exerciseSupersets: own.map((e) => e.superset).toList(),
         createdAt: template.createdAt,
       );
     }).toList();
@@ -600,7 +602,13 @@ class StorageService {
     await (db.delete(db.templateExercises)..where((e) => e.templateId.equals(template.id))).go();
     for (final (i, name) in template.exerciseNames.indexed) {
       await db.into(db.templateExercises).insert(TemplateExercisesCompanion.insert(
-          templateId: template.id, position: i, exerciseId: template.exerciseIds[i], name: name, target: Value(template.exerciseTargets[i])));
+            templateId: template.id,
+            position: i,
+            exerciseId: template.exerciseIds[i],
+            name: name,
+            target: Value(template.exerciseTargets[i]),
+            superset: Value(template.exerciseSupersets[i]),
+          ));
     }
   }
 
@@ -764,6 +772,17 @@ class StorageService {
               ..limit(1, offset: index))
             .getSingle();
         await _db.delete(_db.workoutExercises).delete(exercise);
+        // the one before it has nothing to take turns with anymore
+        if (!exercise.superset) {
+          final previous = _db.selectOnly(_db.workoutExercises)
+            ..addColumns([_db.workoutExercises.position.max()])
+            ..where(_db.workoutExercises.workoutId.equals(workoutId) &
+                _db.workoutExercises.position.isSmallerThanValue(exercise.position));
+          final position = (await previous.getSingle()).read(_db.workoutExercises.position.max());
+          await (_db.update(_db.workoutExercises)
+                ..where((e) => e.workoutId.equals(workoutId) & e.position.equalsNullable(position)))
+              .write(const WorkoutExercisesCompanion(superset: Value(false)));
+        }
         return undo;
       });
 
@@ -856,7 +875,7 @@ class StorageService {
             ),
           )
           .sets
-          .add(SetEntry(weightKg: unit.fromKg(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds));
+          .add(_toSet(set, weight: unit.fromKg(set.weightKg)));
     }
     return sessions.values.toList();
   }
@@ -936,6 +955,7 @@ class StorageService {
             createdAt: exercise.createdAt,
             target: Value(exercise.target),
             note: Value(exercise.note),
+            superset: Value(exercise.superset),
           ));
       for (final (j, set) in exercise.sets.indexed) {
         await db.into(db.workoutSets).insert(WorkoutSetsCompanion.insert(
@@ -944,6 +964,8 @@ class StorageService {
               weightKg: set.weightKg,
               reps: set.reps,
               durationSeconds: Value(set.durationSeconds),
+              kind: Value(set.kind),
+              repsLeft: Value(set.repsLeft),
             ));
       }
     }
@@ -973,9 +995,10 @@ class StorageService {
                     createdAt: row.createdAt,
                     target: row.target,
                     note: row.note,
+                    superset: row.superset,
                   ));
       if (set != null) {
-        exercise.sets.add(SetEntry(weightKg: set.weightKg, reps: set.reps, durationSeconds: set.durationSeconds));
+        exercise.sets.add(_toSet(set, weight: set.weightKg));
       }
     }
 
@@ -996,6 +1019,14 @@ class StorageService {
       return _convertWeights(workout, unit.fromKg);
     }).toList();
   }
+
+  static SetEntry _toSet(WorkoutSetRow row, {required double weight}) => SetEntry(
+        weightKg: weight,
+        reps: row.reps,
+        durationSeconds: row.durationSeconds,
+        kind: row.kind,
+        repsLeft: row.repsLeft,
+      );
 
   static WorkoutInstance _convertWeights(WorkoutInstance workout, double Function(double) convert) => workout.copyWith(
         exercises: [

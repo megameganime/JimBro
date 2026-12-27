@@ -1,3 +1,3 @@
 import 'tour.dart';
 
-void main() => testEverySize(textScale: 1);
+void main() => testSizes(textScale: 1, firstHalf: true);
