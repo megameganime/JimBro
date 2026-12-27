@@ -22,24 +22,32 @@
 **Workouts**
 - Log sets one by one with reps, weight and time. What you did last time is already filled in and stays visible until the workout is finished.
 - A rest timer after every set, with its own length for each exercise.
+- Warm-up sets, drop sets, sets to failure and supersets. Body-weight and timed exercises only show the fields they need.
+- The plates for each side of the bar, and warm-up sets on the way to the weight.
+- Notes for workouts and exercises.
 - Weight and reps suggested for the next workout, for every exercise with a target.
 - A training plan by weekday or in turns, shown on the home page as the plan of the day.
 - A score for every exercise and workout, compared with the last time you did it.
 - Start from a built-in template or your own, change the order, and swap exercises for alternatives.
 - Repeat an earlier workout with one tap, or save it as a template.
 - A calendar that highlights the days you trained.
+- Templates you can share as text, and finished workouts as a picture or text.
 
 **Exercise library**
-- More than 100 exercises, searchable by name or muscle, with instructions and links to videos.
+- More than 100 exercises, searchable by name or muscle and filtered by equipment and favorites, with instructions and links to videos.
 - Everything you did with an exercise, with a chart, an estimated one-rep max and your records.
 - Add your own exercises.
 
 **Weight, calories and body**
-- Charts for weight and calories eaten, each with a goal.
+- Charts for calories eaten and for the trend of your weight, each with a goal.
+- Foods with calories and protein, typed in, picked from more than 150 built-in ones or found by their barcode.
 - Calories burned so far today, with a goal for the day or the week. There are more than 30 activities. Workouts count by themselves, and weight lifting and cardio are estimated and shown apart.
-- Steps and activities from Samsung Health, Garmin, Fitbit and other apps, if you allow it.
+- Steps, activities and the weight from your scale, read from Samsung Health, Garmin, Fitbit and other apps, if you allow it.
 - BMI, body composition and expected progress, with growth charts for ages 5 to 17, and how much you need to eat with your daily life and weekly training. These are estimates, not medical advice, and every body detail is optional.
-- Suggestions for what to eat, with amounts that fit the calories left today. What you burn is added to them.
+- What you really need to eat, worked out from what you ate and how your weight changed.
+- Your sets per muscle group for each week, and how much of the planned training you did.
+- A history of body measurements and photos.
+- Suggestions for what to eat, without the foods you leave out and with amounts that fit the calories left today. What you burn is added to them.
 - Ways to burn what you ate above your goal, with the time each one takes at your weight.
 - A home page with its cards in your own order. Goals, units and reminders can be changed right where they are shown.
 - Reminders to weigh yourself, to eat at recommended or your own times, to burn calories, and to train on planned days.
@@ -50,7 +58,8 @@
 - Dates and decimals in the format of your region.
 - One file to back up all your data and restore it on any device, and tables of your workouts and weights for other programs.
 - Undo for workouts, exercises, activities and weekly training you deleted by mistake.
-- No account. Your data is stored in a database on your device, and JimBro never sends it to anyone. When you scan a barcode, only its number goes to [Open Food Facts](https://world.openfoodfacts.org), after you agreed. The backups that Android and iOS make of the phone can include it.
+- A few short pages that help you set up the app, and solid cards for more contrast.
+- No account. Your data is stored on your device, and only leaves it when you share or export something. When you scan a barcode, only its number goes to [Open Food Facts](https://world.openfoodfacts.org), after you agreed. The backups that Android and iOS make of the phone can include your data.
 
 ## Where the numbers come from
 
@@ -78,7 +87,7 @@ JimBro can read what your phone, watch and other apps recorded. Turn it on in th
 
 Each app has to share its data first. In Samsung Health, that's under Settings > Health Connect. New data is read whenever you open JimBro, going back up to 30 days the first time.
 
-Nothing is counted twice. Walks are part of the steps of that day, a workout you logged takes the time and calories of your watch, and what you log by hand replaces the same activity from another app. JimBro never sends this data to anyone.
+Nothing is counted twice. Walks are part of the steps of that day, a workout you logged takes the time and calories of your watch, and what you log by hand replaces the same activity from another app. What JimBro reads stays on your device.
 
 The other switches under "Other apps" are for a smart scale, whose first weight of a day is used unless you type one in, and for sharing your workouts and weights with the other apps. JimBro doesn't read back what it shared, and shares no workout your watch already recorded.
 

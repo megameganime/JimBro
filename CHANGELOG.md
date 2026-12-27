@@ -2,6 +2,33 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.3.0
+
+### ✨ New Features
+- Log foods with their protein. More than 150 foods are built in, meals can be logged again with one button, and your protein goal follows your weight
+- Add packaged food by its barcode, with values from Open Food Facts
+- Suggested meals leave out what you don't eat, such as meat, gluten or nuts. You can hide dishes and add your own
+- Mark warm-up sets, drop sets and sets to failure, and connect exercises to supersets
+- Body-weight and timed exercises, such as pull-ups and planks, with only the fields they need
+- See which plates go on the bar, and get warm-up sets suggested
+- Write notes for workouts and exercises, such as the settings of a machine
+- Filter the exercise library by equipment, and mark your favorites
+- See your sets per muscle group for each week, and how much of your planned training you did
+- Keep a history of body measurements with charts, and compare photos side by side
+- See how many calories you really need, worked out from what you ate and how your weight changed
+- Share templates as text, and finished workouts as a picture or text
+- Read weight and body fat from a smart scale through Health Connect or Apple Health, and share your workouts and weight with other apps
+- A chart of your steps, with a goal per day
+- A few short pages help you set up the app the first time you open it
+
+### ⚙️ Changes
+- Warm-up sets no longer count for scores, records and suggestions
+- Your body weight counts in the score of body-weight exercises
+
+### 🚀 Improvements
+- The weight chart shows a smooth trend with the days at the right distance, for a month, three months, a year or everything
+- Easier to use with a screen reader, with larger areas to tap and stronger contrast. Cards can be made solid in the settings
+
 ## 1.2.1
 
 ### ✨ New Features
