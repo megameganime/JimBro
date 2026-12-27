@@ -20,7 +20,10 @@
 ## Features
 
 **Workouts**
-- Log sets with reps, weight and time. What you did last time stays visible until the workout is finished.
+- Log sets one by one with reps, weight and time. What you did last time is already filled in and stays visible until the workout is finished.
+- A rest timer after every set, with its own length for each exercise.
+- Weight and reps suggested for the next workout, for every exercise with a target.
+- A training plan by weekday or in turns, shown on the home page as the plan of the day.
 - A score for every exercise and workout, compared with the last time you did it.
 - Start from a built-in template or your own, change the order, and swap exercises for alternatives.
 - Repeat an earlier workout with one tap, or save it as a template.
@@ -28,6 +31,7 @@
 
 **Exercise library**
 - More than 100 exercises, searchable by name or muscle, with instructions and links to videos.
+- Everything you did with an exercise, with a chart, an estimated one-rep max and your records.
 - Add your own exercises.
 
 **Weight, calories and body**
@@ -38,12 +42,13 @@
 - Suggestions for what to eat, with amounts that fit the calories left today. What you burn is added to them.
 - Ways to burn what you ate above your goal, with the time each one takes at your weight.
 - A home page with its cards in your own order. Goals, units and reminders can be changed right where they are shown.
-- Reminders to weigh yourself, to eat at recommended or your own times, and to burn calories.
+- Reminders to weigh yourself, to eat at recommended or your own times, to burn calories, and to train on planned days.
 
 **Everywhere**
 - Kilograms and centimeters, or pounds and inches.
 - Light and dark theme, and layouts that fit small screens and large text.
 - Dates and decimals in the format of your region.
+- One file to back up all your data and restore it on any device, and tables of your workouts and weights for other programs.
 - Undo for workouts, exercises, activities and weekly training you deleted by mistake.
 - No account. Your data is stored in a database on your device, and JimBro never sends it to anyone. The backups that Android and iOS make of the phone can include it.
 
@@ -54,7 +59,7 @@
 | Calories at rest | Mifflin-St Jeor, or Katch-McArdle when body fat is known |
 | Daily life without training | 1.45 to 2.2 times the calories at rest, as [measured](https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM) for people who live like that. With steps from other apps, your usual day in the last 4 weeks decides instead: from 1.45 for up to 5,000 steps to 1.85 for 10,000 or more |
 | Activities | Weight × hours × (MET − 1), with the values of the [2024 Adult Compendium](https://pacompendium.com). An hour of lifting is 3.5 MET, an hour of running at 8 km/h is 8.5 |
-| Workouts | 3 minutes per set including rest, unless you enter the time or a watch measured it |
+| Workouts | The time you enter, or else what the app measured while you logged the sets or what a watch recorded. Without any of them, 3 minutes per set including rest |
 | Steps | [100 steps a minute](https://pubmed.ncbi.nlm.nih.gov/29858465/) are 3 MET. All of them are shown as burned, but only those above a usual day (5,000 to 12,500, depending on your daily life) add to what you can eat |
 | Ages 5 to 17 | CDC growth charts, the Dietary Reference Intakes for Energy (2023) and the Schofield equations |
 

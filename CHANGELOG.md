@@ -2,6 +2,24 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.2.0
+
+### ✨ New Features
+- Log sets one by one on a page made for training, with what you did last time already filled in
+- A rest timer starts after every set, with a sound or notification when it's over, and its length can be set for each exercise
+- Plan your training by weekday or in turns. The plan of the day shows it on the home page, and a reminder can tell you about it
+- Tap an exercise to see everything you did with it, its progress in a chart and your records
+- Get weight and reps suggested for the next workout, for exercises that have a target
+- Give your own templates targets for sets, reps and warm-up sets
+- Back up all your data to one file and restore it on any device, or export workouts and weights as tables
+
+### ⚙️ Changes
+- The recommendation on the home page follows your planned or last workout, instead of only your heaviest set
+
+### 🚀 Improvements
+- The time a workout takes is measured while you log it, so the calories you burned are closer to reality
+- The screen stays on while you train
+
 ## 1.1.3
 
 ### ✨ New Features

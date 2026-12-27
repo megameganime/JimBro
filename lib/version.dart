@@ -1,2 +1,2 @@
 /// The version of the app, the same as in pubspec.yaml. A test compares them.
-const appVersion = '1.1.3';
+const appVersion = '1.2.0';
