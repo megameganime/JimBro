@@ -12,7 +12,10 @@ class BurnRate {
   /// All logged weights by day, oldest first.
   final List<({DateTime day, double weightKg})> weights;
 
-  const BurnRate({required this.profile, required this.weights});
+  /// Steps that daily life already includes.
+  final int usualSteps;
+
+  const BurnRate({required this.profile, required this.weights, required this.usualSteps});
 
   /// The last weight logged up to [day], or the first one for days before that.
   double? weightOn(DateTime day) {

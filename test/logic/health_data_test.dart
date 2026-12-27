@@ -14,6 +14,7 @@ void main() {
   BurnRate rate({DailyLife? dailyLife, double? weightKg = 80}) => BurnRate(
         profile: BodyProfile(dailyLife: dailyLife),
         weights: [if (weightKg != null) (day: DateTime(2026, 12, 1), weightKg: weightKg)],
+        usualSteps: (dailyLife ?? DailyLife.someWalking).usualSteps,
       );
 
   List<ActivityEntry> merge({
@@ -136,6 +137,38 @@ void main() {
       expect(names('Golf', 'Sailing'), ['Golf', 'Sailing']);
       expect(names(null, 'Golf'), ['Other', 'Golf']);
       expect(names(null, null), ['Other', 'Other']);
+    });
+  });
+
+  group('a usual day', () {
+    int? usual(Map<int, int> stepsByDaysAgo, {List<ActivityEntry> activities = const []}) {
+      DateTime ago(int days) => DateTime(day.year, day.month, day.day - days);
+      return findUsualSteps(
+        mergeActivities(
+          logged: const [],
+          measured: activities,
+          steps: {for (final MapEntry(key: days, value: count) in stepsByDaysAgo.entries) ago(days): count},
+          burnRate: rate(),
+        ),
+        DateTime(day.year, day.month, day.day + 1, 9),
+      );
+    }
+
+    test('is the middle one, so a hike or a day without the phone changes little', () {
+      expect(usual({0: 4000, 1: 30000, 2: 5000, 3: 100, 4: 6000}), 5000);
+      expect(usual({0: 4000, 1: 5000, 2: 6000, 3: 7000}), 5500);
+    });
+
+    test('needs three days in the last four weeks, not counting today', () {
+      expect(usual({0: 4000, 1: 5000}), isNull);
+      expect(usual({-1: 900, 0: 4000, 1: 5000}), isNull, reason: 'today is not over');
+      expect(usual({0: 4000, 1: 5000, 28: 6000}), isNull);
+      expect(usual({0: 4000, 1: 5000, 27: 6000}), 5000);
+    });
+
+    test('includes walks but not the steps of other activities', () {
+      final run = measured(running, steps: 5000), walk = measured(walking, id: 'b', steps: 3000);
+      expect(usual({0: 12000, 1: 6900, 2: 7100}, activities: [run, walk]), 7000);
     });
   });
 

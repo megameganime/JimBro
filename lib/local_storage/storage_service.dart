@@ -373,15 +373,20 @@ class StorageService {
   // ----- Estimates -----
   /// What can be estimated from the user's body details, weights and training today.
   static Future<BodyAnalysis> getBodyAnalysis() async {
-    final weights = await getWeights();
-    return BodyAnalysis(
-      profile: await getProfile(),
-      weightKg: weights.lastOrNull?.weight,
-      goalKg: await getWeightGoal(),
-      history: [for (final entry in weights) (day: entry.date, weightKg: entry.weight)],
-      trainingWeek: await _getTrainingWeek(),
-      now: DateTime.now(),
-    );
+    final weights = await getWeights(), profile = await getProfile(), goalKg = await getWeightGoal();
+    final trainingWeek = await _getTrainingWeek(), now = DateTime.now();
+    BodyAnalysis analyse({int? measuredSteps}) => BodyAnalysis(
+          profile: profile,
+          weightKg: weights.lastOrNull?.weight,
+          goalKg: goalKg,
+          history: [for (final entry in weights) (day: entry.date, weightKg: entry.weight)],
+          trainingWeek: trainingWeek,
+          measuredSteps: measuredSteps,
+          now: now,
+        );
+    final analysis = analyse();
+    if (!await getHealthApps()) return analysis;
+    return analyse(measuredSteps: findUsualSteps(await _getActivities(analysis.burnRate), now));
   }
 
   /// What was eaten and burned, compared with the goal.

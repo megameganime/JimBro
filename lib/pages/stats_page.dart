@@ -52,7 +52,7 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Future<void> _edit(BodyAnalysis analysis) async {
-    final saved = await showProfileForm(context, analysis.profile, weightKg: analysis.weightKg, unit: _unit);
+    final saved = await showProfileForm(context, analysis, unit: _unit);
     if (saved) await _load();
   }
 
@@ -279,9 +279,10 @@ class _StatsPageState extends State<StatsPage> {
           if (profile.gender == null) 'gender',
           if (profile.heightCm == null) 'height',
         ],
-        if (profile.dailyLife == null) 'daily life',
+        if (profile.dailyLife == null && analysis.measuredSteps == null) 'daily life',
       ],
       children: [
+        if (analysis.measuredSteps case final steps?) _StatRow('Your usual day', '$steps steps'),
         if (analysis.trainingWeek.isNotEmpty) ...[
           if (analysis.restDayCalories case final restDay?) _StatRow('Without training', '${restDay.round()} kcal'),
           for (final entry in analysis.trainingWeek)

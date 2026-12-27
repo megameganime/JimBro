@@ -8,7 +8,7 @@ void main() {
   const oneMore = Effort(2, 'burns as much on top as resting does');
 
   BurnRate rate(double weightKg, {BodyProfile profile = const BodyProfile()}) =>
-      BurnRate(profile: profile, weights: [(day: DateTime(2026, 12, 1), weightKg: weightKg)]);
+      BurnRate(profile: profile, weights: [(day: DateTime(2026, 12, 1), weightKg: weightKg)], usualSteps: 7500);
 
   test('only what comes on top of resting counts', () {
     expect(rate(80).kcal(weightLifting.usual!, 60, now), (3.5 - 1) * 80);
@@ -23,7 +23,7 @@ void main() {
   });
 
   test('the weight of that time is used', () {
-    final rate = BurnRate(profile: const BodyProfile(), weights: [
+    final rate = BurnRate(profile: const BodyProfile(), usualSteps: 7500, weights: [
       (day: DateTime(2026, 11, 1), weightKg: 90),
       (day: DateTime(2026, 12, 20), weightKg: 85),
       (day: DateTime(2026, 12, 26), weightKg: 80),
@@ -33,7 +33,7 @@ void main() {
   });
 
   test('without a weight nothing is estimated', () {
-    const rate = BurnRate(profile: BodyProfile(), weights: []);
+    const rate = BurnRate(profile: BodyProfile(), weights: [], usualSteps: 7500);
     expect(rate.kcal(running.usual!, 60, now), isNull);
     expect(rate.minutesFor(running.usual!, 300, now), isNull);
   });

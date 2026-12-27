@@ -52,7 +52,7 @@
 | Estimate | Based on |
 |---|---|
 | Calories at rest | Mifflin-St Jeor, or Katch-McArdle when body fat is known |
-| Daily life without training | 1.45 to 2.2 times the calories at rest, as [measured](https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM) for people who live like that |
+| Daily life without training | 1.45 to 2.2 times the calories at rest, as [measured](https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM) for people who live like that. With steps from other apps, your usual day in the last 4 weeks decides instead: from 1.45 for up to 5,000 steps to 1.85 for 10,000 or more |
 | Activities | Weight × hours × (MET − 1), with the values of the [2024 Adult Compendium](https://pacompendium.com). An hour of lifting is 3.5 MET, an hour of running at 8 km/h is 8.5 |
 | Workouts | 3 minutes per set including rest, unless you enter the time or a watch measured it |
 | Steps | [100 steps a minute](https://pubmed.ncbi.nlm.nih.gov/29858465/) are 3 MET. All of them are shown as burned, but only those above a usual day (5,000 to 12,500, depending on your daily life) add to what you can eat |

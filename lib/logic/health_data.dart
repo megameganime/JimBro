@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/models/activity_entry.dart';
-import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/health_session.dart';
 
 /// Leaves out what a second app recorded at the same time.
@@ -105,6 +104,17 @@ ActivityEntry _mergeWorkout(ActivityEntry workout, ActivityEntry? measured, Burn
   );
 }
 
+/// Steps of a usual day in the last four weeks, or null when there are too few days to tell. It's
+/// the middle one, so single days don't matter much. Today is left out because it isn't over.
+int? findUsualSteps(List<ActivityEntry> activities, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day), first = DateTime(now.year, now.month, now.day - 28);
+  final days = [
+    for (final entry in activities.whereType<StepsEntry>())
+      if (entry.total > 0 && entry.day.isBefore(today) && !entry.day.isBefore(first)) entry.walked,
+  ]..sort();
+  return days.length < 3 ? null : (days[(days.length - 1) ~/ 2] + days[days.length ~/ 2]) ~/ 2;
+}
+
 /// Walking at a normal pace: about 100 steps a minute, for three times the energy of resting.
 /// https://pubmed.ncbi.nlm.nih.gov/29858465/
 const _stepsPerMinute = 100;
@@ -120,7 +130,7 @@ List<ActivityEntry> _countSteps(List<ActivityEntry> entries, int? steps, DateTim
   final walks = entries.where(isWalk), others = entries.where((entry) => !isWalk(entry));
   final walked = walks.fold(0, (sum, walk) => sum + stepsOf(walk));
   final int rest = max(0, steps - walked - others.fold(0, (sum, entry) => sum + stepsOf(entry)));
-  final usual = (burnRate.profile.dailyLife ?? DailyLife.someWalking).usualSteps;
+  final usual = burnRate.usualSteps;
 
   final int extraWalked = max(0, walked - max(0, usual - rest)), extraRest = max(0, rest - usual);
   final walksKcal = walks.fold(0, (sum, walk) => sum + (walk.kcal ?? 0));
@@ -130,6 +140,7 @@ List<ActivityEntry> _countSteps(List<ActivityEntry> entries, int? steps, DateTim
     StepsEntry(
       day: day,
       total: steps,
+      walked: walked + rest,
       minutes: (rest / _stepsPerMinute).round(),
       // null when only the weight is missing to know them
       kcal: walked + rest == 0 ? 0 : restKcal == null ? null : (walksKcal + restKcal).round(),

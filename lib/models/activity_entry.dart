@@ -62,6 +62,9 @@ class ActivityEntry {
 class StepsEntry extends ActivityEntry {
   final int total;
 
+  /// Those that weren't made during another activity, which counts itself.
+  final int walked;
+
   /// Only for the steps that a usual day doesn't include.
   @override
   final int extraKcal;
@@ -69,6 +72,7 @@ class StepsEntry extends ActivityEntry {
   const StepsEntry({
     required super.day,
     required this.total,
+    required this.walked,
     required super.minutes,
     required super.kcal,
     required this.extraKcal,

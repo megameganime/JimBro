@@ -14,6 +14,7 @@ void main() {
     double? goal,
     Map<int, double> daysAgo = const {},
     List<TrainingEntry> training = const [],
+    int? steps,
   }) =>
       BodyAnalysis(
         profile: profile,
@@ -23,6 +24,7 @@ void main() {
           for (final MapEntry(key: days, value: kg) in daysAgo.entries) (day: DateTime(now.year, now.month, now.day - days), weightKg: kg),
         ],
         trainingWeek: training,
+        measuredSteps: steps,
         now: now,
       );
 
@@ -72,6 +74,41 @@ void main() {
     expect(mifflin.maintenanceCalories, closeTo(1780 * 1.65, 0.01));
     final katch = analyse(const BodyProfile(bodyFatPercent: 15, dailyLife: DailyLife.sitting), weight: 80);
     expect(katch.restingCalories, closeTo(370 + 21.6 * 68, 0.01));
+  });
+
+  group('measured steps', () {
+    BodyProfile person(DailyLife? life, {DateTime? birth}) =>
+        BodyProfile(birthDate: birth ?? adult, gender: Gender.male, heightCm: 180, dailyLife: life);
+
+    test('replace the daily life the user chose', () {
+      for (final life in [null, DailyLife.sitting, DailyLife.physicalWork]) {
+        for (final (steps, factor, usual) in [
+          (1000, 1.45, 5000),
+          (5000, 1.45, 5000),
+          (6250, 1.55, 6250),
+          (7500, 1.65, 7500),
+          (9000, 1.77, 9000),
+          (10000, 1.85, 10000),
+          (20000, 1.85, 10000),
+        ]) {
+          final result = analyse(person(life), weight: 80, steps: steps);
+          expect(result.restDayCalories, closeTo(1780 * factor, 0.01), reason: '$steps steps, $life');
+          expect(result.burnRate.usualSteps, usual, reason: '$steps steps, $life');
+        }
+      }
+    });
+
+    test('work for ages 5 to 17 too', () {
+      final birth = DateTime(2012, 6, 1);
+      double? need({DailyLife? life, int? steps}) => analyse(person(life, birth: birth), weight: 60, steps: steps).restDayCalories;
+      expect(need(life: DailyLife.physicalWork, steps: 5000), need(life: DailyLife.sitting));
+      expect(need(steps: 6250), closeTo((need(life: DailyLife.sitting)! + need(life: DailyLife.someWalking)!) / 2, 0.01));
+      expect(need(steps: 12000), closeTo(need(life: DailyLife.standing)!, 0.01));
+    });
+
+    test('are not enough without the other details', () {
+      expect(analyse(const BodyProfile(), weight: 80, steps: 6000).restDayCalories, isNull);
+    });
   });
 
   test('losing weight means eating less, gaining means eating more, but never less than at rest', () {

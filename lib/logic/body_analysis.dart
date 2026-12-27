@@ -19,6 +19,10 @@ class BodyAnalysis {
 
   /// What the user does in a usual week.
   final List<TrainingEntry> trainingWeek;
+
+  /// Steps of a usual day when other apps count them. They say more about the daily life than what
+  /// the user chose in the [profile], so that is ignored then.
+  final int? measuredSteps;
   final DateTime now;
 
   BodyAnalysis({
@@ -27,6 +31,7 @@ class BodyAnalysis {
     this.goalKg,
     this.history = const [],
     this.trainingWeek = const [],
+    this.measuredSteps,
     required this.now,
   });
 
@@ -125,17 +130,37 @@ class BodyAnalysis {
 
   /// Calories needed on a day without training.
   late final double? restDayCalories = () {
-    final dailyLife = profile.dailyLife;
-    if (dailyLife == null || isTooYoung) return null;
+    final (from, to, share) = _dailyLife;
+    if (from == null || isTooYoung) return null;
+    final low = _restDayCalories(from), high = to == null ? low : _restDayCalories(to);
+    return low == null || high == null ? null : low + (high - low) * share;
+  }();
+
+  /// How the user lives, or between which two levels and how far, by their steps. Steps don't show
+  /// hard physical work, so more of them only count on the days they are made.
+  late final (DailyLife?, DailyLife?, double) _dailyLife = () {
+    if (measuredSteps == null) return (profile.dailyLife, null, 0.0);
+    const levels = [DailyLife.sitting, DailyLife.someWalking, DailyLife.standing];
+    final from = _usualSteps < levels[1].usualSteps ? 0 : 1;
+    final low = levels[from], high = levels[from + 1];
+    return (low, high, (_usualSteps - low.usualSteps) / (high.usualSteps - low.usualSteps));
+  }();
+
+  late final int _usualSteps =
+      measuredSteps?.clamp(DailyLife.sitting.usualSteps, DailyLife.standing.usualSteps) ??
+          (profile.dailyLife ?? DailyLife.someWalking).usualSteps;
+
+  double? _restDayCalories(DailyLife dailyLife) {
     if (!isMinor) return restingCalories == null ? null : restingCalories! * dailyLife.factor;
     final gender = profile.gender, height = profile.heightCm, weight = weightKg;
     if (gender == null || height == null || weight == null) return null;
     return youthCalories(gender: gender, age: _ageInMonths! / 12, heightCm: height, weightKg: weight, dailyLife: dailyLife);
-  }();
+  }
 
   late final BurnRate burnRate = BurnRate(
     profile: profile,
     weights: history.isEmpty && weightKg != null ? [(day: now, weightKg: weightKg!)] : history,
+    usualSteps: _usualSteps,
   );
 
   /// Calories [training] burns per day, averaged over the week. Null without a weight.

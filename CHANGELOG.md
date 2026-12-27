@@ -12,6 +12,7 @@ GitHub shows the text of a version on its release page, and the app shows it bef
 ### 🚀 Improvements
 - Dates and decimals look the way they do in your region
 - What you did last time also shows up for workouts without a template
+- How much you should eat follows the steps of your usual day when other apps count them, instead of the daily life you chose
 
 ### 🧩 Fixes
 - Fixed steps from other apps not showing up in the calories you burned before you reached 5,000 or more

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
@@ -12,23 +13,23 @@ import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 /// Lets the user edit their body details. Returns whether anything was saved.
 Future<bool> showProfileForm(
   BuildContext context,
-  BodyProfile profile, {
-  required double? weightKg,
+  BodyAnalysis analysis, {
   required WeightUnit unit,
 }) async =>
     await showGlassDialog<bool>(
       context: context,
       barrierDismissible: false, // a stray tap outside must not discard typed values
-      builder: (_) => _ProfileForm(profile: profile, weightKg: weightKg, unit: unit),
+      builder: (_) => _ProfileForm(analysis: analysis, unit: unit),
     ) ??
     false;
 
 class _ProfileForm extends StatefulWidget {
-  final BodyProfile profile;
-  final double? weightKg;
+  final BodyAnalysis analysis;
   final WeightUnit unit;
 
-  const _ProfileForm({required this.profile, required this.weightKg, required this.unit});
+  const _ProfileForm({required this.analysis, required this.unit});
+
+  BodyProfile get profile => analysis.profile;
 
   @override
   State<_ProfileForm> createState() => _ProfileFormState();
@@ -70,7 +71,7 @@ class _ProfileFormState extends State<_ProfileForm> {
   late DailyLife? _dailyLife = widget.profile.dailyLife;
   late TrainingLevel? _training = widget.profile.training;
 
-  late final _weight = _NumberField('Weight (${widget.unit.label})', widget.weightKg,
+  late final _weight = _NumberField('Weight (${widget.unit.label})', widget.analysis.weightKg,
       min: 20, max: 500, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
   late final _height = _length('Height', widget.profile.heightCm, min: 100, max: 260);
   late final _neck = _length('Neck', widget.profile.neckCm);
@@ -182,8 +183,11 @@ class _ProfileFormState extends State<_ProfileForm> {
           gap,
           FieldPair(_number(_height), _number(_weight)),
           gap,
-          _choice('Daily life, without training', _dailyLife, {for (final life in DailyLife.values) life: life.label}, (value) => _dailyLife = value),
-          gap,
+          // the steps show it when other apps count them
+          if (widget.analysis.measuredSteps == null) ...[
+            _choice('Daily life, without training', _dailyLife, {for (final life in DailyLife.values) life: life.label}, (value) => _dailyLife = value),
+            gap,
+          ],
           _choice('Lifting experience', _training, {for (final level in TrainingLevel.values) level: level.label}, (value) => _training = value),
           const SizedBox(height: 18),
           const Eyebrow('Measurements'),

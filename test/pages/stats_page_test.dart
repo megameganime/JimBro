@@ -54,6 +54,31 @@ void main() {
     expect(find.textContaining('Add your'), findsNothing);
   });
 
+  testWidgets('steps from other apps replace the daily life', (tester) async {
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(1), 80));
+    await StorageService.saveProfile(const BodyProfile(bodyFatPercent: 15, dailyLife: DailyLife.physicalWork));
+    await StorageService.saveHealthData(steps: {for (final days in [1, 2, 3]) dayBefore(days): 6250});
+    final life = find.widgetWithText(InputDecorator, 'Daily life, without training');
+
+    await StorageService.setHealthApps(true);
+    await open(tester);
+    expect(find.text('6250 steps'), findsOneWidget);
+    // 370 + 21.6 x 68 kg without fat, x 1.55
+    expect(find.text('2850 kcal'), findsOneWidget);
+    await tap(tester, find.text('Edit details'));
+    expect(life, findsNothing);
+    await tap(tester, find.text('Save'));
+    expect((await StorageService.getProfile()).dailyLife, DailyLife.physicalWork, reason: 'for when they are turned off');
+
+    await StorageService.setHealthApps(false);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(find.text('6250 steps'), findsNothing);
+    expect(find.text('4045 kcal'), findsOneWidget, reason: 'x 2.2');
+    await tap(tester, find.text('Edit details'));
+    expect(life, findsOneWidget);
+  });
+
   testWidgets('weekly training changes how much to eat', (tester) async {
     await StorageService.upsertDatedWeight(WeightEntry(daysAgo(1), 80));
     await StorageService.saveProfile(const BodyProfile(bodyFatPercent: 15, dailyLife: DailyLife.sitting));
