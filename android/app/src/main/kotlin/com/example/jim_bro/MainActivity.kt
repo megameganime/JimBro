@@ -3,9 +3,11 @@ package com.example.jim_bro
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 // Health Connect can only ask for permission from a fragment activity
 class MainActivity : FlutterFragmentActivity() {
@@ -21,6 +23,24 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jim_bro/updates").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "install" -> {
+                    install(File(call.arguments as String))
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** Opens Android's installer, which asks the user, and also for the permission to install if it is missing. */
+    private fun install(apk: File) {
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(FileProvider.getUriForFile(this, "$packageName.updates", apk), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
     }
 
     // part of Android since version 14, before that an app

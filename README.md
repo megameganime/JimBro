@@ -125,6 +125,19 @@ keyAlias=...
 keyPassword=...
 ```
 
+## Updating
+
+"Check for updates" in the settings looks for a newer [release](https://github.com/megameganime/JimBro/releases). The app only goes online for that when you tap it.
+
+| Platform | What happens |
+|---|---|
+| Android | The app downloads the APK and opens Android's installer. The first time, Android asks you to allow installs from JimBro |
+| Windows, Linux (x64) | The app downloads the new version, replaces its own files and starts again |
+| Web | The page loads again with the newest files |
+| iOS | The website opens, because an app can't install its own update there |
+
+Your data stays where it is.
+
 ## Tests
 
 ```sh
@@ -161,7 +174,7 @@ flutter test --dart-define=SCREENSHOTS=true test/small_screens
 | `lib/models` | Workouts, units, body details |
 | `lib/data` | Built-in exercises, templates, dishes and activities |
 | `lib/local_storage` | The database |
-| `lib/services` | Notifications, reminders, and what other apps recorded |
+| `lib/services` | Notifications, reminders, updates, and what other apps recorded |
 | `tool` | Creates the app icons and the pictures above |
 
 After changing the tables in `lib/local_storage/database.dart`, raise `schemaVersion`, add the upgrade step and run:

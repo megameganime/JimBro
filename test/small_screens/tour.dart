@@ -11,6 +11,7 @@ import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
@@ -351,6 +352,8 @@ class _Tour {
     await step('settings', () => press(find.byTooltip('Settings')));
     await step('settings-reminders', () => scroll(400));
     await step('settings-end', () => scroll(3000));
+    await scroll(-6000);
+    await scrollTo(find.byTooltip('Weigh-in time'));
     await step('reminder-time', () => press(find.byTooltip('Weigh-in time')));
     await cancel();
     await step('add-meal', () => press(find.text('Add meal')));
@@ -359,6 +362,20 @@ class _Tour {
     await scroll(3000);
     await step('clear-data', () => press(find.text('Clear app data')));
     await cancel();
+    await scroll(3000);
+    await step('no-update', () => press(find.text('Check for updates')));
+    publish(null, status: 403);
+    await step('update-error', () => press(find.text('Check for updates')));
+    final update = publish('999.10.10', notes: [for (var i = 1; i < 25; i++) '- Something new number $i that is explained here'].join('\n'));
+    await step('update', () => press(find.text('Check for updates')));
+    await press(find.text('Update (62 MB)'));
+    update.progress.add(0.4);
+    await step('update-loading', () => tester.pumpAndSettle());
+    update.progress.addError(const UpdateException('JimBro isn\'t allowed to change the folder it is in.', needsWebsite: true));
+    await step('update-failed', () => waitUntil(tester, () => isThere(find.text('Open website'))));
+    await cancel();
+    await scroll(-6000);
+    await scrollTo(find.text('Edit weight details'));
     await step('weights', () => press(find.text('Edit weight details')));
     await step('weights-end', () => scroll(600));
     await step('add-weight', () => press(find.byIcon(Icons.add)));

@@ -10,6 +10,7 @@ import 'package:jim_bro/pages/workouts_page.dart';
 import 'package:provider/provider.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
@@ -23,6 +24,7 @@ Future<void> main() async {
   );
   await Reminders.instance.update();
   await HealthSync.instance.start();
+  await Updates.instance.cleanUp();
 }
 
 final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();

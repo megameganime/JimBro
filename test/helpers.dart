@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -8,14 +9,19 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
+import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/services/update_installer.dart';
+import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,7 +86,41 @@ DateTime dayBefore(int days) => DateUtils.dateOnly(daysAgo(days));
 /// Where the app reads what other apps recorded.
 FakeHealthApps get healthApps => HealthSync.instance.apps as FakeHealthApps;
 
-/// Starts every test with an empty database, no real notifications and no other apps.
+/// Downloads and installs nothing. Tests say how the download goes with [progress].
+class FakeInstaller extends UpdateInstaller {
+  @override
+  String? fileSuffix = '.apk';
+  StreamController<double> progress = StreamController();
+
+  @override
+  Stream<double> install(ReleaseFile file, http.Client client) => (progress = StreamController()).stream;
+
+  @override
+  Future<void> reload() async {}
+
+  @override
+  Future<void> cleanUp() async {}
+}
+
+/// Lets the app find [version] on GitHub, or the answer [status] without a version.
+FakeInstaller publish(String? version, {int status = 404, String notes = '- Something new'}) {
+  final installer = FakeInstaller();
+  Updates.instance = Updates(installer, connect: () => MockClient((_) async => version == null
+      ? http.Response('{}', status)
+      : http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'tag_name': 'v$version',
+            'html_url': 'https://example.com/v$version',
+            'body': notes,
+            'assets': [
+              {'name': 'JimBro-$version.apk', 'size': 61500000, 'browser_download_url': 'https://example.com/apk', 'digest': 'sha256:0'},
+            ],
+          })),
+          200)));
+  return installer;
+}
+
+/// Starts every test with an empty database, no real notifications, no other apps and no newer version.
 FakeNotifications useEmptyApp() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   SharedPreferences.setMockInitialValues({});
@@ -88,6 +128,7 @@ FakeNotifications useEmptyApp() {
   final notifications = FakeNotifications();
   Reminders.instance = Reminders(notifications);
   HealthSync.instance = HealthSync(FakeHealthApps());
+  publish(null);
   return notifications;
 }
 

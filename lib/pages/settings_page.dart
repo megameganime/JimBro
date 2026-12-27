@@ -13,6 +13,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/update_tile.dart';
 import 'package:provider/provider.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -266,6 +267,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: _processing ? null : _confirmAndClearPrefs,
               ),
             ]),
+            const SizedBox(height: 20),
+            _buildGroup('App', const [UpdateTile()]),
             if (_processing) ...[
               const SizedBox(height: 12),
               const Center(child: CircularProgressIndicator()),
