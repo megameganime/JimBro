@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/muscle_sets.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
@@ -181,6 +182,11 @@ void main() {
         reason: 'the old workout counts too',
       );
       expect(plan.analysis.trainingWeek, hasLength(version >= 5 ? 2 : 1));
+      final weeks = await StorageService.getTrainingWeeks(plan);
+      expect(weeks.progressIn(mondayOf(plan.now)), hasLength(version >= 5 ? 2 : 1));
+      expect(weeks.progressIn(mondayOf(plan.now, weeksAgo: 1)), isEmpty, reason: 'nobody knows what was planned then');
+      await StorageService.setWeekOff(mondayOf(plan.now), true);
+      expect((await StorageService.getTrainingWeeks(plan)).isOff(mondayOf(plan.now)), isTrue);
     });
   }
 

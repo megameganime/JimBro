@@ -17,6 +17,7 @@ import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
 import 'package:jim_bro/logic/training_plan.dart';
+import 'package:jim_bro/logic/training_weeks.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
@@ -371,15 +372,70 @@ class StorageService {
   }
 
   // ----- Usual training -----
-  static Future<void> saveTraining(TrainingEntry entry) => _db.into(_db.trainingWeek).insertOnConflictUpdate(TrainingWeekCompanion.insert(
-        id: Value.absentIfNull(entry.id),
-        activity: entry.activity.id,
-        met: entry.effort.met,
-        timesPerWeek: entry.timesPerWeek,
-        minutes: entry.minutes,
-      ));
+  static Future<void> saveTraining(TrainingEntry entry) => _db.transaction(() async {
+        await _db.into(_db.trainingWeek).insertOnConflictUpdate(TrainingWeekCompanion.insert(
+              id: Value.absentIfNull(entry.id),
+              activity: entry.activity.id,
+              met: entry.effort.met,
+              timesPerWeek: entry.timesPerWeek,
+              minutes: entry.minutes,
+            ));
+        await _saveTrainingGoals();
+      });
 
-  static Future<void> deleteTraining(int id) => (_db.delete(_db.trainingWeek)..where((t) => t.id.equals(id))).go();
+  static Future<void> deleteTraining(int id) => _db.transaction(() async {
+        await (_db.delete(_db.trainingWeek)..where((t) => t.id.equals(id))).go();
+        await _saveTrainingGoals();
+      });
+
+  /// Remembers the current training as what is planned from this week on.
+  static Future<void> _saveTrainingGoals() async {
+    final week = dayKey(mondayOf(DateTime.now()));
+    await (_db.delete(_db.trainingGoals)..where((g) => g.week.equals(week))).go();
+    final training = await _getTrainingWeek();
+    await _db.batch((batch) => batch.insertAll(_db.trainingGoals, [
+          if (training.isEmpty) TrainingGoalsCompanion.insert(week: week),
+          for (final entry in training)
+            TrainingGoalsCompanion.insert(
+              week: week,
+              activity: Value(entry.activity.id),
+              timesPerWeek: Value(entry.timesPerWeek),
+              minutes: Value(entry.minutes),
+            ),
+        ]));
+  }
+
+  /// The training of each week next to what was planned for it.
+  static Future<TrainingWeeks> getTrainingWeeks(CaloriePlan plan) async {
+    final training = plan.analysis.trainingWeek;
+    Future<List<TrainingGoalRow>> read() => (_db.select(_db.trainingGoals)..orderBy([(g) => OrderingTerm.asc(g.id)])).get();
+    var rows = await read();
+    if (rows.isEmpty && training.isNotEmpty) {
+      // it was entered in a version that didn't remember it
+      await _db.transaction(_saveTrainingGoals);
+      rows = await read();
+    }
+    final goals = <DateTime, List<TrainingGoal>>{};
+    for (final row in rows) {
+      final week = goals[DateTime.parse(row.week)] ??= [];
+      if (row.activity case final id?) {
+        week.add((activity: findActivity(id), timesPerWeek: row.timesPerWeek, minutes: row.minutes));
+      }
+    }
+    return TrainingWeeks(
+      goals: goals,
+      weeksOff: {for (final row in await _db.select(_db.weeksOff).get()) DateTime.parse(row.week)},
+      training: training,
+      activities: plan.activities,
+      now: plan.now,
+    );
+  }
+
+  static Future<void> setWeekOff(DateTime monday, bool isOff) async {
+    final week = dayKey(monday);
+    await (_db.delete(_db.weeksOff)..where((w) => w.week.equals(week))).go();
+    if (isOff) await _db.into(_db.weeksOff).insert(WeekOffRow(week: week));
+  }
 
   static Future<List<TrainingEntry>> _getTrainingWeek() async {
     final rows = await (_db.select(_db.trainingWeek)..orderBy([(t) => OrderingTerm.asc(t.id)])).get();

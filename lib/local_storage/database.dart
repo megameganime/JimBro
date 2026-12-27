@@ -308,6 +308,28 @@ class TrainingWeek extends Table {
   IntColumn get minutes => integer()();
 }
 
+/// What was planned for each week, from the week on in which that changed. A week without an
+/// activity has a single row that says so.
+@DataClassName('TrainingGoalRow')
+class TrainingGoals extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  // its Monday
+  TextColumn get week => text()();
+  TextColumn get activity => text().nullable()();
+  IntColumn get timesPerWeek => integer().withDefault(const Constant(0))();
+  IntColumn get minutes => integer().withDefault(const Constant(0))();
+}
+
+/// Weeks without training because of a holiday or an illness.
+@DataClassName('WeekOffRow')
+class WeeksOff extends Table {
+  // its Monday
+  TextColumn get week => text()();
+
+  @override
+  Set<Column> get primaryKey => {week};
+}
+
 @DriftDatabase(tables: [
   Settings,
   Weights,
@@ -322,6 +344,8 @@ class TrainingWeek extends Table {
   MealTimes,
   Activities,
   TrainingWeek,
+  TrainingGoals,
+  WeeksOff,
   Steps,
   HealthActivities,
   ExerciseOptions,
@@ -422,6 +446,8 @@ class AppDatabase extends _$AppDatabase {
           if (from < 11) await m.addColumn(settings, settings.updateCheckDay);
           if (from < 12) {
             await m.createTable(favoriteExercises);
+            await m.createTable(trainingGoals);
+            await m.createTable(weeksOff);
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
             await m.addColumn(settings, settings.platesLb);

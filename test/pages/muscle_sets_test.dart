@@ -42,7 +42,7 @@ void main() {
     expect(bar('Chest: 12 sets, above 5 to 8'), findsOneWidget);
     expect(await StorageService.getSetRange(), (min: 5, max: 8));
 
-    await tap(tester, find.byTooltip('Week before'));
+    await tap(tester, find.byTooltip('Week before').last);
     await tap(tester, bar('Back: 1 set, below 5 to 8'));
     expect(find.text('Pull-Up'), findsOneWidget);
     await tap(tester, find.text('More for back'));

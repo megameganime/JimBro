@@ -6,6 +6,7 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/backup.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/muscle_sets.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
@@ -35,6 +36,7 @@ Future<void> _fill() async {
   await StorageService.saveCustomExercise(const ExerciseInfo(id: 'own', name: 'Farmer walk', muscle: 'Back', isCustom: true));
   await StorageService.saveActivity(ActivityEntry(day: daysAgo(1), activity: running, effort: running.usual, minutes: 30));
   await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
+  await StorageService.setWeekOff(mondayOf(daysAgo(14)), true);
   await StorageService.saveHealthData(steps: {dayBefore(1): 9000}, sessions: [aSession(cycling, days: 1, kcal: 200)]);
   await StorageService.setUnit(WeightUnit.lb);
   await StorageService.setDarkMode(false);

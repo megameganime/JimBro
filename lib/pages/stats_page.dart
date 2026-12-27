@@ -20,6 +20,7 @@ import 'package:jim_bro/widgets/activity_form.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/profile_form.dart';
+import 'package:jim_bro/widgets/training_week_card.dart';
 
 /// The user's body details and activity, and what can be estimated from them.
 class StatsPage extends StatefulWidget {
@@ -127,6 +128,7 @@ class _StatsPageState extends State<StatsPage> {
               for (final card in [
                 _buildDetails(analysis),
                 _buildActivity(plan),
+                TrainingWeekCard(plan: plan, onEdit: (entry) => _editTraining(analysis, entry), onChanged: _load),
                 const MuscleSetsCard(),
                 if (!analysis.isTooYoung) ...[
                   _buildBmi(analysis),
@@ -135,7 +137,8 @@ class _StatsPageState extends State<StatsPage> {
                 ],
                 _buildProgress(analysis),
               ])
-                Padding(padding: const EdgeInsets.only(bottom: 16), child: card),
+                // it brings its own space, because it may be empty
+                card is TrainingWeekCard ? card : Padding(padding: const EdgeInsets.only(bottom: 16), child: card),
               Text(
                 analysis.isTooYoung
                     ? 'There are no estimates for this age.'

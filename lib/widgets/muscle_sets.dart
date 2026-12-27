@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
-import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/muscle_sets.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
@@ -11,6 +10,7 @@ import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
+import 'package:jim_bro/widgets/week_switcher.dart';
 
 /// How many sets every muscle group got in a week.
 class MuscleSetsCard extends StatefulWidget {
@@ -22,7 +22,7 @@ class MuscleSetsCard extends StatefulWidget {
 
 class _MuscleSetsCardState extends State<MuscleSetsCard> {
   int _weeksAgo = 0;
-  ({MuscleSets sets, ExerciseLibrary library, SetRange range, DateTime monday, int weeksAgo})? _week;
+  ({MuscleSets sets, ExerciseLibrary library, SetRange range, int weeksAgo})? _week;
 
   @override
   void initState() {
@@ -41,7 +41,6 @@ class _MuscleSetsCardState extends State<MuscleSetsCard> {
           sets: MuscleSets.done(workouts.expand((workout) => workout.exercises), library),
           library: library,
           range: range,
-          monday: monday,
           weeksAgo: weeksAgo,
         ));
   }
@@ -62,7 +61,6 @@ class _MuscleSetsCardState extends State<MuscleSetsCard> {
   Widget build(BuildContext context) {
     final week = _week;
     if (week == null) return const SizedBox.shrink();
-    final monday = week.monday, sunday = DateTime(monday.year, monday.month, monday.day + 6);
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,23 +71,7 @@ class _MuscleSetsCardState extends State<MuscleSetsCard> {
             goalTooltip: 'Change how many sets to aim for',
             onGoal: () => _editRange(week.range),
           ),
-          Row(
-            children: [
-              IconButton(tooltip: 'Week before', icon: const Icon(Icons.chevron_left), onPressed: () => _go(week.weeksAgo + 1)),
-              Expanded(
-                child: Text(
-                  week.weeksAgo == 0 ? 'This week' : '${Formats.shortDate(monday)} – ${Formats.shortDate(sunday)}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.bold, color: context.palette.ink),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Week after',
-                icon: const Icon(Icons.chevron_right),
-                onPressed: week.weeksAgo == 0 ? null : () => _go(week.weeksAgo - 1),
-              ),
-            ],
-          ),
+          WeekSwitcher(weeksAgo: week.weeksAgo, onChanged: _go),
           MuscleBars(week.sets, week.library, range: week.range, onChanged: _load),
         ],
       ),

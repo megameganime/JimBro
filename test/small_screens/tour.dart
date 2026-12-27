@@ -497,6 +497,8 @@ class _Tour {
     await step('stats', () => press(find.text('Stats')));
     await step('stats-activity', () => scrollTo(find.text('Calories burned')));
     await step('stats-activity-weeks', () => press(find.text('Weeks')));
+    await step('stats-training', () => scrollTo(find.text('Training done')));
+    await press(find.text('Week off'));
     await step('stats-muscles', () => scrollTo(find.text('Sets per muscle')));
     await step('muscle-range', () => press(find.byTooltip('Change how many sets to aim for')));
     await keyboard();
