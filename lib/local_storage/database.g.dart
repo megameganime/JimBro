@@ -161,6 +161,17 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _homeOrderMeta = const VerificationMeta(
+    'homeOrder',
+  );
+  @override
+  late final GeneratedColumn<String> homeOrder = GeneratedColumn<String>(
+    'home_order',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -175,6 +186,7 @@ class $SettingsTable extends Settings
     healthApps,
     burnGoal,
     burnGoalWeekly,
+    homeOrder,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -275,6 +287,12 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('home_order')) {
+      context.handle(
+        _homeOrderMeta,
+        homeOrder.isAcceptableOrUnknown(data['home_order']!, _homeOrderMeta),
+      );
+    }
     return context;
   }
 
@@ -332,6 +350,10 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}burn_goal_weekly'],
       )!,
+      homeOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_order'],
+      ),
     );
   }
 
@@ -354,6 +376,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final bool healthApps;
   final int? burnGoal;
   final bool burnGoalWeekly;
+  final String? homeOrder;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -367,6 +390,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     required this.healthApps,
     this.burnGoal,
     required this.burnGoalWeekly,
+    this.homeOrder,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -393,6 +417,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       map['burn_goal'] = Variable<int>(burnGoal);
     }
     map['burn_goal_weekly'] = Variable<bool>(burnGoalWeekly);
+    if (!nullToAbsent || homeOrder != null) {
+      map['home_order'] = Variable<String>(homeOrder);
+    }
     return map;
   }
 
@@ -420,6 +447,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? const Value.absent()
           : Value(burnGoal),
       burnGoalWeekly: Value(burnGoalWeekly),
+      homeOrder: homeOrder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(homeOrder),
     );
   }
 
@@ -443,6 +473,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       healthApps: serializer.fromJson<bool>(json['healthApps']),
       burnGoal: serializer.fromJson<int?>(json['burnGoal']),
       burnGoalWeekly: serializer.fromJson<bool>(json['burnGoalWeekly']),
+      homeOrder: serializer.fromJson<String?>(json['homeOrder']),
     );
   }
   @override
@@ -461,6 +492,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'healthApps': serializer.toJson<bool>(healthApps),
       'burnGoal': serializer.toJson<int?>(burnGoal),
       'burnGoalWeekly': serializer.toJson<bool>(burnGoalWeekly),
+      'homeOrder': serializer.toJson<String?>(homeOrder),
     };
   }
 
@@ -477,6 +509,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     bool? healthApps,
     Value<int?> burnGoal = const Value.absent(),
     bool? burnGoalWeekly,
+    Value<String?> homeOrder = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -494,6 +527,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     healthApps: healthApps ?? this.healthApps,
     burnGoal: burnGoal.present ? burnGoal.value : this.burnGoal,
     burnGoalWeekly: burnGoalWeekly ?? this.burnGoalWeekly,
+    homeOrder: homeOrder.present ? homeOrder.value : this.homeOrder,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -525,6 +559,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       burnGoalWeekly: data.burnGoalWeekly.present
           ? data.burnGoalWeekly.value
           : this.burnGoalWeekly,
+      homeOrder: data.homeOrder.present ? data.homeOrder.value : this.homeOrder,
     );
   }
 
@@ -542,7 +577,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('burnReminderMinutes: $burnReminderMinutes, ')
           ..write('healthApps: $healthApps, ')
           ..write('burnGoal: $burnGoal, ')
-          ..write('burnGoalWeekly: $burnGoalWeekly')
+          ..write('burnGoalWeekly: $burnGoalWeekly, ')
+          ..write('homeOrder: $homeOrder')
           ..write(')'))
         .toString();
   }
@@ -561,6 +597,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     healthApps,
     burnGoal,
     burnGoalWeekly,
+    homeOrder,
   );
   @override
   bool operator ==(Object other) =>
@@ -577,7 +614,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.burnReminderMinutes == this.burnReminderMinutes &&
           other.healthApps == this.healthApps &&
           other.burnGoal == this.burnGoal &&
-          other.burnGoalWeekly == this.burnGoalWeekly);
+          other.burnGoalWeekly == this.burnGoalWeekly &&
+          other.homeOrder == this.homeOrder);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -593,6 +631,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<bool> healthApps;
   final Value<int?> burnGoal;
   final Value<bool> burnGoalWeekly;
+  final Value<String?> homeOrder;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -606,6 +645,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.healthApps = const Value.absent(),
     this.burnGoal = const Value.absent(),
     this.burnGoalWeekly = const Value.absent(),
+    this.homeOrder = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -620,6 +660,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.healthApps = const Value.absent(),
     this.burnGoal = const Value.absent(),
     this.burnGoalWeekly = const Value.absent(),
+    this.homeOrder = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -634,6 +675,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<bool>? healthApps,
     Expression<int>? burnGoal,
     Expression<bool>? burnGoalWeekly,
+    Expression<String>? homeOrder,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -649,6 +691,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (healthApps != null) 'health_apps': healthApps,
       if (burnGoal != null) 'burn_goal': burnGoal,
       if (burnGoalWeekly != null) 'burn_goal_weekly': burnGoalWeekly,
+      if (homeOrder != null) 'home_order': homeOrder,
     });
   }
 
@@ -665,6 +708,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<bool>? healthApps,
     Value<int?>? burnGoal,
     Value<bool>? burnGoalWeekly,
+    Value<String?>? homeOrder,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -679,6 +723,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       healthApps: healthApps ?? this.healthApps,
       burnGoal: burnGoal ?? this.burnGoal,
       burnGoalWeekly: burnGoalWeekly ?? this.burnGoalWeekly,
+      homeOrder: homeOrder ?? this.homeOrder,
     );
   }
 
@@ -721,6 +766,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (burnGoalWeekly.present) {
       map['burn_goal_weekly'] = Variable<bool>(burnGoalWeekly.value);
     }
+    if (homeOrder.present) {
+      map['home_order'] = Variable<String>(homeOrder.value);
+    }
     return map;
   }
 
@@ -738,7 +786,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('burnReminderMinutes: $burnReminderMinutes, ')
           ..write('healthApps: $healthApps, ')
           ..write('burnGoal: $burnGoal, ')
-          ..write('burnGoalWeekly: $burnGoalWeekly')
+          ..write('burnGoalWeekly: $burnGoalWeekly, ')
+          ..write('homeOrder: $homeOrder')
           ..write(')'))
         .toString();
   }
@@ -6115,6 +6164,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> healthApps,
       Value<int?> burnGoal,
       Value<bool> burnGoalWeekly,
+      Value<String?> homeOrder,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -6130,6 +6180,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> healthApps,
       Value<int?> burnGoal,
       Value<bool> burnGoalWeekly,
+      Value<String?> homeOrder,
     });
 
 class $$SettingsTableFilterComposer
@@ -6198,6 +6249,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<bool> get burnGoalWeekly => $composableBuilder(
     column: $table.burnGoalWeekly,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homeOrder => $composableBuilder(
+    column: $table.homeOrder,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6270,6 +6326,11 @@ class $$SettingsTableOrderingComposer
     column: $table.burnGoalWeekly,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get homeOrder => $composableBuilder(
+    column: $table.homeOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -6332,6 +6393,9 @@ class $$SettingsTableAnnotationComposer
     column: $table.burnGoalWeekly,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get homeOrder =>
+      $composableBuilder(column: $table.homeOrder, builder: (column) => column);
 }
 
 class $$SettingsTableTableManager
@@ -6377,6 +6441,7 @@ class $$SettingsTableTableManager
                 Value<bool> healthApps = const Value.absent(),
                 Value<int?> burnGoal = const Value.absent(),
                 Value<bool> burnGoalWeekly = const Value.absent(),
+                Value<String?> homeOrder = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -6390,6 +6455,7 @@ class $$SettingsTableTableManager
                 healthApps: healthApps,
                 burnGoal: burnGoal,
                 burnGoalWeekly: burnGoalWeekly,
+                homeOrder: homeOrder,
               ),
           createCompanionCallback:
               ({
@@ -6405,6 +6471,7 @@ class $$SettingsTableTableManager
                 Value<bool> healthApps = const Value.absent(),
                 Value<int?> burnGoal = const Value.absent(),
                 Value<bool> burnGoalWeekly = const Value.absent(),
+                Value<String?> homeOrder = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -6418,6 +6485,7 @@ class $$SettingsTableTableManager
                 healthApps: healthApps,
                 burnGoal: burnGoal,
                 burnGoalWeekly: burnGoalWeekly,
+                homeOrder: homeOrder,
               ),
           withReferenceMapper: (p0) => p0
               .map(

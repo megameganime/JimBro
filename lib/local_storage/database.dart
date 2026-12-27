@@ -27,6 +27,8 @@ class Settings extends Table {
   // calories to burn per day, or per week, or null without a goal
   IntColumn get burnGoal => integer().nullable()();
   BoolColumn get burnGoalWeekly => boolean().withDefault(const Constant(false))();
+  // names of the cards on the home page, or null for the default order
+  TextColumn get homeOrder => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -253,7 +255,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   // keeps sub-second precision
   @override
@@ -310,6 +312,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.burnGoal);
             await m.addColumn(settings, settings.burnGoalWeekly);
           }
+          if (from < 8) await m.addColumn(settings, settings.homeOrder);
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),
         beforeOpen: (details) => _enforceForeignKeys(),

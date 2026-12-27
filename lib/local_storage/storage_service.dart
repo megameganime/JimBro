@@ -14,6 +14,7 @@ import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/health_session.dart';
+import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -64,6 +65,13 @@ class StorageService {
         burnGoal: Value(goal?.kcal),
         burnGoalWeekly: Value(goal?.weekly ?? false),
       ));
+
+  /// The cards of the home page from top to bottom.
+  static Future<List<HomeCard>> getHomeOrder() async =>
+      HomeCard.decode((await _db.select(_db.settings).getSingle()).homeOrder);
+
+  static Future<void> saveHomeOrder(List<HomeCard> order) =>
+      _db.update(_db.settings).write(SettingsCompanion(homeOrder: Value(HomeCard.encode(order))));
 
   /// Which reminders are on, and when they come.
   static Future<ReminderSettings> getReminders() async {
