@@ -19,7 +19,9 @@ import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
+import 'package:jim_bro/widgets/menu.dart';
 import 'package:jim_bro/widgets/score_badge.dart';
+import 'package:jim_bro/widgets/share.dart';
 import 'package:jim_bro/widgets/set_kind.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/template_items.dart';
@@ -228,6 +230,50 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             });
           }
 
+          Future<void> deleteTemplate() async {
+            final shouldDelete = await showGlassDialog<bool>(
+                  context: ctx,
+                  builder: (confirmContext) => GlassDialog(
+                    title: const Text('Delete template?'),
+                    content: const Text('This will remove the template from your template list.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
+                      FilledButton(
+                        onPressed: () => Navigator.of(confirmContext).pop(true),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false;
+            if (!shouldDelete || selectedTemplateId == null) return;
+            await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
+            final templates = await StorageService.getAllTemplates();
+            if (!ctx.mounted) return;
+            setDialogState(() {
+              _templates = templates;
+              selectedTemplateId = null;
+              loadedTemplate = null;
+              exercises = [];
+              previousExercises = [];
+              nameCtrl.clear();
+            });
+          }
+
+          Future<void> addShared() async {
+            final template = await showAddSharedTemplate(ctx, _library);
+            if (template == null) return;
+            await _reloadLibrary();
+            final templates = await StorageService.getAllTemplates();
+            if (!ctx.mounted) return;
+            setDialogState(() {
+              _templates = templates;
+              selectedTemplateId = template.id;
+              loadedTemplate = null;
+            });
+            await loadTemplate(template.id);
+          }
+
           // An unchanged template doesn't need saving again. Sets are not part of a template.
           bool canSaveTemplate() {
             if (selectedTemplateId == null) return true;
@@ -273,40 +319,29 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           decoration: const InputDecoration(labelText: 'Load template'),
                         ),
                       ),
-                      if (selectedTemplateId != null && !builtInTemplates.any((t) => t.id == selectedTemplateId))
-                        IconButton(
-                          tooltip: 'Delete template',
-                          icon: const Icon(Icons.delete_outline),
+                      Builder(
+                        builder: (button) => IconButton(
+                          tooltip: 'Template options',
+                          icon: const Icon(Icons.more_vert),
                           onPressed: () async {
-                            final shouldDelete = await showGlassDialog<bool>(
-                                  context: ctx,
-                                  builder: (confirmContext) => GlassDialog(
-                                    title: const Text('Delete template?'),
-                                    content: const Text('This will remove the template from your template list.'),
-                                    actions: [
-                                      TextButton(onPressed: () => Navigator.of(confirmContext).pop(false), child: const Text('Cancel')),
-                                      FilledButton(
-                                        onPressed: () => Navigator.of(confirmContext).pop(true),
-                                        child: const Text('Delete'),
-                                      ),
-                                    ],
-                                  ),
-                                ) ??
-                                false;
-                            if (!shouldDelete || selectedTemplateId == null) return;
-                            await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
-                            final templates = await StorageService.getAllTemplates();
-                            if (!ctx.mounted) return;
-                            setDialogState(() {
-                              _templates = templates;
-                              selectedTemplateId = null;
-                              loadedTemplate = null;
-                              exercises = [];
-                              previousExercises = [];
-                              nameCtrl.clear();
-                            });
+                            final template = loadedTemplate;
+                            final chosen = await openMenu<void Function()>(button, [
+                              PopupMenuItem(value: addShared, child: const Text('Add a shared template')),
+                              if (template != null)
+                                PopupMenuItem(
+                                  value: () => shareTemplate(button, template, _library),
+                                  child: const Text('Share'),
+                                ),
+                              if (template != null && !template.isBuiltIn)
+                                PopupMenuItem(
+                                  value: deleteTemplate,
+                                  child: Text('Delete', style: TextStyle(color: button.palette.red)),
+                                ),
+                            ]);
+                            chosen?.call();
                           },
                         ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -749,6 +784,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 itemBuilder: (context) => [
                   if (!DateUtils.isSameDay(inst.date, DateTime.now()))
                     PopupMenuItem(value: () => _repeatWorkout(inst), child: const Text('Repeat today')),
+                  if (inst.isFinished && inst.exercises.any((exercise) => exercise.sets.isNotEmpty))
+                    PopupMenuItem(
+                      value: () => showShareWorkout(context, workout: inst, title: _titleOf(inst), library: _library, unit: _unit),
+                      child: const Text('Share'),
+                    ),
                   if (inst.exercises.isNotEmpty)
                     PopupMenuItem(value: () => _saveAsTemplate(inst), child: const Text('Save as template')),
                   PopupMenuItem(

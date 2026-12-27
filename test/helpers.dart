@@ -23,6 +23,7 @@ import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/photo_picker.dart';
 import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/services/sharing.dart';
 import 'package:jim_bro/services/update_installer.dart';
 import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
@@ -124,6 +125,24 @@ class FakeFiles implements Files {
   Future<Uint8List?> open() async => cancels ? null : toOpen;
 }
 
+/// Remembers what was shared.
+class FakeSharing extends Sharing {
+  final texts = <String>[];
+  final pictures = <String, Uint8List>{};
+
+  @override
+  bool opensApps = true;
+
+  @override
+  Future<void> text(String text, {Rect? origin}) async => texts.add(text);
+
+  @override
+  Future<bool> picture(String name, Uint8List png, {Rect? origin}) async {
+    pictures[name] = png;
+    return true;
+  }
+}
+
 /// Hands out [next] instead of opening the camera or the gallery.
 class FakePhotoPicker implements PhotoPicker {
   Uint8List? next, lost;
@@ -195,6 +214,7 @@ FakeNotifications useEmptyApp() {
   HealthSync.instance = HealthSync(FakeHealthApps());
   publish(null);
   Files.instance = FakeFiles();
+  Sharing.instance = FakeSharing();
   return notifications;
 }
 

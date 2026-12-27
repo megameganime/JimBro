@@ -246,7 +246,9 @@ ThemeData _buildTheme(AppPalette p, Brightness brightness) {
         foregroundColor: p.ink,
         side: BorderSide(color: p.line),
         shape: const StadiumBorder(),
+        // as high as the filled buttons next to them
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        textStyle: const TextStyle(fontFamily: 'Trebuchet', fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: link, shape: const StadiumBorder())),

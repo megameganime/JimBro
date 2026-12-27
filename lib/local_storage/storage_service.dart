@@ -32,6 +32,7 @@ import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/meal_choices.dart';
 import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/rep_target.dart';
+import 'package:jim_bro/models/shared_template.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -896,6 +897,45 @@ class StorageService {
   }
 
   /// Saves an exercise the user created, replacing one with the same id.
+  /// Adds a template from someone else, with the exercises that aren't in the library yet. Nothing
+  /// the user has is changed.
+  static Future<WorkoutTemplate> addSharedTemplate(SharedTemplate shared) => _db.transaction(() async {
+        final ids = <String>[];
+        for (final exercise in shared.exercises) {
+          final library = await getExerciseLibrary();
+          var info = library.find(exercise.name);
+          if (info == null) {
+            final muscle = exercise.details?.muscle ?? 'Other';
+            info = ExerciseInfo(
+              id: Exercise.create(exercise.name).id,
+              name: exercise.name,
+              // 'chest' joins the existing 'Chest' group
+              muscle: library.muscles.firstWhere((other) => other.toLowerCase() == muscle.toLowerCase(), orElse: () => muscle),
+              kind: exercise.details?.kind ?? ExerciseKind.weight,
+              equipment: exercise.details?.equipment,
+              videoUrl: exercise.details?.videoUrl,
+              isCustom: true,
+            );
+            await saveCustomExercise(info);
+          }
+          ids.add(info.id);
+        }
+        final names = {for (final template in await getAllTemplates()) template.name.toLowerCase()};
+        var name = shared.name;
+        for (var number = 2; names.contains(name.toLowerCase()); number++) {
+          name = '${shared.name} ($number)';
+        }
+        final template = WorkoutTemplate.create(
+          name,
+          [for (final exercise in shared.exercises) exercise.name],
+          ids,
+          [for (final exercise in shared.exercises) exercise.target],
+          [for (final exercise in shared.exercises) exercise.superset],
+        );
+        await saveWorkoutTemplate(template);
+        return template;
+      });
+
   static Future<void> saveCustomExercise(ExerciseInfo exercise) => _db.transaction(() async {
         final old = await (_db.select(_db.customExercises)..where((e) => e.id.equals(exercise.id))).getSingleOrNull();
         if (old != null && old.name != exercise.name) await _renameExercise(old.name, exercise.name);

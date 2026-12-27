@@ -205,10 +205,14 @@ void main() {
       await open(tester);
       await tap(tester, find.byTooltip('Create workout'));
       await chooseTemplate(tester, 'Built-in: Upper (Strength) 1');
-      expect(find.byTooltip('Delete template'), findsNothing);
+      await tap(tester, find.byTooltip('Template options'));
+      expect(find.text('Delete'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
       expect(find.textContaining('Target: '), findsWidgets);
       await chooseTemplate(tester, 'Push');
-      await tap(tester, find.byTooltip('Delete template'));
+      await tap(tester, find.byTooltip('Template options'));
+      await tap(tester, find.text('Delete'));
       await tap(tester, find.text('Delete'));
       expect(await StorageService.getWorkoutTemplates(), isEmpty);
     });

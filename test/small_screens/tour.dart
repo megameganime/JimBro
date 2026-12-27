@@ -13,6 +13,7 @@ import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/measurement.dart';
+import 'package:jim_bro/models/shared_template.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/plan_page.dart';
@@ -21,6 +22,7 @@ import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/services/updates.dart';
+import 'package:jim_bro/widgets/share.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
@@ -499,6 +501,20 @@ class _Tour {
       await tester.tap(find.text('Upper body strength and conditioning').last);
     });
     await keyboard();
+    await step('template-options', () => press(find.byTooltip('Template options')));
+    await press(find.text('Add a shared template'));
+    await step('add-shared-mistake', () => tester.enterText(field('The message you got'), 'JIMBRO1:abc'));
+    await keyboard();
+    await step('add-shared', () async {
+      const names = ['Bench', 'Single-Arm Landmine Rotational Press With Pause'];
+      final shared = SharedTemplate('Upper body with a bit of everything', [
+        for (final name in names) SharedExercise(name, target: '3–4 sets of 8–10 reps'),
+      ]);
+      await tester.enterText(field('The message you got'), shared.write());
+    });
+    await step('add-shared-end', () => press(find.textContaining('New in your library').last));
+    await keyboard();
+    await cancel();
     await step('create-changed', () => tester.enterText(find.byType(TextField).first, 'Changed'));
     await keyboard();
     await step('save-template', () => press(find.text('Save Template')));
@@ -539,6 +555,20 @@ class _Tour {
     await step('choose-exercise', () => press(find.text('From library')));
     await back();
     await cancel();
+
+    await scroll(-5000);
+    if (!isThere(find.byTooltip('More'))) await press(find.textContaining('exercise(s)').first);
+    await scrollTo(find.text('Finish workout').first);
+    await press(find.text('Finish workout').first);
+    await scroll(-5000);
+    if (!isThere(find.byTooltip('More'))) await press(find.textContaining('exercise(s)').first);
+    await scrollTo(find.byTooltip('More').first);
+    await press(find.byTooltip('More').first);
+    await step('share-workout', () => press(find.text('Share')));
+    await step('share-workout-weights', () => press(find.text('Weights and score')));
+    await step('share-workout-end', () => press(find.byType(WorkoutPicture)));
+    await cancel();
+    await scroll(-5000);
   }
 
   Future<void> _library() async {
