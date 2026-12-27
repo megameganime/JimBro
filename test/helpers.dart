@@ -14,6 +14,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:provider/provider.dart';
@@ -76,13 +77,17 @@ HealthSession aSession(
 /// Midnight of the day [days] before today, like the days steps are counted for.
 DateTime dayBefore(int days) => DateUtils.dateOnly(daysAgo(days));
 
-/// Starts every test with an empty database and no real notifications.
+/// Where the app reads what other apps recorded.
+FakeHealthApps get healthApps => HealthSync.instance.apps as FakeHealthApps;
+
+/// Starts every test with an empty database, no real notifications and no other apps.
 FakeNotifications useEmptyApp() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   SharedPreferences.setMockInitialValues({});
   AppDatabase.instance = AppDatabase(NativeDatabase.memory());
   final notifications = FakeNotifications();
   Reminders.instance = Reminders(notifications);
+  HealthSync.instance = HealthSync(FakeHealthApps());
   return notifications;
 }
 

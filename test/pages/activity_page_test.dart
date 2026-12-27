@@ -7,6 +7,8 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/health_apps.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
@@ -91,6 +93,78 @@ void main() {
     await tap(tester, find.text('Save'));
     expect((await saved()).map((entry) => entry.name), containsAll(['Running', 'Paddling']));
     expect(find.text('Paddling'), findsNWidgets(2));
+  });
+
+  group('with data from other apps', () {
+    setUp(() async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(40), 80));
+      await StorageService.saveProfile(const BodyProfile(dailyLife: DailyLife.sitting));
+      await StorageService.setHealthApps(true);
+      healthApps.state = HealthAccess.allowed;
+    });
+
+    testWidgets('steps and activities are there without counting anything twice', (tester) async {
+      healthApps
+        ..counted = {dayBefore(0): 9000, dayBefore(1): 3000, dayBefore(2): 10800}
+        ..recorded = [
+          aSession(running, kcal: 250, steps: 3000),
+          aSession(weightLifting, days: 1, minutes: 62, kcal: 327),
+          aSession(walking, days: 2, minutes: 60, kcal: 300, steps: 6600),
+        ];
+      await logWorkout(daysAgo(1), [anExercise('Bench', [aSet(80, 8)])]);
+      await startApp(tester, size: const Size(390, 1600));
+      await tap(tester, find.text('Activity'));
+
+      expect(find.text('9000 steps'), findsOneWidget);
+      expect(find.text('5000 are part of a usual day'), findsOneWidget);
+      expect(find.text('27 kcal'), findsOneWidget, reason: '1000 steps more than usual, without those of the run');
+      expect(find.text('277'), findsOneWidget, reason: 'burned today');
+      expect(find.text('Samsung Health, 30 min'), findsOneWidget);
+      expect(find.text('Your workout, Samsung Health, 1 h 2 min'), findsOneWidget);
+      expect(find.text('327 kcal'), findsOneWidget);
+      expect(find.text('3000 steps'), findsOneWidget);
+      expect(find.text('10800 steps'), findsOneWidget);
+      expect(find.text('264 kcal'), findsOneWidget);
+      expect(find.text('In your steps'), findsOneWidget);
+    });
+
+    testWidgets('an activity can be completed, deleted and brought back', (tester) async {
+      healthApps.recorded = [aSession(otherActivity, otherName: 'Golf', minutes: 90), aSession(running, hour: 18, kcal: 300)];
+      await startApp(tester);
+      await tap(tester, find.text('Activity'));
+      expect(find.text('Calories unknown'), findsOneWidget);
+      await tap(tester, find.text('Golf'));
+      await type(tester, field('Burned (kcal)'), '350');
+      await tap(tester, find.text('Save'));
+      expect(find.text('Golf'), findsOneWidget);
+      expect(find.text('350 kcal'), findsOneWidget);
+      expect(find.text('650'), findsOneWidget);
+
+      // saving without a change keeps following the other app
+      await tap(tester, find.text('Running'));
+      await tap(tester, find.text('Save'));
+      expect((await saved()).last.healthId, isNotNull);
+
+      await tap(tester, find.text('Running'));
+      await tap(tester, find.text('Delete'));
+      expect(find.text('Running'), findsNothing);
+      expect(find.text('Deleted Running'), findsOneWidget);
+      await tap(tester, find.text('Undo'));
+      expect(find.text('Running'), findsOneWidget);
+      expect(find.text('650'), findsOneWidget);
+    });
+
+    testWidgets('new steps appear on the home page too', (tester) async {
+      await StorageService.saveCalorieGoal(2000);
+      await startApp(tester);
+      expect(find.text('Goal 2000'), findsNothing);
+      healthApps.counted = {dayBefore(0): 8000};
+      await HealthSync.instance.update();
+      await tester.pumpAndSettle();
+      expect(find.text('Goal 2000 + 80 burned'), findsOneWidget);
+      await tap(tester, find.text('Stats'));
+      expect(find.textContaining('80 kcal'), findsWidgets);
+    });
   });
 
   testWidgets('workouts count by themselves and can be corrected', (tester) async {

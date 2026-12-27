@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_privacy_title">Your health data</string>
+    <string name="health_privacy">JimBro reads your steps and activities to count the calories you burn. It never sends them to anyone. If your phone makes backups, they can include this data.</string>
+</resources>

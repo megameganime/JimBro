@@ -4,6 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +32,7 @@ void main() {
   testWidgets('everything that was logged is still there after a restart', (tester) async {
     SharedPreferences.setMockInitialValues({});
     Reminders.instance = Reminders(FakeNotifications());
+    HealthSync.instance = HealthSync(FakeHealthApps());
     await openDatabase();
     await StorageService.clearAll();
     await start(tester);

@@ -7,6 +7,8 @@ import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/health_apps.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
@@ -36,6 +38,14 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _canBurn = true;
   bool _aiFeatures = true;
 
+  HealthAccess _healthAccess = HealthAccess.unsupported;
+  bool _healthOn = false;
+  bool _healthAsked = false;
+  bool _healthIsEmpty = false;
+
+  // notices when something was allowed in the system settings
+  late final _lifecycle = AppLifecycleListener(onResume: _load);
+
   // minutes after midnight
   static const _defaultWeighIn = 8 * 60;
   static const _defaultBurn = 10 * 60;
@@ -44,6 +54,15 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _load();
+    _lifecycle;
+    HealthSync.instance.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    HealthSync.instance.removeListener(_load);
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -52,6 +71,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final onTime = await Reminders.instance.areOnTime();
     final plan = await StorageService.getCaloriePlan();
     final aiFeatures = await StorageService.getAiFeatures();
+    final healthAccess = await HealthSync.instance.apps.access();
+    final healthOn = await StorageService.getHealthApps();
+    final healthIsEmpty = await StorageService.getLastHealthDay() == null;
     if (!mounted) return;
     setState(() {
       _unit = unit;
@@ -60,7 +82,16 @@ class _SettingsPageState extends State<SettingsPage> {
       _meals = plan.meals;
       _canBurn = plan.canBurn;
       _aiFeatures = aiFeatures;
+      _healthAccess = healthAccess;
+      _healthOn = healthOn;
+      _healthIsEmpty = healthIsEmpty;
     });
+  }
+
+  Future<void> _setHealth(bool on) async {
+    on ? await HealthSync.instance.turnOn() : await HealthSync.instance.turnOff();
+    _healthAsked = on;
+    await _load();
   }
 
   Future<void> _setReminders({required int? weighIn, required bool meals, required int? burn}) async {
@@ -141,7 +172,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => GlassDialog(
         title: const Text('Clear app data'),
-        content: const Text('This permanently deletes all your workouts, templates, exercises, activities, weights, calories, body details and settings. Continue?'),
+        content: const Text('This permanently deletes all your workouts, templates, exercises, activities, steps, weights, calories, body details and settings. Continue?'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Clear')),
@@ -212,6 +243,10 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 20),
             _buildGroup('Reminders', _buildReminders()),
             const SizedBox(height: 20),
+            if (_healthAccess != HealthAccess.unsupported) ...[
+              _buildGroup('Other apps', _buildHealth()),
+              const SizedBox(height: 20),
+            ],
             _buildGroup('Data', [
               ListTile(
                 leading: const Icon(Icons.accessibility_new),
@@ -239,6 +274,53 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildHealth() {
+    final apps = HealthSync.instance.apps, red = context.palette.red;
+    final isApple = apps.name == 'Apple Health';
+    const inHealthApp = 'the Health app under Sharing > Apps';
+    return [
+      SwitchListTile(
+        value: _healthOn,
+        onChanged: _setHealth,
+        title: Text(apps.name),
+        subtitle: Text(
+          isApple
+              ? 'Steps and activities from your iPhone, watch and other apps'
+              : 'Steps and activities from Samsung Health and other apps',
+        ),
+        secondary: const Icon(Icons.directions_walk),
+      ),
+      if ((_healthOn || _healthAsked) && _healthAccess == HealthAccess.missing)
+        ListTile(
+          leading: Icon(Icons.download, color: red),
+          title: Text(
+            '${apps.name} has to be installed or updated first.',
+            style: TextStyle(fontSize: 14, color: red),
+          ),
+        )
+      else if ((_healthOn || _healthAsked) && _healthAccess == HealthAccess.denied)
+        ListTile(
+          leading: Icon(Icons.block, color: red),
+          title: Text(
+            'JimBro may not read them yet. Allow it in ${isApple ? inHealthApp : 'Health Connect under App permissions'}.',
+            style: TextStyle(fontSize: 14, color: red),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: apps.openSettings,
+        )
+      else if (_healthOn && _healthIsEmpty)
+        ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: Text(
+            isApple
+                ? 'Nothing found yet. Allow it in $inHealthApp.'
+                : 'Nothing found yet. In Samsung Health, allow it under Settings > Health Connect.',
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+    ];
   }
 
   List<Widget> _buildReminders() {
@@ -348,14 +430,19 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: const EdgeInsets.only(left: 8, bottom: 8), child: Eyebrow(label)),
+        // screen readers read the title and each setting on their own
+        Semantics(
+          container: true,
+          header: true,
+          child: Padding(padding: const EdgeInsets.only(left: 8, bottom: 8), child: Eyebrow(label)),
+        ),
         GlassCard(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             children: [
               for (var i = 0; i < tiles.length; i++) ...[
                 if (i > 0) const Divider(indent: 16, endIndent: 16),
-                tiles[i],
+                Semantics(container: true, child: tiles[i]),
               ],
             ],
           ),

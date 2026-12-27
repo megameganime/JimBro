@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/health_session.dart';
+import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
 
 // Shared with test/. It is here because a browser can't load files from outside this folder, and it has
@@ -34,6 +36,47 @@ class FakeNotifications implements Notifications {
 
   @override
   Future<void> replaceAll(List<PlannedReminder> reminders) async => planned = reminders;
+}
+
+/// Stands for Health Connect or Apple Health, with what other apps recorded.
+class FakeHealthApps implements HealthApps {
+  HealthAccess state = HealthAccess.unsupported;
+
+  /// What the user answers when asked for access.
+  bool allows = true;
+
+  Map<DateTime, int> counted = {};
+  List<HealthSession> recorded = [];
+
+  /// The first day of each time the steps were read.
+  final readFrom = <DateTime>[];
+
+  @override
+  String name = 'Health Connect';
+
+  @override
+  Future<HealthAccess> access() async => state;
+
+  @override
+  Future<HealthAccess> requestAccess() async {
+    if (state == HealthAccess.denied && allows) state = HealthAccess.allowed;
+    return state;
+  }
+
+  @override
+  Future<void> openSettings() async => state = HealthAccess.allowed;
+
+  @override
+  Future<Map<DateTime, int>?> steps(DateTime first) async {
+    readFrom.add(first);
+    if (state != HealthAccess.allowed) return null;
+    return {for (final MapEntry(key: day, value: count) in counted.entries) if (!day.isBefore(first)) day: count};
+  }
+
+  @override
+  Future<List<HealthSession>?> sessions(DateTime first) async => state != HealthAccess.allowed
+      ? null
+      : [for (final session in recorded) if (!session.start.isBefore(first)) session];
 }
 
 /// Waits until [isTrue], for at most five seconds. A real database takes a moment to answer,

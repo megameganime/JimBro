@@ -32,6 +32,7 @@
 **Weight, calories and body**
 - Charts for weight and calories, each with a goal. What you burn is added to what you can eat.
 - Calories burned with more than 30 activities. Workouts count by themselves, and weight lifting and cardio are estimated and shown apart.
+- Steps and activities from Samsung Health, Garmin, Fitbit and other apps, if you allow it.
 - BMI, body composition and expected progress, with growth charts for ages 5 to 17, and how much you need to eat with your daily life and weekly training. These are estimates, not medical advice, and every body detail is optional.
 - Suggestions for what to eat, with amounts that fit the calories left today.
 - Ways to burn what you ate above your goal, with the time each one takes at your weight.
@@ -40,7 +41,7 @@
 **Everywhere**
 - Kilograms and centimeters, or pounds and inches.
 - Light and dark theme, and layouts that fit small screens and large text.
-- No account. Your data is stored in a database on your device and never uploaded.
+- No account. Your data is stored in a database on your device, and JimBro never sends it to anyone. The backups that Android and iOS make of the phone can include it.
 
 ## Where the numbers come from
 
@@ -49,10 +50,26 @@
 | Calories at rest | Mifflin-St Jeor, or Katch-McArdle when body fat is known |
 | Daily life without training | 1.45 to 2.2 times the calories at rest, as [measured](https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM) for people who live like that |
 | Activities | Weight × hours × (MET − 1), with the values of the [2024 Adult Compendium](https://pacompendium.com). An hour of lifting is 3.5 MET, an hour of running at 8 km/h is 8.5 |
-| Workouts | 3 minutes per set including rest, unless you enter the time |
+| Workouts | 3 minutes per set including rest, unless you enter the time or a watch measured it |
+| Steps | Only those above a usual day count: 5,000 to 12,500, depending on your daily life. [100 steps a minute](https://pubmed.ncbi.nlm.nih.gov/29858465/) are 3 MET |
 | Ages 5 to 17 | CDC growth charts, the Dietary Reference Intakes for Energy (2023) and the Schofield equations |
 
-An activity only counts what it burns on top of resting, because the rest is already part of daily life.
+An activity only counts what it burns on top of resting, because the rest is already part of daily life. That's why the numbers are lower than those of a watch, which often include it.
+
+## Steps and activities from other apps
+
+JimBro can read what your phone, watch and other apps recorded. Turn it on in the settings, under "Other apps".
+
+| Platform | Where it comes from |
+|---|---|
+| Android 14 and newer | Health Connect, which is part of Android |
+| Android 9 to 13 | Health Connect, which you can install from Google Play |
+| iOS | Apple Health |
+| Windows, Linux, web | Nothing to read there, so log activities by hand |
+
+Each app has to share its data first. In Samsung Health, that's under Settings > Health Connect. New data is read whenever you open JimBro, going back up to 30 days the first time.
+
+Nothing is counted twice. Walks are part of the steps of that day, a workout you logged takes the time and calories of your watch, and what you log by hand replaces the same activity from another app. JimBro only reads this data. It never changes it or sends it to anyone.
 
 ## Reminders on each platform
 
@@ -69,7 +86,7 @@ You need [Flutter](https://docs.flutter.dev/get-started/install) 3.44 or newer, 
 | Platform | Tools |
 |---|---|
 | Android | Android SDK and JDK 24 or newer |
-| iOS | A Mac with Xcode |
+| iOS | A Mac with Xcode. The app needs iOS 15 or newer |
 | Windows | Visual Studio with the "Desktop development with C++" workload, including ATL |
 | Linux | `clang cmake ninja-build pkg-config libgtk-3-dev` |
 | Web | Chrome |
@@ -144,7 +161,7 @@ flutter test --dart-define=SCREENSHOTS=true test/small_screens
 | `lib/models` | Workouts, units, body details |
 | `lib/data` | Built-in exercises, templates, dishes and activities |
 | `lib/local_storage` | The database |
-| `lib/services` | Notifications and the reminders |
+| `lib/services` | Notifications, reminders, and what other apps recorded |
 | `tool` | Creates the app icons and the pictures above |
 
 After changing the tables in `lib/local_storage/database.dart`, raise `schemaVersion`, add the upgrade step and run:

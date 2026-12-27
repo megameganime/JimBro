@@ -6,6 +6,8 @@ import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/health_apps.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/notifications.dart';
 
 import '../helpers.dart';
@@ -143,6 +145,67 @@ void main() {
     notifications.scheduling = Scheduling.none;
     await open(tester);
     expect(find.textContaining('only arrive while JimBro is open'), findsOneWidget);
+  });
+
+  group('steps and activities from other apps', () {
+    testWidgets('are not offered where there are none', (tester) async {
+      await open(tester);
+      expect(find.text('OTHER APPS'), findsNothing);
+    });
+
+    testWidgets('can be turned on and off', (tester) async {
+      healthApps.state = HealthAccess.denied;
+      await open(tester);
+      expect(find.text('OTHER APPS'), findsOneWidget);
+      expect(find.byIcon(Icons.block), findsNothing); // it wasn't turned on yet
+      await tap(tester, toggle('Health Connect'));
+      expect(isOn(tester, 'Health Connect'), isTrue);
+      expect(await StorageService.getHealthApps(), isTrue);
+      expect(find.textContaining('Nothing found yet'), findsOneWidget);
+
+      healthApps.counted = {dayBefore(0): 4000};
+      await HealthSync.instance.update();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing found yet'), findsNothing);
+      await tap(tester, toggle('Health Connect'));
+      expect(await StorageService.getHealthApps(), isFalse);
+    });
+
+    testWidgets('can still be allowed after saying no', (tester) async {
+      healthApps
+        ..state = HealthAccess.denied
+        ..allows = false;
+      await open(tester);
+      await tap(tester, toggle('Health Connect'));
+      expect(isOn(tester, 'Health Connect'), isFalse);
+      await tap(tester, find.textContaining('JimBro may not read them yet'));
+      // back from Health Connect, where it was allowed
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('JimBro may not read them yet'), findsNothing);
+      await tap(tester, toggle('Health Connect'));
+      expect(isOn(tester, 'Health Connect'), isTrue);
+    });
+
+    testWidgets('say when Health Connect is missing', (tester) async {
+      healthApps.state = HealthAccess.missing;
+      await open(tester);
+      await tap(tester, toggle('Health Connect'));
+      expect(isOn(tester, 'Health Connect'), isFalse);
+      expect(find.text('Health Connect has to be installed or updated first.'), findsOneWidget);
+    });
+
+    testWidgets('come from Apple Health on iPhones', (tester) async {
+      healthApps
+        ..name = 'Apple Health'
+        ..state = HealthAccess.allowed;
+      await open(tester);
+      await tap(tester, toggle('Apple Health'));
+      expect(find.textContaining('Samsung'), findsNothing);
+      expect(find.text('Nothing found yet. Allow it in the Health app under Sharing > Apps.'), findsOneWidget);
+    });
   });
 
   testWidgets('clearing data asks first', (tester) async {

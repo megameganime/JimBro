@@ -8,6 +8,7 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_chart.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
@@ -30,6 +31,13 @@ class _StatsPageState extends State<StatsPage> {
   void initState() {
     super.initState();
     _load();
+    HealthSync.instance.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    HealthSync.instance.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {

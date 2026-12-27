@@ -1,5 +1,6 @@
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -22,7 +23,10 @@ class HomePageState extends State<HomePage> with RouteAware {
   void initState() {
     super.initState();
     _loadRecommendation();
+    HealthSync.instance.addListener(_refreshCalories);
   }
+
+  void _refreshCalories() => _caloriesChartKey.currentState?.refresh();
 
   // Suggests a bit more weight than the heaviest set of the latest workout
   Future<void> _loadRecommendation() async {
@@ -46,6 +50,7 @@ class HomePageState extends State<HomePage> with RouteAware {
 
   @override
   void dispose() {
+    HealthSync.instance.removeListener(_refreshCalories);
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -55,7 +60,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     // refresh charts when returning to Home
     _weightChartKey.currentState?.refresh();
-    _caloriesChartKey.currentState?.refresh();
+    _refreshCalories();
     _loadRecommendation();
   }
 

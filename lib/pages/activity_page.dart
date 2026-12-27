@@ -6,6 +6,7 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
@@ -31,6 +32,15 @@ class _ActivityPageState extends State<ActivityPage> {
   void initState() {
     super.initState();
     _load();
+    HealthSync.instance
+      ..addListener(_load)
+      ..update();
+  }
+
+  @override
+  void dispose() {
+    HealthSync.instance.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {

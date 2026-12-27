@@ -8,6 +8,7 @@ import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -373,5 +374,24 @@ class _Tour {
       ..onTime = false;
     await press(find.byTooltip('Settings'));
     await step('settings-late', () => scroll(400));
+
+    // as on Android, without and with access to what other apps recorded
+    await StorageService.setHealthApps(true);
+    for (final state in [HealthAccess.missing, HealthAccess.denied]) {
+      healthApps.state = state;
+      await back();
+      await press(find.byTooltip('Settings'));
+      await step('settings-health-${state.name}', () => scrollTo(find.text(healthApps.name)));
+    }
+    await StorageService.clearAll();
+    await StorageService.setHealthApps(true);
+    for (final name in ['Health Connect', 'Apple Health']) {
+      healthApps
+        ..state = HealthAccess.allowed
+        ..name = name;
+      await back();
+      await press(find.byTooltip('Settings'));
+      await step('settings-${name.toLowerCase().replaceAll(' ', '-')}', () => scrollTo(find.text(healthApps.name)));
+    }
   }
 }
