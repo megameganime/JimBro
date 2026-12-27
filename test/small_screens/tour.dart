@@ -180,6 +180,15 @@ class _Tour {
     await keyboard();
     await cancel();
     await step('weekly-calories', () => press(find.text('Weeks')));
+    await step('home-burned', () => scrollTo(find.text('Calories burned')));
+    await step('burn-goal', () => press(find.byTooltip('Goal for burning')));
+    await press(find.text('Week'));
+    await tester.enterText(field('Per week (kcal)'), '12500');
+    await keyboard();
+    await press(find.text('Save'));
+    await step('burn-goal-weekly', () => scrollTo(find.text('Calories burned')));
+    await step('burn-goal-change', () => press(find.text('12500 kcal a week')));
+    await cancel();
     await step('log-weight', () => press(find.byTooltip('Log weight or change goal')));
     await keyboard();
     await cancel();

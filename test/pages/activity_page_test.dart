@@ -157,11 +157,11 @@ void main() {
     testWidgets('new steps appear on the home page too', (tester) async {
       await StorageService.saveCalorieGoal(2000);
       await startApp(tester);
-      expect(find.text('Goal 2000'), findsNothing);
+      expect(find.text('80'), findsNothing);
       healthApps.counted = {dayBefore(0): 8000};
       await HealthSync.instance.update();
       await tester.pumpAndSettle();
-      expect(find.text('Goal 2000 + 80 burned'), findsOneWidget);
+      expect(find.text('80'), findsOneWidget);
       await tap(tester, find.text('Stats'));
       expect(find.textContaining('80 kcal'), findsWidgets);
     });
@@ -236,7 +236,8 @@ void main() {
     expect(notifications.planned, isEmpty, reason: 'there is nothing left to burn');
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('0 kcal left'), findsOneWidget);
+    expect(find.text('300'), findsOneWidget, reason: 'burned today');
+    expect(find.text('Activity'), findsOneWidget);
   });
 
   testWidgets('each period can be chosen', (tester) async {

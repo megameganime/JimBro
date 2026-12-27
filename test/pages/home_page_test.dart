@@ -65,7 +65,7 @@ void main() {
   testWidgets('the calorie goal shows what is left', (tester) async {
     await StorageService.saveCalories(CalorieEntry(DateTime.now(), 1800));
     await startApp(tester);
-    await tap(tester, find.text('Set goal').first);
+    await tap(tester, find.byTooltip('Goal for eating'));
     await type(tester, field('Per day (kcal)'), '2400');
     await tap(tester, find.text('Save'));
     expect(await StorageService.getCalorieGoal(), 2400);

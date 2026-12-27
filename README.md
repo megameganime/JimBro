@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="200" alt="Home page with calories and weight">
+  <img src="docs/screenshots/home.png" width="200" alt="Home page with calories eaten and burned, and weight">
   <img src="docs/screenshots/workout.png" width="200" alt="Workout with scores and the sets from last time">
   <img src="docs/screenshots/library.png" width="200" alt="Exercise library">
   <img src="docs/screenshots/stats.png" width="200" alt="Body analysis">
@@ -30,11 +30,11 @@
 - Add your own exercises.
 
 **Weight, calories and body**
-- Charts for weight and calories, each with a goal. What you burn is added to what you can eat.
-- Calories burned with more than 30 activities. Workouts count by themselves, and weight lifting and cardio are estimated and shown apart.
+- Charts for weight and calories eaten, each with a goal.
+- Calories burned so far today, with a goal for the day or the week. There are more than 30 activities. Workouts count by themselves, and weight lifting and cardio are estimated and shown apart.
 - Steps and activities from Samsung Health, Garmin, Fitbit and other apps, if you allow it.
 - BMI, body composition and expected progress, with growth charts for ages 5 to 17, and how much you need to eat with your daily life and weekly training. These are estimates, not medical advice, and every body detail is optional.
-- Suggestions for what to eat, with amounts that fit the calories left today.
+- Suggestions for what to eat, with amounts that fit the calories left today. What you burn is added to them.
 - Ways to burn what you ate above your goal, with the time each one takes at your weight.
 - Reminders to weigh yourself, to eat at recommended or your own times, and to burn calories.
 

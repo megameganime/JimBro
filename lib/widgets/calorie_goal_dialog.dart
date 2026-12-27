@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/calorie_stats.dart';
 import 'package:jim_bro/services/reminders.dart';
-import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
 /// Lets the user set how many calories they want to eat per day. Offers [recommended] when it
@@ -32,8 +31,6 @@ Future<bool> showCalorieGoalDialog(BuildContext context, {int? goal, int? recomm
                 onPressed: () => controller.text = '$recommended',
               ),
             ],
-            const SizedBox(height: 12),
-            Text('What you burn is added on top.', style: TextStyle(fontSize: 13, color: context.palette.muted)),
           ],
         ),
         actions: [

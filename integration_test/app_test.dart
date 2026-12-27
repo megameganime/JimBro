@@ -52,8 +52,13 @@ void main() {
     await type(tester, field('Calories eaten (kcal)'), '1450');
     await save(tester);
 
-    await tap(tester, find.text('Set goal'));
+    await tap(tester, find.byTooltip('Goal for eating'));
     await type(tester, field('Per day (kcal)'), '2400');
+    await save(tester);
+
+    await tap(tester, find.byTooltip('Goal for burning'));
+    await tap(tester, find.text('Week'));
+    await type(tester, field('Per week (kcal)'), '2000');
     await save(tester);
 
     await tap(tester, find.text('What to eat'));
@@ -104,7 +109,9 @@ void main() {
     expect(await StorageService.getMealTimes(), hasLength(3));
     expect(find.text('177.5'), findsOneWidget, reason: '80.5 kg in pounds');
     expect(find.text('Goal 165.3 lb'), findsOneWidget);
-    expect(find.text('Goal 2400 + 302 burned'), findsOneWidget);
+    expect(find.text('Goal 2400 kcal'), findsOneWidget);
+    expect(find.text('302'), findsOneWidget, reason: 'burned today');
+    expect(find.text('2000 kcal a week'), findsOneWidget);
     final workout = (await StorageService.getWorkoutInstancesForDate(DateTime.now())).single;
     expect(workout.exercises, isNotEmpty);
     await tap(tester, find.text('Workouts'));

@@ -11,9 +11,6 @@ class TrendChart extends StatelessWidget {
   final List<({DateTime date, double value})> points;
   final double? goal;
 
-  /// The goal of each point, when it isn't always the same.
-  final List<double>? goals;
-
   /// Free space above and below the line, in the unit of the values.
   final double margin;
   final int axisDecimals;
@@ -25,7 +22,6 @@ class TrendChart extends StatelessWidget {
     super.key,
     required this.points,
     required this.goal,
-    this.goals,
     required this.margin,
     required this.axisDecimals,
     required this.format,
@@ -37,9 +33,8 @@ class TrendChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     if (points.isEmpty) return const EmptyChart();
-    final goals = this.goals?.toSet().length == 1 ? null : this.goals;
-    final goal = goals == null ? this.goals?.first ?? this.goal : null;
-    final values = [for (final point in points) point.value, ?goal, ...?goals];
+    final goal = this.goal;
+    final values = [for (final point in points) point.value, ?goal];
     final labelStep = chartLabelStep(context, points.length);
 
     return SizedBox(
@@ -93,39 +88,19 @@ class TrendChart extends StatelessWidget {
           ),
           borderData: FlBorderData(show: false),
           lineTouchData: LineTouchData(
-            // only the values, not the goal
-            getTouchedSpotIndicator: (bar, spots) => bar.isStepLineChart
-                ? [for (final _ in spots) null]
-                : defaultTouchedIndicators(bar, spots),
             touchTooltipData: LineTouchTooltipData(
               fitInsideHorizontally: true,
               fitInsideVertically: true,
               getTooltipItems: (touched) => [
                 for (final spot in touched)
-                  if (spot.bar.isStepLineChart)
-                    null
-                  else
-                    LineTooltipItem(
-                      [
-                        dateLabel(points[spot.x.round()].date),
-                        format(spot.y),
-                        if (goals != null) 'Goal ${format(goals[spot.x.round()])}',
-                      ].join('\n'),
-                      const TextStyle(color: Colors.white),
-                    ),
+                  LineTooltipItem(
+                    '${dateLabel(points[spot.x.round()].date)}\n${format(spot.y)}',
+                    const TextStyle(color: Colors.white),
+                  ),
               ],
             ),
           ),
           lineBarsData: [
-            if (goals != null)
-              LineChartBarData(
-                spots: [for (final (i, goal) in goals.indexed) FlSpot(i.toDouble(), goal)],
-                isStepLineChart: true,
-                lineChartStepData: const LineChartStepData(stepDirection: LineChartStepData.stepDirectionMiddle),
-                color: p.green,
-                dashArray: [8, 4],
-                dotData: const FlDotData(show: false),
-              ),
             gradientChartLine(context, [for (final (i, point) in points.indexed) FlSpot(i.toDouble(), point.value)]),
           ],
         ),
@@ -139,7 +114,9 @@ class TrendHeader extends StatelessWidget {
   final String title;
   final String? goal;
   final String? goalTooltip;
-  final VoidCallback onGoal;
+
+  /// Null when there can't be a goal.
+  final VoidCallback? onGoal;
 
   /// Shows a button to log a value. Null when that is done with the goal button.
   final VoidCallback? onLog;
@@ -172,7 +149,8 @@ class TrendHeader extends StatelessWidget {
             children: [
               if (onLog case final onLog?)
                 _Pill(icon: Icons.add, label: 'Log', color: context.palette.ink, tooltip: logTooltip, onTap: onLog),
-              _Pill(icon: Icons.flag, label: goal ?? 'Set goal', color: context.palette.green, tooltip: goalTooltip, onTap: onGoal),
+              if (onGoal case final onGoal?)
+                _Pill(icon: Icons.flag, label: goal ?? 'Set goal', color: context.palette.green, tooltip: goalTooltip, onTap: onGoal),
             ],
           ),
         ],

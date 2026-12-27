@@ -17,7 +17,10 @@ class WeightEntry {
 
 // WeightChart widget
 class WeightChart extends StatefulWidget {
-  const WeightChart({super.key});
+  /// Called after a weight or goal was saved.
+  final Future<void> Function()? onChanged;
+
+  const WeightChart({super.key, this.onChanged});
 
   @override
   State<WeightChart> createState() => WeightChartState();
@@ -174,6 +177,7 @@ class WeightChartState extends State<WeightChart> {
           if (goal != null) await StorageService.saveWeightGoal(_unit.toKg(goal));
           await Reminders.instance.update();
           await _load();
+          await widget.onChanged?.call();
           if (ctx.mounted) Navigator.of(ctx).pop();
         }
 

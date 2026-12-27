@@ -69,6 +69,7 @@ Future<void> _fillApp() async {
   }
   await StorageService.saveWeightGoal(76);
   await StorageService.saveCalorieGoal(2200);
+  await StorageService.saveBurnGoal((kcal: 1500, weekly: true));
   await StorageService.saveProfile(BodyProfile(
     birthDate: daysAgo(29 * 366),
     gender: Gender.male,

@@ -1,7 +1,9 @@
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/burned_card.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
@@ -17,16 +19,21 @@ class HomePage extends StatefulWidget {
 class HomePageState extends State<HomePage> with RouteAware {
   String _recommendation = '';
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
-  final GlobalKey<CaloriesChartState> _caloriesChartKey = GlobalKey<CaloriesChartState>();
+  CaloriePlan? _plan;
 
   @override
   void initState() {
     super.initState();
     _loadRecommendation();
-    HealthSync.instance.addListener(_refreshCalories);
+    _loadPlan();
+    HealthSync.instance.addListener(_loadPlan);
   }
 
-  void _refreshCalories() => _caloriesChartKey.currentState?.refresh();
+  /// What was eaten and burned, for both cards.
+  Future<void> _loadPlan() async {
+    final plan = await StorageService.getCaloriePlan();
+    if (mounted) setState(() => _plan = plan);
+  }
 
   // Suggests a bit more weight than the heaviest set of the latest workout
   Future<void> _loadRecommendation() async {
@@ -50,7 +57,7 @@ class HomePageState extends State<HomePage> with RouteAware {
 
   @override
   void dispose() {
-    HealthSync.instance.removeListener(_refreshCalories);
+    HealthSync.instance.removeListener(_loadPlan);
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -60,7 +67,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     // refresh charts when returning to Home
     _weightChartKey.currentState?.refresh();
-    _refreshCalories();
+    _loadPlan();
     _loadRecommendation();
   }
 
@@ -172,15 +179,22 @@ class HomePageState extends State<HomePage> with RouteAware {
   }
 
   Widget _buildBody() {
+    final plan = _plan;
     return Builder(
       builder: (context) => SingleChildScrollView(
         padding: glassPagePadding(context),
         child: Column(
           children: [
-            CaloriesChart(key: _caloriesChartKey),
+            if (plan == null)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              CaloriesChart(plan: plan, onChanged: _loadPlan),
+              const SizedBox(height: 16),
+              BurnedCard(plan: plan, onChanged: _loadPlan),
+            ],
             const SizedBox(height: 16),
             // pass the GlobalKey so we can call refresh() from didPopNext
-            WeightChart(key: _weightChartKey),
+            WeightChart(key: _weightChartKey, onChanged: _loadPlan),
             const SizedBox(height: 16),
             _buildPlanOfTheDay(),
             const SizedBox(height: 16),

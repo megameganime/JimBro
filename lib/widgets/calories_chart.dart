@@ -4,76 +4,57 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/calorie_stats.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/services/reminders.dart';
-import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/calorie_goal_dialog.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
-/// Card with the calories eaten per day or week, compared with the daily goal and what was burned.
+/// Card with the calories eaten per day or week, compared with the daily goal.
 class CaloriesChart extends StatefulWidget {
-  const CaloriesChart({super.key});
+  final CaloriePlan plan;
+
+  /// Called after something was logged or the goal was changed.
+  final Future<void> Function() onChanged;
+
+  const CaloriesChart({super.key, required this.plan, required this.onChanged});
 
   @override
-  State<CaloriesChart> createState() => CaloriesChartState();
+  State<CaloriesChart> createState() => _CaloriesChartState();
 }
 
-class CaloriesChartState extends State<CaloriesChart> {
-  CaloriePlan? _plan;
+class _CaloriesChartState extends State<CaloriesChart> {
   bool _weekly = false;
-
-  @override
-  void initState() {
-    super.initState();
-    refresh();
-  }
-
-  Future<void> refresh() async {
-    final plan = await StorageService.getCaloriePlan();
-    if (mounted) setState(() => _plan = plan);
-  }
 
   static String _format(num kcal) => '${kcal.round()} kcal';
 
   @override
   Widget build(BuildContext context) {
-    final plan = _plan;
-    if (plan == null) return const Center(child: CircularProgressIndicator());
-    final today = plan.eatenToday, burnedToday = plan.burnedToday;
-    final goal = plan.goal;
-    List<CalorieEntry> summarize(Iterable<CalorieEntry> days) =>
-        _weekly ? weeklyAverages(days.toList()) : lastDays(days.toList());
-    final eaten = summarize(plan.entries);
-    final burned = summarize(plan.entries.map((entry) => CalorieEntry(entry.date, plan.burnedOn(entry.date))));
+    final plan = widget.plan, today = plan.eatenToday, goal = plan.goal;
+    final eaten = _weekly ? weeklyAverages(plan.entries) : lastDays(plan.entries);
 
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TrendHeader(
-            title: 'Calories',
+            title: 'Calories eaten',
             logTooltip: 'Log calories',
             goal: goal == null ? null : _format(goal),
+            goalTooltip: 'Goal for eating',
             onLog: () => _showLogDialog(plan),
             onGoal: () => _showGoalDialog(plan),
           ),
           TrendValue(value: '$today', unit: 'kcal today'),
-          if (goal != null)
-            _buildProgress(eaten: today, goal: goal, burned: burnedToday)
-          else if (burnedToday > 0)
-            Text('Burned ${_format(burnedToday)}', style: TextStyle(color: context.palette.ink2)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              if (goal == null || today < goal + burnedToday) _buildLink(Icons.restaurant, 'What to eat', '/meals'),
-              if (plan.toBurn.isEmpty)
-                _buildLink(Icons.directions_run, 'Activity', '/activity')
-              else
-                _buildLink(Icons.local_fire_department, 'Burn it off', '/activity'),
-            ],
-          ),
+          if (goal != null) _buildProgress(eaten: today, goal: goal),
+          if (goal == null || today < goal + plan.burnedToday) ...[
+            const SizedBox(height: 12),
+            // the home page reads everything again when the user comes back
+            OutlinedButton.icon(
+              icon: const Icon(Icons.restaurant, size: 18),
+              label: const Text('What to eat'),
+              onPressed: () => Navigator.of(context).pushNamed('/meals'),
+            ),
+          ],
           const SizedBox(height: 12),
           SegmentedButton<bool>(
             showSelectedIcon: false,
@@ -89,7 +70,6 @@ class CaloriesChartState extends State<CaloriesChart> {
           TrendChart(
             points: [for (final entry in eaten) (date: entry.date, value: entry.kcal.toDouble())],
             goal: goal?.toDouble(),
-            goals: goal == null ? null : [for (final entry in burned) (goal + entry.kcal).toDouble()],
             margin: 200,
             axisDecimals: 0,
             format: _format,
@@ -99,23 +79,16 @@ class CaloriesChartState extends State<CaloriesChart> {
     );
   }
 
-  Widget _buildProgress({required int eaten, required int goal, required int burned}) {
-    final left = goal + burned - eaten;
+  Widget _buildProgress({required int eaten, required int goal}) {
+    final left = goal - eaten;
     return GoalProgress(
-      value: eaten / (goal + burned),
+      value: eaten / goal,
       semanticLabel: 'Calories eaten today compared to the goal',
-      start: '${(eaten / (goal + burned) * 100).round()}% of goal',
+      start: '${(eaten / goal * 100).round()}% of goal',
       state: left >= 0 ? '${_format(left)} left' : '${_format(-left)} over',
-      end: burned == 0 ? 'Goal ${_format(goal)}' : 'Goal $goal + $burned burned',
+      end: 'Goal ${_format(goal)}',
     );
   }
-
-  // the home page refreshes this card when the user comes back
-  Widget _buildLink(IconData icon, String label, String route) => OutlinedButton.icon(
-        icon: Icon(icon, size: 18),
-        label: Text(label),
-        onPressed: () => Navigator.of(context).pushNamed(route),
-      );
 
   Future<void> _showLogDialog(CaloriePlan plan) async {
     var day = DateTime.now();
@@ -151,7 +124,7 @@ class CaloriesChartState extends State<CaloriesChart> {
             if (addError != null || totalError != null) return;
             await StorageService.saveCalories(CalorieEntry(day, total! + add!));
             await Reminders.instance.update();
-            await refresh();
+            await widget.onChanged();
             if (ctx.mounted) Navigator.of(ctx).pop();
           }
 
@@ -188,6 +161,6 @@ class CaloriesChartState extends State<CaloriesChart> {
   }
 
   Future<void> _showGoalDialog(CaloriePlan plan) async {
-    if (await showCalorieGoalDialog(context, goal: plan.goal, recommended: plan.analysis.recommendedCalories)) await refresh();
+    if (await showCalorieGoalDialog(context, goal: plan.goal, recommended: plan.analysis.recommendedCalories)) await widget.onChanged();
   }
 }

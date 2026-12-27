@@ -67,9 +67,8 @@ void main() {
       anExercise('Bench', [for (var i = 0; i < 10; i++) aSet(80, 8)]),
     ]);
     await startApp(tester);
-    expect(find.text('1100 kcal left'), findsOneWidget);
-    expect(find.text('48% of goal'), findsOneWidget);
-    expect(find.text('Goal 2000 + 100 burned'), findsOneWidget);
+    expect(find.text('1000 kcal left'), findsOneWidget, reason: 'this card is only about eating');
+    expect(find.text('Goal 2000 kcal'), findsOneWidget);
     await tap(tester, find.text('What to eat'));
     expect(find.text('1100'), findsOneWidget);
     expect(find.text('Goal 2000 + 100 burned'), findsOneWidget);
