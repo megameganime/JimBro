@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/pages/activity_page.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/home_page.dart';
@@ -15,7 +17,8 @@ import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  Formats.follow(binding.platformDispatcher.locale);
   runApp(
     ChangeNotifierProvider(
       create: (context) => ThemeProvider(),
@@ -38,6 +41,12 @@ class MyApp extends StatelessWidget {
       title: 'JimBro',
       theme: Provider.of<ThemeProvider>(context).changeThemeDataTo,
       home: const HomePage(),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: Formats.calendars,
+      localeResolutionCallback: (device, _) {
+        if (device != null) Formats.follow(device);
+        return Formats.calendar;
+      },
       scrollBehavior: const GlassScrollBehavior(),
       navigatorObservers: [routeObserver], // register observer
       routes: {

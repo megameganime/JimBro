@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
@@ -27,7 +28,6 @@ class TrendChart extends StatelessWidget {
     required this.format,
   });
 
-  static String dateLabel(DateTime date) => '${date.month}/${date.day}';
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +68,7 @@ class TrendChart extends StatelessWidget {
                 reservedSize: 40,
                 minIncluded: false,
                 maxIncluded: false,
-                getTitlesWidget: (value, meta) => ChartLabel(value.toStringAsFixed(axisDecimals)),
+                getTitlesWidget: (value, meta) => ChartLabel(Formats.decimal(value, axisDecimals)),
               ),
             ),
             bottomTitles: AxisTitles(
@@ -79,7 +79,7 @@ class TrendChart extends StatelessWidget {
                   final index = value.round();
                   final isPoint = (value - index).abs() < 0.001 && index >= 0 && index < points.length;
                   if (!isPoint || index % labelStep != 0) return const SizedBox.shrink();
-                  return SideTitleWidget(meta: meta, child: ChartLabel(dateLabel(points[index].date)));
+                  return SideTitleWidget(meta: meta, child: ChartLabel(Formats.shortDate(points[index].date)));
                 },
               ),
             ),
@@ -94,7 +94,7 @@ class TrendChart extends StatelessWidget {
               getTooltipItems: (touched) => [
                 for (final spot in touched)
                   LineTooltipItem(
-                    '${dateLabel(points[spot.x.round()].date)}\n${format(spot.y)}',
+                    '${Formats.shortDate(points[spot.x.round()].date)}\n${format(spot.y)}',
                     const TextStyle(color: Colors.white),
                   ),
               ],

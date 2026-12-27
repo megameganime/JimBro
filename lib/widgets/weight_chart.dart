@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
@@ -117,7 +118,7 @@ class WeightChartState extends State<WeightChart> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TrendValue(
-          value: _unit.fromKg(current).toStringAsFixed(1),
+          value: Formats.decimal(_unit.fromKg(current)),
           unit: _unit.label,
           onTap: showLogDialog,
           onUnit: () => _setUnit(_otherUnit),
@@ -230,7 +231,7 @@ class WeightChartState extends State<WeightChart> {
               ],
               SuggestField(
                 controller: weightController,
-                options: {for (final entry in weightData.reversed) _unit.fromKg(entry.weight).toStringAsFixed(1)},
+                options: {for (final entry in weightData.reversed) Formats.decimal(_unit.fromKg(entry.weight))},
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: 'Current Weight (${_unit.label})', errorText: weightError),
               ),

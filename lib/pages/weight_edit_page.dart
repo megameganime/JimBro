@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -62,12 +63,12 @@ class _WeightEditPageState extends State<WeightEditPage> {
   Future<void> _showEditDialog({required int index}) async {
     if (index < 0 || index >= _entries.length) return;
     final entry = _entries[index];
-    final controller = TextEditingController(text: _unit.fromKg(entry.weight).toStringAsFixed(1));
+    final controller = TextEditingController(text: Formats.decimal(_unit.fromKg(entry.weight)));
 
     await showGlassDialog<void>(
       context: context,
       builder: (ctx) => GlassDialog(
-        title: Text('Edit weight — ${entry.date.month}/${entry.date.day}/${entry.date.year}'),
+        title: Text('Edit weight — ${Formats.date(entry.date)}'),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.numberWithOptions(decimal: true),
@@ -126,7 +127,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
               DayTile(day: chosen, onChanged: (day) => setSt(() => chosen = day)),
               SuggestField(
                 controller: weightController,
-                options: {for (final entry in _entries.reversed) _unit.fromKg(entry.weight).toStringAsFixed(1)},
+                options: {for (final entry in _entries.reversed) Formats.decimal(_unit.fromKg(entry.weight))},
                 keyboardType: TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: 'Weight (${_unit.label})'),
               ),
@@ -229,7 +230,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       interval: yInterval,
                                       minIncluded: false,
                                       maxIncluded: false,
-                                      getTitlesWidget: (value, meta) => ChartLabel(value.toStringAsFixed(1)),
+                                      getTitlesWidget: (value, meta) => ChartLabel(Formats.decimal(value)),
                                       reservedSize: 44,
                                     ),
                                   ),
@@ -247,7 +248,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                         final d = _entries[originalIdx].date;
                                         return SideTitleWidget(
                                           meta: meta,
-                                          child: ChartLabel('${d.month}/${d.day}'),
+                                          child: ChartLabel(Formats.shortDate(d)),
                                         );
                                       },
                                     ),
@@ -279,7 +280,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                       if (original < 0 || original >= _entries.length) return null;
                                       final e = _entries[original];
                                       return LineTooltipItem(
-                                        '${e.date.month}/${e.date.day}\n${_unit.formatKg(e.weight)}',
+                                        '${Formats.shortDate(e.date)}\n${_unit.formatKg(e.weight)}',
                                         const TextStyle(color: Colors.white),
                                       );
                                     }).whereType<LineTooltipItem>().toList(),
@@ -306,8 +307,8 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                     // divisions null when there's only one point -> prevents errors
                                     divisions: (_entries.length - 1) > 0 ? (_entries.length - 1) : null,
                                     labels: RangeLabels(
-                                      '${_entries[_viewStart].date.month}/${_entries[_viewStart].date.day}',
-                                      '${_entries[_viewEnd].date.month}/${_entries[_viewEnd].date.day}',
+                                      Formats.shortDate(_entries[_viewStart].date),
+                                      Formats.shortDate(_entries[_viewEnd].date),
                                     ),
                                     onChanged: (r) {
                                       setState(() {
@@ -336,7 +337,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                     hint: const Text('Select date to edit'),
                                     items: List.generate(_entries.length, (i) {
                                       final e = _entries[i];
-                                      final label = '${e.date.month}/${e.date.day}/${e.date.year}';
+                                      final label = Formats.date(e.date);
                                       return DropdownMenuItem<int>(
                                         value: i,
                                         child: FittedBox(

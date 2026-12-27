@@ -1,3 +1,5 @@
+import 'package:jim_bro/logic/formats.dart';
+
 /// Reads a number typed with a decimal point or comma. Returns null when [text] is not a
 /// valid number or negative.
 double? tryParseDecimal(String text) {
@@ -26,13 +28,13 @@ enum WeightUnit {
   double toKg(double value) => value / perKg;
 
   /// Formats a [value] that is already in this unit.
-  String format(double value) => '${value.toStringAsFixed(1)} $label';
+  String format(double value) => '${Formats.decimal(value)} $label';
 
   /// Converts [kg] to this unit and formats it.
   String formatKg(double kg) => format(fromKg(kg));
 
   /// Formats the [grams] of something to eat, in grams or ounces.
-  String formatFood(double grams) => this == kg ? '${grams.round()} g' : '${(grams / 28.349523).toStringAsFixed(1)} oz';
+  String formatFood(double grams) => this == kg ? '${grams.round()} g' : '${Formats.decimal(grams / 28.349523)} oz';
 
   /// Reads a weight typed in this unit. Returns null when [text] is not a valid weight.
   double? tryParse(String text) => tryParseDecimal(text);

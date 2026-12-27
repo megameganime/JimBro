@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:jim_bro/models/weight_unit.dart' show tryParseDecimal;
 import 'package:jim_bro/theme/theme.dart';
 
 /// Text field that suggests [options] while typing. Tapping one fills it in.
@@ -131,7 +132,7 @@ class _Options extends StatelessWidget {
           itemBuilder: (context, index) {
             final option = options[index];
             // a number is never split over two lines, even next to a narrow field
-            final isNumber = double.tryParse(option) != null;
+            final isNumber = tryParseDecimal(option) != null;
             return InkWell(
               onTap: () => onSelected(option),
               child: Container(

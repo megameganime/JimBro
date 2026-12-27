@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart' show IconData, Icons;
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/length_unit.dart';
 
 /// An hour of weight lifting burns much less than an hour of cardio, so they are counted apart.
@@ -30,7 +31,7 @@ class Effort {
     final min = _minKmh, max = _maxKmh;
     if (min == null || max == null) return _label!;
     final inMiles = unit == LengthUnit.inch;
-    String format(double kmh) => (inMiles ? kmh / 1.609344 : kmh).toStringAsFixed(1);
+    String format(double kmh) => Formats.decimal(inMiles ? kmh / 1.609344 : kmh);
     return '${min == max ? format(min) : '${format(min)}–${format(max)}'} ${inMiles ? 'mph' : 'km/h'}';
   }
 }

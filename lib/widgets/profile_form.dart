@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -45,7 +46,7 @@ class _NumberField {
   String? error;
 
   _NumberField(this.label, this.stored, {required this.min, required this.max, required double Function(double) fromStored, required this.toStored})
-      : initialText = stored == null ? '' : fromStored(stored).toStringAsFixed(1);
+      : initialText = stored == null ? '' : Formats.decimal(fromStored(stored));
 
   bool get changed => controller.text.trim() != initialText;
 
@@ -167,7 +168,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Date of birth'),
-            subtitle: Text(birthDate == null ? 'Not set' : '${birthDate.month}/${birthDate.day}/${birthDate.year}'),
+            subtitle: Text(birthDate == null ? 'Not set' : Formats.date(birthDate)),
             onTap: _pickBirthDate,
             trailing: birthDate == null
                 ? const Icon(Icons.calendar_today)

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
@@ -66,7 +67,7 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   String _weights(Range range) =>
-      '${_unit.fromKg(range.min).toStringAsFixed(1)}–${_unit.format(_unit.fromKg(range.max))}';
+      '${Formats.decimal(_unit.fromKg(range.min))}–${_unit.format(_unit.fromKg(range.max))}';
 
   static String _calories(Range range) => '${range.min.round()}–${range.max.round()} kcal';
 
@@ -199,7 +200,7 @@ class _StatsPageState extends State<StatsPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                GradientText(bmi.toStringAsFixed(1), fontSize: 52),
+                GradientText(Formats.decimal(bmi), fontSize: 52),
                 const SizedBox(width: 10),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -247,9 +248,9 @@ class _StatsPageState extends State<StatsPage> {
       ],
       children: [
         if (bodyFat != null)
-          _StatRow(analysis.isBodyFatMeasured ? 'Body fat' : 'Body fat from your measurements', '${bodyFat.toStringAsFixed(1)}%'),
+          _StatRow(analysis.isBodyFatMeasured ? 'Body fat' : 'Body fat from your measurements', '${Formats.decimal(bodyFat)}%'),
         if (lean != null) _StatRow('Weight without fat', _unit.formatKg(lean)),
-        if (ratio != null) _StatRow('Waist to height', '${ratio.toStringAsFixed(2)} (healthy: below 0.50)'),
+        if (ratio != null) _StatRow('Waist to height', '${Formats.decimal(ratio, 2)} (healthy: below ${Formats.decimal(0.5, 2)})'),
       ],
     );
   }

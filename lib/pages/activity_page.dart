@@ -3,6 +3,7 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/activity_stats.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -140,7 +141,7 @@ class _ActivityPageState extends State<ActivityPage> {
           const SectionTitle('Last 30 days'),
           for (final (:start, :entries) in active) ...[
             const SizedBox(height: 14),
-            Eyebrow(TrendChart.dateLabel(start)),
+            Eyebrow(Formats.shortDate(start)),
             ..._buildEntries(plan, entries),
           ],
         ],

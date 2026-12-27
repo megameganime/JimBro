@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/theme/theme.dart';
 
 /// Page scaffold with the colored backdrop. Content scrolls behind the frosted app bar
@@ -304,7 +305,7 @@ class DayTile extends StatelessWidget {
     }
 
     return ListTile(
-      title: Text('${day.month}/${day.day}/${day.year}'),
+      title: Text(Formats.date(day)),
       trailing: IconButton(tooltip: 'Pick date', icon: const Icon(Icons.calendar_today), onPressed: pick),
     );
   }

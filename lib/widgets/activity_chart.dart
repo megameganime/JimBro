@@ -4,10 +4,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/logic/activity_stats.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
-import 'package:jim_bro/widgets/trend_chart.dart';
 
 /// Calories burned per day or week, with weight lifting and cardio in their own colors.
 class ActivityChart extends StatefulWidget {
@@ -114,7 +114,7 @@ class _ActivityChartState extends State<ActivityChart> {
     return Semantics(
       container: true,
       label: 'Calories burned per ${_weekly ? 'week' : 'day'}',
-      value: [for (final period in periods) '${TrendChart.dateLabel(period.start)}: ${totalKcal(period)}'].join(', '),
+      value: [for (final period in periods) '${Formats.shortDate(period.start)}: ${totalKcal(period)}'].join(', '),
       child: ExcludeSemantics(
         child: SizedBox(
           height: height,
@@ -141,7 +141,7 @@ class _ActivityChartState extends State<ActivityChart> {
                     showTitles: true,
                     getTitlesWidget: (value, meta) => value.round() % labelStep != 0
                         ? const SizedBox.shrink()
-                        : SideTitleWidget(meta: meta, child: ChartLabel(TrendChart.dateLabel(periods[value.round()].start))),
+                        : SideTitleWidget(meta: meta, child: ChartLabel(Formats.shortDate(periods[value.round()].start))),
                   ),
                 ),
                 topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -156,7 +156,7 @@ class _ActivityChartState extends State<ActivityChart> {
                     if (totalKcal(period) == 0) return null;
                     return BarTooltipItem(
                       [
-                        TrendChart.dateLabel(period.start),
+                        Formats.shortDate(period.start),
                         for (final kind in ActivityKind.values)
                           if (kcalOf(period, kind) case final kcal when kcal > 0) '${kind.label}: $kcal kcal',
                       ].join('\n'),

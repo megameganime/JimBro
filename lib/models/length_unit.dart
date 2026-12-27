@@ -1,3 +1,4 @@
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 
 /// The unit body measurements are shown and entered in. They are always stored in
@@ -18,5 +19,5 @@ enum LengthUnit {
 
   double toCm(double value) => value / perCm;
 
-  String formatCm(double cm) => '${fromCm(cm).toStringAsFixed(1)} $label';
+  String formatCm(double cm) => '${Formats.decimal(fromCm(cm))} $label';
 }

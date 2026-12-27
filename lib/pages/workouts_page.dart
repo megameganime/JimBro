@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/workout_score.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -709,7 +710,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final dateLabel = _selectedDate.toLocal().toIso8601String().substring(0, 10);
+    final dateLabel = Formats.date(_selectedDate);
     return GlassScaffold(
       appBar: glassAppBar(
         context,
@@ -985,7 +986,7 @@ class ExerciseEditorState {
                       for (final (j, set) in setEditors.indexed)
                         if (j != idx) (reps: set.repsController.text, weight: set.weightController.text, seconds: set.durationController.text),
                       for (final set in previousSets)
-                        (reps: '${set.reps}', weight: set.weightKg.toStringAsFixed(1), seconds: '${set.durationSeconds ?? ''}'),
+                        (reps: '${set.reps}', weight: Formats.decimal(set.weightKg), seconds: '${set.durationSeconds ?? ''}'),
                     ]);
                   })(),
                 if (showAddSet)
@@ -1013,7 +1014,7 @@ class SetEditorState {
   SetEditorState.fromSetEntry(SetEntry s) {
     repsController.text = s.reps.toString();
     // SetEntry.weightKg is holding display units if service converted on load
-    weightController.text = s.weightKg.toStringAsFixed(1);
+    weightController.text = Formats.decimal(s.weightKg);
     if (s.durationSeconds != null) durationController.text = s.durationSeconds.toString();
   }
 
