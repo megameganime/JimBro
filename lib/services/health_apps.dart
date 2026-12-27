@@ -98,7 +98,9 @@ class HealthApps {
     final now = DateTime.now(), steps = <DateTime, int>{};
     for (var day = first; day.isBefore(now);) {
       final next = DateTime(day.year, day.month, day.day + 1);
-      final count = await _health.getTotalStepsInInterval(day, next.isAfter(now) ? now : next);
+      // always the whole day: Samsung Health may save one entry for all of it, and Health Connect
+      // only counts the part of an entry that is inside the time asked for
+      final count = await _health.getTotalStepsInInterval(day, next);
       if (count > 0) steps[day] = count;
       day = next;
     }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health/health.dart';
 import 'package:jim_bro/data/activities.dart';
@@ -40,6 +41,30 @@ void main() {
       expect([await apps.access(), await apps.requestAccess()], [HealthAccess.unsupported, HealthAccess.unsupported]);
       expect([await apps.steps(day), await apps.sessions(day)], [null, null]);
       await apps.openSettings();
+    }
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('steps are read for whole days, today too', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('flutter_health');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final asked = <(DateTime, DateTime)>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'getTotalStepsInInterval') return true;
+      DateTime time(String name) => DateTime.fromMillisecondsSinceEpoch(call.arguments[name] as int);
+      asked.add((time('startTime'), time('endTime')));
+      return 10000;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final now = DateTime.now();
+    DateTime day(int after) => DateTime(now.year, now.month, now.day + after);
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = platform;
+      asked.clear();
+      expect(await HealthApps().steps(day(-1)), {day(-1): 10000, day(0): 10000});
+      expect(asked, [(day(-1), day(0)), (day(0), day(1))]);
     }
     debugDefaultTargetPlatformOverride = null;
   });
