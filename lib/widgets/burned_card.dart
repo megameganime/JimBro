@@ -41,6 +41,7 @@ class BurnedCard extends StatelessWidget {
     void openActivity() => Navigator.of(context).pushNamed('/activity');
 
     return GlassCard(
+      padding: trendCardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

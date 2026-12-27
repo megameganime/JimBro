@@ -125,82 +125,85 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   Widget _buildFilters(ExerciseLibrary library) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        children: [
-          TextField(
-            controller: _searchController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Search by exercise or muscle',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => setState(_searchController.clear),
-                    ),
+      child: GlassCard(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Search by exercise or muscle',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(_searchController.clear),
+                      ),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          FieldPair(
-            DropdownButtonFormField<String?>(
-              key: ValueKey(_muscle),
-              isExpanded: true,
-              initialValue: _muscle,
-              decoration: const InputDecoration(labelText: 'Muscle group'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('All muscles')),
-                for (final muscle in library.muscles)
-                  DropdownMenuItem(value: muscle, child: Text(muscle, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (muscle) => setState(() => _muscle = muscle),
+            const SizedBox(height: 10),
+            FieldPair(
+              DropdownButtonFormField<String?>(
+                key: ValueKey(_muscle),
+                isExpanded: true,
+                initialValue: _muscle,
+                decoration: const InputDecoration(labelText: 'Muscle group'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('All muscles')),
+                  for (final muscle in library.muscles)
+                    DropdownMenuItem(value: muscle, child: Text(muscle, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (muscle) => setState(() => _muscle = muscle),
+              ),
+              DropdownButtonFormField<Equipment?>(
+                isExpanded: true,
+                initialValue: _equipment,
+                decoration: const InputDecoration(labelText: 'Equipment'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('All equipment')),
+                  for (final equipment in Equipment.values)
+                    DropdownMenuItem(value: equipment, child: Text(equipment.label, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (equipment) => setState(() => _equipment = equipment),
+              ),
             ),
-            DropdownButtonFormField<Equipment?>(
-              isExpanded: true,
-              initialValue: _equipment,
-              decoration: const InputDecoration(labelText: 'Equipment'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('All equipment')),
-                for (final equipment in Equipment.values)
-                  DropdownMenuItem(value: equipment, child: Text(equipment.label, overflow: TextOverflow.ellipsis)),
-              ],
-              onChanged: (equipment) => setState(() => _equipment = equipment),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilterChip(
-                  // the check mark takes its place
-                  avatar: _onlyFavorites ? null : const Icon(Icons.star_outline),
-                  label: const Text('Favorites'),
-                  selected: _onlyFavorites,
-                  onSelected: (selected) => setState(() => _onlyFavorites = selected),
-                ),
-                FilterChip(
-                  avatar: _onlyPossible ? null : const Icon(Icons.home_outlined),
-                  label: const Text('What I have'),
-                  selected: _onlyPossible,
-                  onSelected: (selected) => selected && library.owned.isEmpty
-                      ? _chooseEquipment(library)
-                      : setState(() => _onlyPossible = selected),
-                ),
-                if (library.owned.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Change what I have',
-                    icon: const Icon(Icons.tune),
-                    onPressed: () => _chooseEquipment(library),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilterChip(
+                    // the check mark takes its place
+                    avatar: _onlyFavorites ? null : const Icon(Icons.star_outline),
+                    label: const Text('Favorites'),
+                    selected: _onlyFavorites,
+                    onSelected: (selected) => setState(() => _onlyFavorites = selected),
                   ),
-              ],
+                  FilterChip(
+                    avatar: _onlyPossible ? null : const Icon(Icons.home_outlined),
+                    label: const Text('What I have'),
+                    selected: _onlyPossible,
+                    onSelected: (selected) => selected && library.owned.isEmpty
+                        ? _chooseEquipment(library)
+                        : setState(() => _onlyPossible = selected),
+                  ),
+                  if (library.owned.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Change what I have',
+                      icon: const Icon(Icons.tune),
+                      onPressed: () => _chooseEquipment(library),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -493,8 +496,6 @@ class _ExerciseFormState extends State<_ExerciseForm> {
               for (final muscle in widget.library.muscles)
                 ActionChip(
                   label: Text(muscle),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onPressed: () => setState(() {
                     _muscle.text = muscle;
                     _muscleError = null;

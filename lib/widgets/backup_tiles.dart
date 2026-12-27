@@ -142,25 +142,25 @@ class _BackupTilesState extends State<BackupTiles> {
   Widget build(BuildContext context) {
     return TileList([
       ListTile(
-        leading: const Icon(Icons.save_alt),
+        leading: tileIcon(context, Icons.save_alt),
         title: const Text('Export backup'),
         onTap: _isBusy ? null : () => _run(_export),
       ),
       ListTile(
-        leading: const Icon(Icons.settings_backup_restore),
+        leading: tileIcon(context, Icons.settings_backup_restore),
         title: const Text('Restore backup'),
         onTap: _isBusy ? null : () => _run(_restore),
       ),
       if (_restoredAt case final restoredAt?)
         ListTile(
-          leading: const Icon(Icons.undo),
+          leading: tileIcon(context, Icons.undo),
           title: const Text('Undo restore'),
           subtitle: Text('Back to the data from before ${Formats.date(restoredAt)}'),
           onTap: _isBusy ? null : () => _run(_undo),
         ),
       Builder(
         builder: (context) => ListTile(
-          leading: const Icon(Icons.table_chart),
+          leading: tileIcon(context, Icons.table_chart),
           title: const Text('Export for spreadsheets'),
           onTap: _isBusy
               ? null

@@ -24,6 +24,7 @@ void main() {
 
   test('settings start with defaults and are kept', () async {
     expect(await StorageService.getDarkMode(), isTrue);
+    expect(await StorageService.getSolidCards(), isNull);
     expect(await StorageService.getUnit(), WeightUnit.kg);
     expect(await StorageService.getWeightGoal(), isNull);
     expect(await StorageService.getCalorieGoal(), isNull);
@@ -31,6 +32,7 @@ void main() {
     expect(await StorageService.getAiFeatures(), isTrue);
 
     await StorageService.setDarkMode(false);
+    await StorageService.setSolidCards(true);
     await StorageService.setUnit(WeightUnit.lb);
     await StorageService.saveWeightGoal(75);
     await StorageService.saveCalorieGoal(2200);
@@ -38,6 +40,7 @@ void main() {
     await StorageService.setAiFeatures(false);
 
     expect(await StorageService.getDarkMode(), isFalse);
+    expect(await StorageService.getSolidCards(), isTrue);
     expect(await StorageService.getUnit(), WeightUnit.lb);
     expect(await StorageService.getWeightGoal(), 75);
     expect(await StorageService.getCalorieGoal(), 2200);

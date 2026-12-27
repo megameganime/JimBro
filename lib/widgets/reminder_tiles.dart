@@ -154,20 +154,20 @@ class _ReminderTilesState extends State<ReminderTiles> {
     return TileList([
       if (_remindersBlocked)
         ListTile(
-          leading: Icon(Icons.notifications_off, color: context.palette.red),
+          leading: tileIcon(context, Icons.notifications_off, color: context.palette.red),
           title: Text(
             'Notifications are blocked. Allow them for JimBro in your device or browser settings.',
             style: TextStyle(fontSize: 14, color: context.palette.red),
           ),
         )
       else if (!Reminders.instance.worksWhenClosed)
-        const ListTile(
-          leading: Icon(Icons.info_outline),
+        ListTile(
+          leading: tileIcon(context, Icons.info_outline),
           title: Text('Reminders only arrive while JimBro is open on this device.', style: TextStyle(fontSize: 14)),
         )
       else if (!_remindersOnTime && !_reminders.isEmpty)
         ListTile(
-          leading: const Icon(Icons.alarm_on),
+          leading: tileIcon(context, Icons.alarm_on),
           title: const Text('Remind me on time'),
           subtitle: const Text('Android can be up to an hour late unless you allow this'),
           trailing: const Icon(Icons.chevron_right),
@@ -178,7 +178,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
           value: weighIn != null,
           onChanged: (on) => _setTime(ReminderKind.weighIn, on ? _defaultWeighIn : null),
           title: const Text('Daily weigh-in'),
-          secondary: const Icon(Icons.monitor_weight),
+          secondary: tileIcon(context, Icons.monitor_weight),
         ),
         if (weighIn != null) _buildTime('Weigh-in time', weighIn, ReminderKind.weighIn),
       ],
@@ -188,12 +188,12 @@ class _ReminderTilesState extends State<ReminderTiles> {
           onChanged: (on) => _setReminders(_reminders.withMeals(on)),
           title: const Text('Meals'),
           subtitle: const Text('With how much to eat, and a dish that fits'),
-          secondary: const Icon(Icons.restaurant),
+          secondary: tileIcon(context, Icons.restaurant),
         ),
       if (_shows(ReminderKind.meal) && _reminders.meals) ...[
         for (final (i, meal) in _meals.indexed)
           ListTile(
-            leading: const Icon(Icons.schedule),
+            leading: tileIcon(context, Icons.schedule),
             title: Text(meal.kind.label),
             subtitle: Text(_formatTime(meal.minutes)),
             trailing: _meals.length == 1
@@ -208,7 +208,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
         if (_meals.length < MealTime.maxPerDay)
           Builder(
             builder: (context) => ListTile(
-              leading: const Icon(Icons.add),
+              leading: tileIcon(context, Icons.add),
               title: const Text('Add meal'),
               onTap: () async {
                 final kind = await openMenu(context, [
@@ -220,7 +220,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
           ),
         if (!listEquals(_meals, MealTime.recommended))
           ListTile(
-            leading: const Icon(Icons.restore),
+            leading: tileIcon(context, Icons.restore),
             title: const Text('Use recommended times'),
             onTap: () => _setMeals(const []),
           ),
@@ -231,7 +231,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
           onChanged: (on) => _setTime(ReminderKind.training, on ? _defaultTraining : null),
           title: const Text('Training'),
           subtitle: const Text('On the days of your training plan'),
-          secondary: const Icon(Icons.fitness_center),
+          secondary: tileIcon(context, Icons.fitness_center),
         ),
         if (training != null) _buildTime('Training time', training, ReminderKind.training),
       ],
@@ -242,7 +242,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
           onChanged: (on) => _setTime(ReminderKind.burn, on ? _defaultBurn : null),
           title: const Text('Burn calories'),
           subtitle: const Text('The day after you went over your calorie goal'),
-          secondary: const Icon(Icons.local_fire_department),
+          secondary: tileIcon(context, Icons.local_fire_department),
         ),
         if (burn != null) _buildTime('Burn calories time', burn, ReminderKind.burn),
       ],
@@ -252,7 +252,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
           onChanged: (on) => _setTime(ReminderKind.measure, on ? _defaultMeasure : null),
           title: const Text('Measurements'),
           subtitle: const Text('Four weeks after the last time'),
-          secondary: const Icon(Icons.straighten),
+          secondary: tileIcon(context, Icons.straighten),
         ),
         if (measure != null) _buildTime('Measurements time', measure, ReminderKind.measure),
       ],
@@ -265,7 +265,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
     return Tooltip(
       message: tooltip,
       child: ListTile(
-        leading: const Icon(Icons.schedule),
+        leading: tileIcon(context, Icons.schedule),
         title: const Text('Time'),
         trailing: Text(
           _formatTime(minutes),

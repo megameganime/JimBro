@@ -80,6 +80,7 @@ class WeightChartState extends State<WeightChart> {
 
     final goal = weightGoal;
     return GlassCard(
+      padding: trendCardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

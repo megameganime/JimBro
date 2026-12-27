@@ -11,6 +11,15 @@ class AppGradients {
 
   /// Slightly deeper than [accent] so white button labels stay readable.
   static const button = LinearGradient(colors: [Color(0xFF00897A), Color(0xFF1F70E8), Color(0xFF6A48F5)], stops: [0, 0.5, 1]);
+
+  /// [brand], deep enough to read on white.
+  static const deepBrand = LinearGradient(colors: [Color(0xFF6A48F5), Color(0xFFD81B66), Color(0xFFC2500A)], stops: [0, 0.55, 1]);
+
+  /// [accent] for text and numbers.
+  static LinearGradient accentText(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? accent : button;
+
+  /// [brand] for headings.
+  static LinearGradient brandText(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? brand : deepBrand;
 }
 
 /// Colors that differ between the light and dark theme.
@@ -22,6 +31,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// Strength of the colored shapes behind the glass panels.
   final double glow;
+
+  /// Whether the panels are solid instead of glass, which is easier to read and to draw.
+  final bool solid;
 
   const AppPalette({
     required this.bg,
@@ -41,6 +53,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.lifting,
     required this.cardio,
     required this.glow,
+    this.solid = false,
   });
 
   static const light = AppPalette(
@@ -48,14 +61,14 @@ class AppPalette extends ThemeExtension<AppPalette> {
     surface: Color(0xFFFFFFFF),
     ink: Color(0xFF0D0E14),
     ink2: Color(0xFF2B2D38),
-    muted: Color(0xFF5F6372),
+    muted: Color(0xFF575B6A),
     line: Color(0xFFE3E5EC),
     soft: Color(0x0F1A1E46),
     track: Color(0x1A1A1E46),
     glass: Color(0xA8FFFFFF),
     glassLine: Color(0xD9FFFFFF),
     nav: Color(0xB8FFFFFF),
-    green: Color(0xFF0D7A4E),
+    green: Color(0xFF0A6340),
     red: Color(0xFFB4262B),
     shadow: Color(0x1F10121E),
     lifting: Color(0xFF6A48F5),
@@ -83,6 +96,28 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glow: 0.62,
   );
 
+  /// The same colors without glass.
+  AppPalette get opaque => AppPalette(
+        bg: Color.alphaBlend(soft, bg),
+        surface: surface,
+        ink: ink,
+        ink2: ink2,
+        muted: muted,
+        line: line,
+        soft: soft,
+        track: track,
+        glass: surface,
+        glassLine: line,
+        nav: surface,
+        green: green,
+        red: red,
+        shadow: shadow,
+        lifting: lifting,
+        cardio: cardio,
+        glow: 0,
+        solid: true,
+      );
+
   @override
   AppPalette copyWith() => this;
 
@@ -108,16 +143,25 @@ class AppPalette extends ThemeExtension<AppPalette> {
       lifting: mix(lifting, other.lifting),
       cardio: mix(cardio, other.cardio),
       glow: glow + (other.glow - glow) * t,
+      solid: t < 0.5 ? solid : other.solid,
     );
   }
 }
 
 extension AppPaletteContext on BuildContext {
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
+
+  /// The least size of a button: more for fingers than for a mouse.
+  double get buttonSize => Theme.of(this).materialTapTargetSize == MaterialTapTargetSize.padded ? 48 : 40;
 }
 
 final ThemeData lightMode = _buildTheme(AppPalette.light, Brightness.light);
 final ThemeData darkMode = _buildTheme(AppPalette.dark, Brightness.dark);
+final ThemeData _solidLightMode = _buildTheme(AppPalette.light.opaque, Brightness.light);
+final ThemeData _solidDarkMode = _buildTheme(AppPalette.dark.opaque, Brightness.dark);
+
+ThemeData appTheme({required bool dark, required bool solid}) =>
+    dark ? (solid ? _solidDarkMode : darkMode) : (solid ? _solidLightMode : lightMode);
 
 ThemeData _buildTheme(AppPalette p, Brightness brightness) {
   const blue = Color(0xFF2F8CFF);
@@ -190,7 +234,7 @@ ThemeData _buildTheme(AppPalette p, Brightness brightness) {
       unselectedLabelStyle: const TextStyle(fontSize: 12),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: p.surface.withValues(alpha: isDark ? 0.86 : 0.9),
+      backgroundColor: p.surface.withValues(alpha: p.solid ? 1 : isDark ? 0.86 : 0.9),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: p.glassLine)),
       titleTextStyle: TextStyle(fontFamily: 'Trebuchet', fontSize: 21, fontWeight: FontWeight.bold, letterSpacing: -0.4, color: p.ink),

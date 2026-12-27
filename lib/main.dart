@@ -41,9 +41,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themes = Provider.of<ThemeProvider>(context);
     return MaterialApp(
       title: 'JimBro',
-      theme: Provider.of<ThemeProvider>(context).changeThemeDataTo,
+      theme: themes.theme,
+      highContrastTheme: themes.highContrastTheme,
       home: const HomePage(),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: Formats.calendars,

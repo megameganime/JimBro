@@ -207,6 +207,7 @@ class _ExercisePageState extends State<ExercisePage> {
             const SizedBox(height: 16),
           ],
           TrendChart(
+            name: '$_name, ${measure.label}',
             points: points,
             goal: null,
             margin: findRecord(measure, sessions)!.value * 0.05,
@@ -248,7 +249,7 @@ class _ExercisePageState extends State<ExercisePage> {
             ),
           if (measures.contains(Measure.heaviest) || _sessions.any((session) => session.sets.any((set) => set.weightKg > 0)))
             TextButton.icon(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: const Icon(Icons.tune, size: 18),
               label: Text('Weight step: ${_unit.format(_step ?? _unit.step)}'),
               onPressed: _editStep,

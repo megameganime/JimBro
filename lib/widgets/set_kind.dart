@@ -79,7 +79,7 @@ class SetKindButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: () => _change(context),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: MediaQuery.textScalerOf(context).scale(26), minHeight: 40),
+            constraints: BoxConstraints(minWidth: context.buttonSize, minHeight: context.buttonSize),
             child: Center(
               widthFactor: 1,
               heightFactor: 1,

@@ -137,6 +137,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
           const SizedBox(height: 16),
           HistoryChart(
             key: ValueKey(selected),
+            name: selected.label,
             points: points,
             isSmoothed: false,
             convert: (value) => selected.fromStored(value, _unit),

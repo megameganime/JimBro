@@ -32,7 +32,6 @@ class _ActivityChartState extends State<ActivityChart> {
       children: [
         SegmentedButton<bool>(
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [
             ButtonSegment(value: false, label: Text('Days')),
             ButtonSegment(value: true, label: Text('Weeks')),

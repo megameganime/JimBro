@@ -448,6 +448,7 @@ class _Tour {
       await press(find.text('Add Exercise'));
       await tester.enterText(find.byType(TextField), 'long-lever');
       await tester.pumpAndSettle();
+      await scrollTo(find.text('Long-Lever Plank'));
       await press(find.text('Long-Lever Plank'));
       await press(find.byTooltip('Log set 1 of Long-Lever Plank'));
     });
@@ -631,6 +632,16 @@ class _Tour {
     await step('settings-reminders', () => scroll(400));
     await step('settings-end', () => scroll(3000));
     await scroll(-6000);
+    await step('settings-solid', () => press(find.text('Solid cards')));
+    await scrollTo(find.text('Body details'));
+    await step('stats-solid', () => press(find.text('Body details')));
+    await step('dialog-solid', () => press(find.text('Edit details')));
+    await cancel();
+    await back();
+    await back();
+    await step('home-solid', () => scroll(-3000));
+    await press(find.byTooltip('Settings'));
+    await press(find.text('Solid cards'));
     await scrollTo(find.byTooltip('Weigh-in time'));
     await step('reminder-time', () => press(find.byTooltip('Weigh-in time')));
     await cancel();

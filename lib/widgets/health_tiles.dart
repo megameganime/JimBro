@@ -70,11 +70,11 @@ class _HealthTilesState extends State<HealthTiles> {
               ? 'Steps and activities from your iPhone, watch and other apps'
               : 'Steps and activities from Samsung Health and other apps',
         ),
-        secondary: const Icon(Icons.directions_walk),
+        secondary: tileIcon(context, Icons.directions_walk),
       ),
       if ((_isOn || _asked) && _access == HealthAccess.missing)
         ListTile(
-          leading: Icon(Icons.download, color: red),
+          leading: tileIcon(context, Icons.download, color: red),
           title: Text(
             '${apps.name} has to be installed or updated first.',
             style: TextStyle(fontSize: 14, color: red),
@@ -82,7 +82,7 @@ class _HealthTilesState extends State<HealthTiles> {
         )
       else if ((_isOn || _asked) && _access == HealthAccess.denied)
         ListTile(
-          leading: Icon(Icons.block, color: red),
+          leading: tileIcon(context, Icons.block, color: red),
           title: Text(
             'JimBro may not read them yet. Allow it in ${isApple ? inHealthApp : 'Health Connect under App permissions'}.',
             style: TextStyle(fontSize: 14, color: red),
@@ -92,7 +92,7 @@ class _HealthTilesState extends State<HealthTiles> {
         )
       else if (_isOn && _isEmpty)
         ListTile(
-          leading: const Icon(Icons.info_outline),
+          leading: tileIcon(context, Icons.info_outline),
           title: Text(
             isApple
                 ? 'Nothing found yet. Allow it in $inHealthApp.'

@@ -19,15 +19,18 @@ class TrendChart extends StatelessWidget {
   /// Writes a value with its unit, for the goal line and the tooltips.
   final String Function(double value) format;
 
+  /// What the line shows, for screen readers.
+  final String name;
+
   const TrendChart({
     super.key,
+    required this.name,
     required this.points,
     required this.goal,
     required this.margin,
     required this.axisDecimals,
     required this.format,
   });
-
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +39,8 @@ class TrendChart extends StatelessWidget {
     final values = [for (final point in points) point.value, ?goal];
     final labelStep = chartLabelStep(context, points.length);
 
-    return SizedBox(
+    return ChartDescription(
+      describeTrend(name, points, format, goal: goal),
       height: chartHeight(context, 200),
       child: LineChart(
         LineChartData(
@@ -97,6 +101,32 @@ class TrendChart extends StatelessWidget {
   }
 }
 
+/// The [points] of a chart in one sentence.
+String describeTrend(String name, List<({DateTime date, double value})> points, String Function(double value) format, {double? goal}) {
+  final first = points.first, last = points.last;
+  final values = points.length == 1
+      ? '${format(first.value)} on ${Formats.date(first.date)}'
+      : 'last ${points.length} entries: from ${format(first.value)} on ${Formats.date(first.date)} '
+          'to ${format(last.value)} on ${Formats.date(last.date)}';
+  return '$name, $values${goal == null ? '' : ', goal ${format(goal)}'}';
+}
+
+/// A chart, which screen readers read as one [description] instead of the numbers at its sides.
+class ChartDescription extends StatelessWidget {
+  final String description;
+  final double height;
+  final Widget child;
+
+  const ChartDescription(this.description, {super.key, required this.height, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        label: description,
+        child: ExcludeSemantics(child: SizedBox(height: height, child: child)),
+      );
+}
+
 /// The dashed line for a [goal] in a chart.
 HorizontalLine goalLine(BuildContext context, double goal, String Function(double value) format) {
   final p = context.palette;
@@ -113,6 +143,10 @@ HorizontalLine goalLine(BuildContext context, double goal, String Function(doubl
     ),
   );
 }
+
+/// Room around a card that starts with a [TrendHeader], whose buttons take more than what is seen of them.
+EdgeInsets trendCardPadding(BuildContext context) =>
+    EdgeInsets.fromLTRB(20, context.buttonSize > 40 ? 11 : 20, 20, 20);
 
 /// Title of a card with a [TrendChart], with a button to log a value and one for the goal.
 class TrendHeader extends StatelessWidget {
@@ -150,7 +184,6 @@ class TrendHeader extends StatelessWidget {
           SectionTitle(title),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
               if (onLog case final onLog?)
                 _Pill(icon: Icons.add, label: 'Log', color: context.palette.ink, tooltip: logTooltip, onTap: onLog),
@@ -175,23 +208,24 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pill = Material(
-      color: color.withValues(alpha: 0.14),
-      shape: StadiumBorder(side: BorderSide(color: color.withValues(alpha: 0.35))),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: color, size: 14),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ),
+    // looks smaller than the area that reacts to a finger
+    final pill = TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        backgroundColor: color.withValues(alpha: 0.14),
+        side: BorderSide(color: color.withValues(alpha: 0.35)),
+        minimumSize: const Size(48, 29),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        visualDensity: VisualDensity.standard,
+      ),
+      onPressed: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 14),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.bold))),
+        ],
       ),
     );
     return tooltip == null ? pill : Tooltip(message: tooltip, child: pill);
@@ -284,7 +318,6 @@ class CardAction extends StatelessWidget {
         icon: Icon(icon, size: 22),
         color: isOn ? context.palette.green : context.palette.muted,
         tooltip: tooltip,
-        visualDensity: VisualDensity.compact,
         onPressed: onTap,
       );
 }

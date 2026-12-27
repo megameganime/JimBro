@@ -3,41 +3,35 @@ import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 
 class ThemeProvider with ChangeNotifier {
-  ThemeData _themeData = darkMode;
+  bool _isDark = true;
+  bool? _solidCards;
 
   ThemeProvider() {
     load();
   }
 
   Future<void> load() async {
-    _themeData = await StorageService.getDarkMode() ? darkMode : lightMode;
+    _isDark = await StorageService.getDarkMode();
+    _solidCards = await StorageService.getSolidCards();
     notifyListeners();
   }
 
-  ThemeData get changeThemeDataTo => _themeData;
+  ThemeData get theme => appTheme(dark: _isDark, solid: _solidCards ?? false);
 
-  set changeThemeDataTo(ThemeData chosenTheme) {
-    _themeData = chosenTheme;
-    notifyListeners();
-  }
+  /// For devices that ask for a high contrast.
+  ThemeData get highContrastTheme => appTheme(dark: _isDark, solid: _solidCards ?? true);
 
-  bool isDarkMode() {
-    return _themeData == darkMode;
-  }
-
-  Future<void> setDarkMode(bool makeDark) async {
-    await StorageService.setDarkMode(makeDark);
-  }
+  bool get isDarkMode => _isDark;
 
   void toggleTheme(bool makeDark) {
-    if (makeDark) {
-      changeThemeDataTo = darkMode;
-      _themeData = darkMode;
-      setDarkMode(true);
-    } else {
-      changeThemeDataTo = lightMode;
-      _themeData = lightMode;
-      setDarkMode(false);
-    }
-  } 
+    _isDark = makeDark;
+    notifyListeners();
+    StorageService.setDarkMode(makeDark);
+  }
+
+  void setSolidCards(bool solidCards) {
+    _solidCards = solidCards;
+    notifyListeners();
+    StorageService.setSolidCards(solidCards);
+  }
 }

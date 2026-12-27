@@ -175,7 +175,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   }
 
   Widget _buildThemeButton() {
-    final theme = Provider.of<ThemeProvider>(context), isDark = theme.isDarkMode();
+    final theme = Provider.of<ThemeProvider>(context), isDark = theme.isDarkMode;
     return IconButton(
       tooltip: isDark ? 'Light theme' : 'Dark theme',
       icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),

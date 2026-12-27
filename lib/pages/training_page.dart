@@ -125,7 +125,7 @@ class _TrainingPageState extends State<TrainingPage> {
     if (context == null) return;
     Scrollable.ensureVisible(
       context,
-      duration: const Duration(milliseconds: 300),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300),
       curve: Curves.easeOut,
       alignment: 0.4, // not behind the timer
     );
@@ -346,8 +346,8 @@ class _TrainingPageState extends State<TrainingPage> {
                         const SizedBox(height: 14),
                     ],
                   ),
-                TextButton.icon(
-                  icon: const Icon(Icons.add),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add, size: 20),
                   label: const Text('Add Exercise'),
                   onPressed: _addExercise,
                 ),
@@ -399,6 +399,7 @@ class _TrainingPageState extends State<TrainingPage> {
               Flexible(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
+                  excludeFromSemantics: true, // the same as the button next to it
                   onTap: () => _openExercise(exercise.name),
                   child: Text(
                     exercise.name,
@@ -408,13 +409,11 @@ class _TrainingPageState extends State<TrainingPage> {
               ),
               IconButton(
                 tooltip: 'About ${exercise.name}',
-                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.info_outline, size: 20),
                 onPressed: () => _openExercise(exercise.name),
               ),
               IconButton(
                 tooltip: 'Notes on ${exercise.name}',
-                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.edit_note, size: 20),
                 onPressed: () => _editNotes(training),
               ),
@@ -429,7 +428,7 @@ class _TrainingPageState extends State<TrainingPage> {
           ),
           if (suggestion != null && training.canFill(suggestion))
             TextButton.icon(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: const Icon(Icons.trending_up, size: 20),
               label: Text('Try ${describeSet(suggestion, _unit, training.kind)}'),
               onPressed: () => _fill(index, suggestion),
@@ -478,7 +477,6 @@ class _TrainingPageState extends State<TrainingPage> {
                 name: name,
                 onChanged: (kind, left) => _change(index, i, set.copyWith(kind: kind, repsLeft: () => left)),
               ),
-              const SizedBox(width: 6),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,14 +617,12 @@ class _SetFieldsState extends State<_SetFields> {
         children: [
           IconButton(
             tooltip: 'Less $name',
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.remove),
             onPressed: less,
           ),
           Expanded(child: field),
           IconButton(
             tooltip: 'More $name',
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add),
             onPressed: more,
           ),
@@ -643,6 +639,7 @@ class _SetFieldsState extends State<_SetFields> {
         children: [
           if (!isTimed)
             FieldPair(
+              minWidth: 380,
             _stepper(
               _field(_reps, 'Reps', error: widget.error),
               name: 'reps',
@@ -659,7 +656,7 @@ class _SetFieldsState extends State<_SetFields> {
           const SizedBox(height: 8),
           Row(
             children: [
-              if (!isTimed) const SizedBox(width: 40),
+              if (!isTimed) SizedBox(width: context.buttonSize),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,

@@ -27,6 +27,7 @@ class WeightTrendChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final onTap = this.onTap;
     return HistoryChart(
+      name: 'Weight',
       points: findTrend([for (final entry in entries) (day: entry.date, weight: entry.weight)]),
       convert: unit.fromKg,
       format: unit.format,
@@ -56,8 +57,12 @@ class HistoryChart extends StatefulWidget {
   final double height;
   final void Function(TrendPoint point)? onTap;
 
+  /// What the line shows, for screen readers.
+  final String name;
+
   const HistoryChart({
     super.key,
+    required this.name,
     required this.points,
     required this.convert,
     required this.format,
@@ -89,7 +94,6 @@ class _HistoryChartState extends State<HistoryChart> {
           SegmentedButton<ChartRange>(
             showSelectedIcon: false,
             style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
               padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
             ),
             segments: [
@@ -101,10 +105,21 @@ class _HistoryChartState extends State<HistoryChart> {
           ),
           const SizedBox(height: 16),
         ],
-        SizedBox(height: chartHeight(context, widget.height), child: _buildChart(range.cut(all))),
+        _buildDescribed(range.cut(all)),
       ],
     );
   }
+
+  Widget _buildDescribed(List<TrendPoint> points) => ChartDescription(
+        describeTrend(
+          widget.name,
+          [for (final point in points) (date: point.day, value: widget.convert(point.weight))],
+          widget.format,
+          goal: widget.goal == null ? null : widget.convert(widget.goal!),
+        ),
+        height: chartHeight(context, widget.height),
+        child: _buildChart(points),
+      );
 
   Widget _buildChart(List<TrendPoint> points) {
     final p = context.palette, convert = widget.convert, onTap = widget.onTap;

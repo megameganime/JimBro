@@ -198,7 +198,7 @@ class ExerciseEditorState {
         if (name.isEmpty) return const SizedBox.shrink();
         final info = library.find(name);
         Widget button(IconData icon, String label, Future<void> Function() onPressed) => TextButton.icon(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: Icon(icon, size: 18),
               label: Text(label),
               onPressed: () async {
@@ -270,7 +270,7 @@ class ExerciseEditorState {
                 setState(() => note = textOrNull(changed));
               }
 
-              final style = TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8));
+              final style = TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -391,7 +391,7 @@ class SetEditorState {
                   keyboardType: TextInputType.numberWithOptions(decimal: decimal),
                 ),
               );
-          final remove = IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove);
+          final remove = IconButton(icon: const Icon(Icons.delete), onPressed: onRemove);
           final type = SetKindButton(
             number: number,
             kind: kind,
@@ -414,9 +414,9 @@ class SetEditorState {
             ],
           );
           // the numbers need all of a narrow screen
-          return MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(340)
+          return MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(400)
               ? Column(children: [Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [type, remove]), fields])
-              : Row(children: [type, const SizedBox(width: 6), Expanded(child: fields), remove]);
+              : Row(children: [type, Expanded(child: fields), remove]);
         },
       ),
     );

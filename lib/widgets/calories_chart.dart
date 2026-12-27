@@ -34,6 +34,7 @@ class _CaloriesChartState extends State<CaloriesChart> {
     final eaten = _weekly ? weeklyAverages(plan.entries) : lastDays(plan.entries);
 
     return GlassCard(
+      padding: trendCardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -67,7 +68,6 @@ class _CaloriesChartState extends State<CaloriesChart> {
           const SizedBox(height: 12),
           SegmentedButton<bool>(
             showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
             segments: const [
               ButtonSegment(value: false, label: Text('Days')),
               ButtonSegment(value: true, label: Text('Weeks'), tooltip: 'Daily average of each week'),
@@ -77,6 +77,7 @@ class _CaloriesChartState extends State<CaloriesChart> {
           ),
           const SizedBox(height: 16),
           TrendChart(
+            name: _weekly ? 'Calories eaten per day, average of each week' : 'Calories eaten',
             points: [for (final entry in eaten) (date: entry.date, value: entry.kcal.toDouble())],
             goal: goal?.toDouble(),
             margin: 200,

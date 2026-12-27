@@ -117,17 +117,16 @@ class GlassBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final line = BorderSide(color: p.glassLine);
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.nav,
-            border: edge == AxisDirection.down ? Border(bottom: line) : Border(top: line),
-          ),
-          child: child ?? const SizedBox.expand(),
-        ),
+    final strip = DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.nav,
+        border: edge == AxisDirection.down ? Border(bottom: line) : Border(top: line),
       ),
+      child: child ?? const SizedBox.expand(),
+    );
+    if (p.solid) return strip;
+    return ClipRect(
+      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: strip),
     );
   }
 }
@@ -157,6 +156,10 @@ class GlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final radius = BorderRadius.circular(24);
+    final panel = DecoratedBox(
+      decoration: BoxDecoration(color: p.glass, borderRadius: radius, border: Border.all(color: p.glassLine)),
+      child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -165,28 +168,27 @@ class GlassCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter.grouped(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: p.glass, borderRadius: radius, border: Border.all(color: p.glassLine)),
-            child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
-          ),
-        ),
+        child: p.solid
+            ? panel
+            : BackdropFilter.grouped(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: panel),
       ),
     );
   }
 }
 
-/// Like [showDialog], but the page behind the dialog is blurred.
+/// Like [showDialog], but the page behind the dialog is blurred, or darker when the cards are solid.
 Future<T?> showGlassDialog<T>({required BuildContext context, required WidgetBuilder builder, bool barrierDismissible = true}) {
+  final solid = context.palette.solid;
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    builder: (ctx) => BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-      child: Builder(builder: builder),
-    ),
+    barrierColor: Colors.black.withValues(alpha: solid ? 0.6 : 0.35),
+    builder: (ctx) => solid
+        ? Builder(builder: builder)
+        : BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Builder(builder: builder),
+          ),
   );
 }
 
@@ -254,6 +256,11 @@ class GlassDialog extends StatelessWidget {
   }
 }
 
+/// Icon at the start of a setting. There is none when the words need the room.
+Widget? tileIcon(BuildContext context, IconData icon, {Color? color}) => _isNarrow(context) ? null : Icon(icon, color: color);
+
+bool _isNarrow(BuildContext context) => MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(240);
+
 /// Settings below each other, with lines between them.
 class TileList extends StatelessWidget {
   final List<Widget> tiles;
@@ -261,15 +268,19 @@ class TileList extends StatelessWidget {
   const TileList(this.tiles, {super.key});
 
   @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          for (final (i, tile) in tiles.indexed) ...[
-            if (i > 0) const Divider(indent: 16, endIndent: 16),
-            // screen readers read each setting on its own
-            Semantics(container: true, child: tile),
-          ],
+  Widget build(BuildContext context) {
+    final column = Column(
+      children: [
+        for (final (i, tile) in tiles.indexed) ...[
+          if (i > 0) const Divider(indent: 16, endIndent: 16),
+          // screen readers read each setting on its own
+          Semantics(container: true, child: tile),
         ],
-      );
+      ],
+    );
+    // long words need the room
+    return _isNarrow(context) ? ListTileTheme.merge(horizontalTitleGap: 6, child: column) : column;
+  }
 }
 
 /// Shows a part of the settings on top of the page it belongs to.
@@ -335,11 +346,14 @@ class FieldPair extends StatelessWidget {
   final Widget first;
   final Widget second;
 
-  const FieldPair(this.first, this.second, {super.key});
+  /// The least width of the screen for both next to each other.
+  final double minWidth;
+
+  const FieldPair(this.first, this.second, {super.key, this.minWidth = 340});
 
   @override
   Widget build(BuildContext context) {
-    final stacked = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(340);
+    final stacked = MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(minWidth);
     return stacked
         ? Column(children: [first, const SizedBox(height: 10), second])
         : Row(
@@ -369,14 +383,14 @@ class GradientMask extends StatelessWidget {
 class GradientText extends StatelessWidget {
   final String text;
   final double fontSize;
-  final Gradient gradient;
+  final Gradient? gradient;
 
-  const GradientText(this.text, {super.key, required this.fontSize, this.gradient = AppGradients.accent});
+  const GradientText(this.text, {super.key, required this.fontSize, this.gradient});
 
   @override
   Widget build(BuildContext context) {
     return GradientMask(
-      gradient: gradient,
+      gradient: gradient ?? AppGradients.accentText(context),
       child: Text(
         text,
         style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold, letterSpacing: -fontSize * 0.03, color: Colors.white),
@@ -389,13 +403,16 @@ class GradientText extends StatelessWidget {
 class Eyebrow extends StatelessWidget {
   final String text;
 
-  const Eyebrow(this.text, {super.key});
+  /// Whether it stands on the colored background instead of a card.
+  final bool onBackdrop;
+
+  const Eyebrow(this.text, {super.key, this.onBackdrop = false});
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.9, color: context.palette.muted),
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.9, color: onBackdrop ? context.palette.ink : context.palette.muted),
     );
   }
 }

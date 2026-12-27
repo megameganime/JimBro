@@ -153,8 +153,8 @@ class _WeightEditPageState extends State<WeightEditPage> {
         context,
         title: const Text('Edit Weights'),
         actions: [
-          IconButton(icon: const Icon(Icons.add), onPressed: _showAddDialog),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadAll),
+          IconButton(tooltip: 'Add weight', icon: const Icon(Icons.add), onPressed: _showAddDialog),
+          IconButton(tooltip: 'Load again', icon: const Icon(Icons.refresh), onPressed: _loadAll),
         ],
       ),
       body: _loading
@@ -208,7 +208,6 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                 ),
                                 IconButton(
                                   tooltip: 'Edit selected',
-                                  visualDensity: VisualDensity.compact,
                                   icon: const Icon(Icons.edit),
                                   onPressed: (_selectedIndex >= 0 && _selectedIndex < _entries.length)
                                       ? () => _showEditDialog(index: _selectedIndex)
@@ -216,7 +215,6 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                 ),
                                 IconButton(
                                   tooltip: 'Delete selected',
-                                  visualDensity: VisualDensity.compact,
                                   icon: Icon(Icons.delete, color: context.palette.red),
                                   onPressed: (_selectedIndex >= 0 && _selectedIndex < _entries.length)
                                       ? () async {

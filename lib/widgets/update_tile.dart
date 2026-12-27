@@ -47,7 +47,7 @@ class _UpdateTileState extends State<UpdateTile> {
   Widget build(BuildContext context) {
     final error = _error;
     return ListTile(
-      leading: const Icon(Icons.system_update),
+      leading: tileIcon(context, Icons.system_update),
       title: const Text('Check for updates'),
       subtitle: error != null
           ? Text(error, style: TextStyle(color: context.palette.red))

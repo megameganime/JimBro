@@ -16,6 +16,9 @@ part 'database.g.dart';
 class Settings extends Table {
   IntColumn get id => integer().withDefault(const Constant(1))();
   BoolColumn get darkMode => boolean().withDefault(const Constant(true))();
+
+  /// Whether the cards are solid instead of glass. Null follows the device.
+  BoolColumn get solidCards => boolean().nullable()();
   BoolColumn get useLbs => boolean().withDefault(const Constant(false))();
   RealColumn get weightGoalKg => real().nullable()();
   IntColumn get calorieGoal => integer().nullable()();
@@ -528,6 +531,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(ownDishes);
             await m.createTable(ownDishFoods);
             await m.createTable(weeksOff);
+            await m.addColumn(settings, settings.solidCards);
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
             await m.addColumn(settings, settings.platesLb);

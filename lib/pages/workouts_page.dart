@@ -685,13 +685,13 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     Flexible(
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
+                        excludeFromSemantics: true, // the same as the button next to it
                         onTap: () => _openExercise(ex),
                         child: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                     IconButton(
                       tooltip: 'About ${ex.name}',
-                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.info_outline, size: 20),
                       onPressed: () => _openExercise(ex),
                     ),
@@ -869,13 +869,14 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Eyebrow('Selected date'),
-                    GradientText(dateLabel, fontSize: 30, gradient: AppGradients.brand),
+                    const Eyebrow('Selected date', onBackdrop: true),
+                    GradientText(dateLabel, fontSize: 30, gradient: AppGradients.brandText(context)),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('Units: ${_unit.label}', style: TextStyle(color: context.palette.ink2)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: ShapeDecoration(color: context.palette.nav, shape: const StadiumBorder()),
+                  child: Text('Units: ${_unit.label}', style: TextStyle(color: context.palette.ink)),
                 ),
               ],
             ),

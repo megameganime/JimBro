@@ -121,7 +121,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode();
+    final isDarkMode = Provider.of<ThemeProvider>(context).isDarkMode;
     return GlassScaffold(
       appBar: glassAppBar(context, title: const Text('Settings')),
       body: Builder(
@@ -131,12 +131,19 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               _buildGroup('Preferences', TileList([
                 SwitchListTile(
-                  secondary: Icon(isDarkMode ? Icons.dark_mode : Icons.light_mode),
+                  secondary: tileIcon(context, isDarkMode ? Icons.dark_mode : Icons.light_mode),
                   title: const Text('Dark theme'),
                   value: isDarkMode,
                   onChanged: (value) {
                     Provider.of<ThemeProvider>(context, listen: false).toggleTheme(value);
                   },
+                ),
+                SwitchListTile(
+                  secondary: tileIcon(context, Icons.contrast),
+                  title: const Text('Solid cards'),
+                  subtitle: const Text('Easier to read, and faster on older devices'),
+                  value: context.palette.solid,
+                  onChanged: Provider.of<ThemeProvider>(context, listen: false).setSolidCards,
                 ),
                 // Unit preference UI
                 SwitchListTile(
@@ -144,14 +151,14 @@ class _SettingsPageState extends State<SettingsPage> {
                   onChanged: (v) => _setUnit(v ? WeightUnit.lb : WeightUnit.kg),
                   title: Text('Use pounds (${WeightUnit.lb.label})'),
                   subtitle: Text('Also shows body measurements in inches (${LengthUnit.matching(WeightUnit.lb).label})'),
-                  secondary: const Icon(Icons.swap_vert),
+                  secondary: tileIcon(context, Icons.swap_vert),
                 ),
                 SwitchListTile(
                   value: _aiFeatures,
                   onChanged: _setAiFeatures,
                   title: const Text('AI features'),
                   subtitle: const Text('There are none yet. Turn this off to keep future ones hidden.'),
-                  secondary: const Icon(Icons.auto_awesome),
+                  secondary: tileIcon(context, Icons.auto_awesome),
                 ),
               ])),
               const SizedBox(height: 20),
@@ -163,25 +170,25 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
               _buildGroup('Data', TileList([
                 ListTile(
-                  leading: const Icon(Icons.accessibility_new),
+                  leading: tileIcon(context, Icons.accessibility_new),
                   title: const Text('Body details'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).pushNamed('/stats'),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.flag),
+                  leading: tileIcon(context, Icons.flag),
                   title: const Text('Edit weight details'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _openWeightEdit,
                 ),
                 ListTile(
-                  leading: const Icon(Icons.restaurant),
+                  leading: tileIcon(context, Icons.restaurant),
                   title: const Text('Food choices'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).pushNamed('/food-choices'),
                 ),
                 ListTile(
-                  leading: Icon(Icons.delete_forever, color: context.palette.red),
+                  leading: tileIcon(context, Icons.delete_forever, color: context.palette.red),
                   title: Text('Clear app data', style: TextStyle(color: context.palette.red)),
                   onTap: _processing ? null : _confirmAndClearPrefs,
                 ),
@@ -209,7 +216,7 @@ class _SettingsPageState extends State<SettingsPage> {
         Semantics(
           container: true,
           header: true,
-          child: Padding(padding: const EdgeInsets.only(left: 8, bottom: 8), child: Eyebrow(label)),
+          child: Padding(padding: const EdgeInsets.only(left: 8, bottom: 8), child: Eyebrow(label, onBackdrop: true)),
         ),
         GlassCard(padding: const EdgeInsets.symmetric(vertical: 6), child: tiles),
       ],

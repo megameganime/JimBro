@@ -51,6 +51,12 @@ class StorageService {
   static Future<void> setDarkMode(bool darkMode) =>
       _db.update(_db.settings).write(SettingsCompanion(darkMode: Value(darkMode)));
 
+  /// Whether the cards are solid instead of glass. Null when the device decides.
+  static Future<bool?> getSolidCards() async => (await _db.select(_db.settings).getSingle()).solidCards;
+
+  static Future<void> setSolidCards(bool solidCards) =>
+      _db.update(_db.settings).write(SettingsCompanion(solidCards: Value(solidCards)));
+
   /// The unit the user wants to see and enter weights in.
   static Future<WeightUnit> getUnit() async =>
       (await _db.select(_db.settings).getSingle()).useLbs ? WeightUnit.lb : WeightUnit.kg;

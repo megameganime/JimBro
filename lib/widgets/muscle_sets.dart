@@ -62,6 +62,7 @@ class _MuscleSetsCardState extends State<MuscleSetsCard> {
     final week = _week;
     if (week == null) return const SizedBox.shrink();
     return GlassCard(
+      padding: trendCardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
