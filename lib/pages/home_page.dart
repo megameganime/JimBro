@@ -52,7 +52,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   void initState() {
     super.initState();
     _load();
-    HealthSync.instance.addListener(_load);
+    HealthSync.instance.addListener(_loadAll);
     // phones keep an app open for days, so coming back to it counts too
     _lifecycle = AppLifecycleListener(onResume: _offerUpdate);
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerUpdate());
@@ -72,6 +72,11 @@ class HomePageState extends State<HomePage> with RouteAware {
     } finally {
       _isOfferingUpdate = false;
     }
+  }
+
+  void _loadAll() {
+    _load();
+    _weightChartKey.currentState?.refresh();
   }
 
   /// Everything the cards show, except for the weights.
@@ -108,7 +113,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   @override
   void dispose() {
     _lifecycle.dispose();
-    HealthSync.instance.removeListener(_load);
+    HealthSync.instance.removeListener(_loadAll);
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -117,8 +122,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   @override
   void didPopNext() {
     // refresh charts when returning to Home
-    _weightChartKey.currentState?.refresh();
-    _load();
+    _loadAll();
     _offerUpdate();
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 import 'package:jim_bro/data/activities.dart';
+import 'package:jim_bro/models/health_feature.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -18,8 +19,8 @@ enum HealthAccess {
   allowed,
 }
 
-/// Reads what other apps recorded: from Health Connect on Android, where Samsung Health, Fitbit,
-/// Garmin and others share it, and from Apple Health on iPhones.
+/// Reads what other apps recorded, and gives them what they may see: with Health Connect on Android, where Samsung Health, Fitbit,
+/// Garmin and others share it, and with Apple Health on iPhones.
 class HealthApps {
   static const _channel = MethodChannel('jim_bro/health');
 
@@ -34,23 +35,34 @@ class HealthApps {
   /// Where the data comes from.
   String get name => _isApple ? 'Apple Health' : 'Health Connect';
 
-  static List<HealthDataType> get _types => [
-        HealthDataType.STEPS,
-        HealthDataType.WORKOUT,
-        // part of the workouts on iPhones
-        if (_isAndroid) HealthDataType.TOTAL_CALORIES_BURNED,
-      ];
+  /// The first ones are needed, the others are welcome.
+  static List<HealthDataType> _typesOf(HealthFeature feature) => switch (feature) {
+        HealthFeature.activities => [
+            HealthDataType.STEPS,
+            HealthDataType.WORKOUT,
+            // part of the workouts on iPhones
+            if (_isAndroid) HealthDataType.TOTAL_CALORIES_BURNED,
+          ],
+        HealthFeature.weight => const [HealthDataType.WEIGHT, HealthDataType.BODY_FAT_PERCENTAGE],
+        HealthFeature.shareWorkouts => [HealthDataType.WORKOUT, _energy],
+        HealthFeature.shareWeights => const [HealthDataType.WEIGHT],
+      };
+
+  /// What a workout burned: Health Connect wants all of it, Apple Health what was burned on top.
+  static HealthDataType get _energy =>
+      _isAndroid ? HealthDataType.TOTAL_CALORIES_BURNED : HealthDataType.ACTIVE_ENERGY_BURNED;
 
   Future<void> _init() => _ready ??= _health.configure();
 
-  /// Apple doesn't tell apps whether the user allowed it, so that counts as [HealthAccess.allowed].
-  Future<HealthAccess> access() async {
-    if (_isApple) return HealthAccess.allowed;
-    if (!_isAndroid) return HealthAccess.unsupported;
+  /// Apple doesn't tell apps whether they may read, so that counts as [HealthAccess.allowed].
+  Future<HealthAccess> access([HealthFeature feature = HealthFeature.activities]) async {
+    if (_isApple && !feature.isShared) return HealthAccess.allowed;
+    if (!_isAndroid && !_isApple) return HealthAccess.unsupported;
     try {
       await _init();
+      if (_isApple) return await _may(feature) ? HealthAccess.allowed : HealthAccess.denied;
       return switch (await _health.getHealthConnectSdkStatus()) {
-        HealthConnectSdkStatus.sdkAvailable => await _mayReadAny() ? HealthAccess.allowed : HealthAccess.denied,
+        HealthConnectSdkStatus.sdkAvailable => await _may(feature) ? HealthAccess.allowed : HealthAccess.denied,
         HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired => HealthAccess.missing,
         _ => HealthAccess.unsupported,
       };
@@ -60,14 +72,21 @@ class HealthApps {
     }
   }
 
-  Future<bool> _mayReadAny() async =>
-      await _mayRead(HealthDataType.STEPS) || await _mayRead(HealthDataType.WORKOUT);
+  Future<bool> _may(HealthFeature feature) async => switch (feature) {
+        HealthFeature.activities => await _mayRead(HealthDataType.STEPS) || await _mayRead(HealthDataType.WORKOUT),
+        HealthFeature.weight => await _mayRead(HealthDataType.WEIGHT) || await _mayRead(HealthDataType.BODY_FAT_PERCENTAGE),
+        HealthFeature.shareWorkouts => await _mayWrite(HealthDataType.WORKOUT),
+        HealthFeature.shareWeights => await _mayWrite(HealthDataType.WEIGHT),
+      };
 
   Future<bool> _mayRead(HealthDataType type) async => await _health.hasPermissions([type]) ?? true;
 
+  Future<bool> _mayWrite(HealthDataType type) async =>
+      await _health.hasPermissions([type], permissions: const [HealthDataAccess.WRITE]) ?? false;
+
   /// Asks the user for access, or to install Health Connect. Call this in response to a tap.
-  Future<HealthAccess> requestAccess() async {
-    final before = await access();
+  Future<HealthAccess> requestAccess([HealthFeature feature = HealthFeature.activities]) async {
+    final before = await access(feature);
     if (kIsWeb || before == HealthAccess.unsupported) return before;
     try {
       await _init();
@@ -75,7 +94,10 @@ class HealthApps {
         await _health.installHealthConnect();
         return before;
       }
-      return await _health.requestAuthorization(_types) ? await access() : HealthAccess.denied;
+      final types = _typesOf(feature);
+      final permission = feature.isShared ? HealthDataAccess.WRITE : HealthDataAccess.READ;
+      final isDone = await _health.requestAuthorization(types, permissions: [for (final _ in types) permission]);
+      return isDone ? await access(feature) : HealthAccess.denied;
     } catch (error) {
       debugPrint('No access to $name: $error');
       return HealthAccess.denied;
@@ -118,7 +140,7 @@ class HealthApps {
     final sessions = <HealthSession>[];
     for (final point in points) {
       final value = point.value;
-      if (value is! WorkoutHealthValue) continue;
+      if (value is! WorkoutHealthValue || await _isOwn(point)) continue;
       final (activity, otherName) = activityOf(value.workoutActivityType);
       sessions.add(HealthSession(
         id: point.uuid,
@@ -133,6 +155,75 @@ class HealthApps {
       ));
     }
     return sessions.isEmpty ? null : sessions;
+  }
+
+  /// What scales measured from [first] up to now, oldest first. Null when it can't be read.
+  Future<List<ScaleReading>?> scaleReadings(ScaleValue kind, DateTime first) async {
+    final type = kind == ScaleValue.weight ? HealthDataType.WEIGHT : HealthDataType.BODY_FAT_PERCENTAGE;
+    if (!_isAndroid && !_isApple || !await _mayRead(type)) return null;
+    final points = await _health.getHealthDataFromTypes(types: [type], startTime: first, endTime: DateTime.now());
+    final readings = <ScaleReading>[];
+    for (final point in points) {
+      final value = point.value;
+      if (value is! NumericHealthValue || await _isOwn(point)) continue;
+      var number = value.numericValue.toDouble();
+      // Apple counts the fat from 0 to 1
+      if (kind == ScaleValue.bodyFat && number <= 1) number *= 100;
+      readings.add((time: point.dateFrom, value: number, app: await _appName(point.sourceName)));
+    }
+    return readings..sort((a, b) => a.time.compareTo(b.time));
+  }
+
+  /// Gives a workout or weight to other apps. Returns the id of its record, or null when that
+  /// didn't work.
+  Future<String?> write(HealthFeature feature, SharedRecord record) async {
+    if (!_isAndroid && !_isApple) return null;
+    await _init();
+    final String? id;
+    if (feature == HealthFeature.shareWeights) {
+      id = await _health.writeHealthDataUUID(
+        value: record.weightKg!,
+        unit: HealthDataUnit.KILOGRAM,
+        type: HealthDataType.WEIGHT,
+        startTime: record.start,
+        recordingMethod: RecordingMethod.manual,
+      );
+    } else {
+      // without permission for the calories, Health Connect wouldn't take the workout either
+      final kcal = await _mayWrite(_energy) ? record.kcal : null;
+      id = await _health.writeWorkoutDataUUID(
+        activityType: _isAndroid ? HealthWorkoutActivityType.STRENGTH_TRAINING : HealthWorkoutActivityType.TRADITIONAL_STRENGTH_TRAINING,
+        start: record.start,
+        end: record.end,
+        title: record.title,
+        totalEnergyBurned: _isAndroid ? kcal?.total : kcal?.active,
+        clientRecordId: _isAndroid ? _clientId(record.item) : null,
+        clientRecordVersion: _isAndroid ? DateTime.now().millisecondsSinceEpoch.toDouble() : null,
+      );
+    }
+    return id == null || id.isEmpty || id == 'null' ? null : id;
+  }
+
+  static String _clientId(String workoutId) => 'jimbro-$workoutId';
+
+  /// Removes what [write] added for [item].
+  Future<void> remove(HealthFeature feature, String item, String recordId) async {
+    if (!_isAndroid && !_isApple) return;
+    await _init();
+    final isWorkout = feature == HealthFeature.shareWorkouts;
+    await _health.deleteByUUID(uuid: recordId, type: isWorkout ? HealthDataType.WORKOUT : HealthDataType.WEIGHT);
+    if (isWorkout && _isAndroid) {
+      // there, the calories are a record of their own
+      await _health.deleteByClientRecordId(dataTypeKey: _energy, clientRecordId: '${_clientId(item)}:calories');
+    }
+  }
+
+  String? _ownName;
+
+  /// Whether JimBro itself wrote it.
+  Future<bool> _isOwn(HealthDataPoint point) async {
+    _ownName ??= _isAndroid ? await _channel.invokeMethod<String>('ownId') : 'JimBro';
+    return point.sourceName == _ownName;
   }
 
   /// Android only tells the id of the app, like com.sec.android.app.shealth.

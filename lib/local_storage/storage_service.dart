@@ -26,6 +26,7 @@ import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
+import 'package:jim_bro/models/health_feature.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
@@ -214,8 +215,10 @@ class StorageService {
             ));
       });
 
-  static Future<void> deleteMeasurement(DateTime day) =>
-      (_db.delete(_db.measurements)..where((m) => m.day.equals(dayKey(day)))).go();
+  static Future<void> deleteMeasurement(DateTime day) => _db.transaction(() async {
+        await (_db.delete(_db.measurements)..where((m) => m.day.equals(dayKey(day)))).go();
+        await _rememberDeleted(day, ScaleValue.bodyFat);
+      });
 
   /// The body profile for AI features, or null when the user turned those off.
   static Future<BodyProfile?> getProfileForAi() async => await getAiFeatures() ? getProfile() : null;
@@ -513,6 +516,134 @@ class StorageService {
   static Future<void> setHealthApps(bool enabled) =>
       _db.update(_db.settings).write(SettingsCompanion(healthApps: Value(enabled)));
 
+  static Future<bool> isHealthOn(HealthFeature feature) async {
+    final settings = await _db.select(_db.settings).getSingle();
+    return switch (feature) {
+      HealthFeature.activities => settings.healthApps,
+      HealthFeature.weight => settings.healthWeight,
+      HealthFeature.shareWorkouts => settings.shareWorkoutsFrom != null,
+      HealthFeature.shareWeights => settings.shareWeightsFrom != null,
+    };
+  }
+
+  /// Only what is logged from today on is shared.
+  static Future<void> setHealthFeature(HealthFeature feature, bool enabled) {
+    final today = Value(enabled ? dayKey(DateTime.now()) : null);
+    return _db.update(_db.settings).write(switch (feature) {
+          HealthFeature.activities => SettingsCompanion(healthApps: Value(enabled)),
+          HealthFeature.weight => SettingsCompanion(healthWeight: Value(enabled)),
+          HealthFeature.shareWorkouts => SettingsCompanion(shareWorkoutsFrom: today),
+          HealthFeature.shareWeights => SettingsCompanion(shareWeightsFrom: today),
+        });
+  }
+
+  /// Steps the user wants to make per day.
+  static Future<int?> getStepGoal() async => (await _db.select(_db.settings).getSingle()).stepGoal;
+
+  static Future<void> saveStepGoal(int? steps) =>
+      _db.update(_db.settings).write(SettingsCompanion(stepGoal: Value(steps)));
+
+  /// Saves what a scale measured on each day, unless the user typed in something else or deleted
+  /// it. Returns whether anything changed.
+  static Future<bool> saveScaleReadings(ScaleValue kind, Map<DateTime, ScaleReading> readings) =>
+      _db.transaction(() async {
+        final deleted = {
+          for (final row in await (_db.select(_db.deletedScaleDays)..where((d) => d.kind.equals(kind.name))).get()) row.day,
+        };
+        final weights = {for (final row in await _db.select(_db.weights).get()) row.day: row};
+        final measured = {
+          for (final entry in await getMeasurements())
+            if (entry.values.containsKey(BodyMeasure.bodyFat)) dayKey(entry.day),
+        };
+        var changed = false;
+        for (final MapEntry(key: day, value: reading) in readings.entries) {
+          final key = dayKey(day), before = weights[key];
+          if (deleted.contains(key)) continue;
+          switch (kind) {
+            case ScaleValue.weight:
+              if (before != null && (before.app == null || before.weightKg == reading.value)) continue;
+              await _db
+                  .into(_db.weights)
+                  .insertOnConflictUpdate(WeightsCompanion.insert(day: key, weightKg: reading.value, app: Value(reading.app)));
+            case ScaleValue.bodyFat:
+              if (measured.contains(key)) continue;
+              await saveMeasurement(Measurement(day, {BodyMeasure.bodyFat: reading.value}));
+          }
+          changed = true;
+        }
+        return changed;
+      });
+
+  static Future<void> _rememberDeleted(DateTime day, ScaleValue kind) => _db
+      .into(_db.deletedScaleDays)
+      .insertOnConflictUpdate(DeletedScaleDaysCompanion.insert(day: dayKey(day), kind: kind.name));
+
+  /// The workouts and weights of the last week that other apps may see, and the ones they
+  /// shouldn't have any longer.
+  static Future<({List<SharedRecord> records, Set<String> gone})> getRecordsToShare(HealthFeature feature) async {
+    final settings = await _db.select(_db.settings).getSingle();
+    final from = feature == HealthFeature.shareWorkouts ? settings.shareWorkoutsFrom : settings.shareWeightsFrom;
+    if (from == null) return (records: const <SharedRecord>[], gone: const <String>{});
+    final now = DateTime.now(), weekAgo = dayKey(DateTime(now.year, now.month, now.day - 7));
+    final first = from.compareTo(weekAgo) > 0 ? from : weekAgo;
+    final shared = (await getSharedRecords(feature)).keys.toSet();
+    if (feature == HealthFeature.shareWeights) {
+      final typed = await (_db.select(_db.weights)..where((w) => w.app.isNull())).get();
+      return (
+        records: [
+          for (final row in typed)
+            if (row.day.compareTo(first) >= 0) _shareWeight(row, now),
+        ],
+        gone: shared.difference({for (final row in typed) row.day}),
+      );
+    }
+    final plan = await getCaloriePlan(), rows = await _db.select(_db.workouts).get();
+    final entries = {for (final entry in plan.activities) ?entry.workoutId: entry};
+    // a watch already told the other apps
+    final measured = {for (final MapEntry(key: id, value: entry) in entries.entries) if (entry.app != null) id};
+    final records = <SharedRecord>[];
+    for (final row in rows) {
+      final entry = entries[row.id], end = row.lastSetAt;
+      final isDone = row.finished || row.day.compareTo(dayKey(now)) < 0;
+      // without the time of a set, nobody knows when it was
+      if (row.day.compareTo(first) < 0 || !isDone || entry == null || entry.minutes <= 0 || end == null || end.isAfter(now)) continue;
+      if (measured.contains(row.id)) continue;
+      final active = entry.kcal, rest = plan.analysis.burnRate.atRest(entry.minutes, entry.day);
+      records.add(SharedRecord(
+        item: row.id,
+        start: end.subtract(Duration(minutes: entry.minutes)),
+        end: end,
+        title: row.name ?? 'Workout',
+        kcal: active == null || rest == null ? null : (active: active, total: (active + rest).round()),
+      ));
+    }
+    return (records: records, gone: shared.difference({for (final row in rows) if (!measured.contains(row.id)) row.id}));
+  }
+
+  static SharedRecord _shareWeight(WeightRow row, DateTime now) {
+    // the time of day isn't known
+    final day = DateTime.parse(row.day), noon = DateTime(day.year, day.month, day.day, 12);
+    final time = noon.isAfter(now) ? now : noon;
+    return SharedRecord(item: row.day, start: time, end: time, weightKg: row.weightKg);
+  }
+
+  /// What other apps got so far, by the id of the workout or the day of the weight.
+  static Future<Map<String, ({String recordId, String content})>> getSharedRecords(HealthFeature feature) async => {
+        for (final row in await (_db.select(_db.sharedRecords)..where((r) => r.kind.equals(feature.name))).get())
+          row.item: (recordId: row.recordId, content: row.content),
+      };
+
+  static Future<void> saveSharedRecord(HealthFeature feature, SharedRecord record, String recordId) =>
+      _db.into(_db.sharedRecords).insertOnConflictUpdate(SharedRecordsCompanion.insert(
+            kind: feature.name,
+            item: record.item,
+            recordId: recordId,
+            content: record.content,
+          ));
+
+  static Future<void> deleteSharedRecord(HealthFeature feature, String item) =>
+      (_db.delete(_db.sharedRecords)..where((r) => r.kind.equals(feature.name) & r.item.equals(item))).go();
+
   /// The last day with data from other apps, or null while there is none.
   static Future<DateTime?> getLastHealthDay() async {
     final steps = _db.steps.day.max(), activities = _db.healthActivities.day.max();
@@ -760,10 +891,13 @@ class StorageService {
   /// Saves the weight for the day of [entry], replacing an earlier one.
   static Future<void> upsertDatedWeight(WeightEntry entry) => _db
       .into(_db.weights)
-      .insertOnConflictUpdate(WeightsCompanion.insert(day: dayKey(entry.date), weightKg: entry.weight));
+      .insertOnConflictUpdate(
+          WeightsCompanion.insert(day: dayKey(entry.date), weightKg: entry.weight, app: const Value(null)));
 
-  static Future<void> deleteDatedWeight(DateTime date) =>
-      (_db.delete(_db.weights)..where((w) => w.day.equals(dayKey(date)))).go();
+  static Future<void> deleteDatedWeight(DateTime date) => _db.transaction(() async {
+        await (_db.delete(_db.weights)..where((w) => w.day.equals(dayKey(date)))).go();
+        await _rememberDeleted(date, ScaleValue.weight);
+      });
 
   /// All logged weights, oldest first.
   static Future<List<WeightEntry>> getWeights() async {

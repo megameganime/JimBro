@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/models/activity_entry.dart';
+import 'package:jim_bro/models/health_feature.dart';
 import 'package:jim_bro/models/health_session.dart';
+import 'package:jim_bro/models/measurement.dart';
 
 /// Leaves out what a second app recorded at the same time.
 List<HealthSession> withoutDuplicates(Iterable<HealthSession> sessions) {
@@ -27,6 +29,19 @@ bool _isSame(HealthSession a, HealthSession b) {
   final end = a.end.isBefore(b.end) ? a.end : b.end;
   final shorter = min(a.end.difference(a.start).inSeconds, b.end.difference(b.start).inSeconds);
   return end.difference(start).inSeconds > shorter / 2;
+}
+
+/// The first of the [readings] on each day that make sense. Scales can save several a day, and the
+/// first one is usually before breakfast.
+Map<DateTime, ScaleReading> firstOfDays(ScaleValue kind, List<ScaleReading> readings) {
+  final (min, max) = kind == ScaleValue.weight ? (20, 400) : (BodyMeasure.bodyFat.min, BodyMeasure.bodyFat.max);
+  final days = <DateTime, ScaleReading>{};
+  for (final reading in readings) {
+    if (reading.value < min || reading.value > max) continue;
+    final time = reading.time, day = DateTime(time.year, time.month, time.day), first = days[day];
+    if (first == null || time.isBefore(first.time)) days[day] = reading;
+  }
+  return days;
 }
 
 /// Adds what other apps [measured] and the [steps] of each day to the activities [logged] in

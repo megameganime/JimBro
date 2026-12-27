@@ -72,7 +72,7 @@ class Reminders {
         plan: plan,
         weighedToday: weighedToday,
         training: settings.training == null ? null : await StorageService.getPlanOfTheDay(),
-        lastMeasured: settings.measure == null ? null : (await StorageService.getMeasurements()).lastOrNull?.day,
+        lastMeasured: settings.measure == null ? null : await _getLastMeasured(),
         days: switch (scheduling) { Scheduling.weekly => 7, Scheduling.single => 30, Scheduling.none => 1 },
         weekly: scheduling == Scheduling.weekly,
       );
@@ -100,5 +100,12 @@ class Reminders {
       }
       await update();
     });
+  }
+
+  /// A scale may measure the body fat every day, which isn't what the reminder is about.
+  static Future<DateTime?> _getLastMeasured() async {
+    final entries = await StorageService.getMeasurements();
+    final withLengths = entries.where((entry) => entry.values.keys.any((measure) => measure.isLength));
+    return (withLengths.lastOrNull ?? entries.lastOrNull)?.day;
   }
 }

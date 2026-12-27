@@ -11,6 +11,7 @@ import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/files.dart';
+import 'package:jim_bro/models/health_feature.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/notifications.dart';
@@ -175,6 +176,31 @@ void main() {
       expect(find.textContaining('Nothing found yet'), findsNothing);
       await tap(tester, toggle('Health Connect'));
       expect(await StorageService.getHealthApps(), isFalse);
+    });
+
+    testWidgets('each kind of data has its own switch', (tester) async {
+      healthApps.state = HealthAccess.denied;
+      await open(tester);
+      expect(healthApps.asked, isEmpty);
+      for (final (title, feature) in [
+        ('Smart scale', HealthFeature.weight),
+        ('Share workouts', HealthFeature.shareWorkouts),
+        ('Share weight', HealthFeature.shareWeights),
+      ]) {
+        await tap(tester, toggle(title));
+        expect(isOn(tester, title), isTrue);
+        expect(await StorageService.isHealthOn(feature), isTrue);
+        expect(healthApps.asked.last, feature);
+        await tap(tester, toggle(title));
+        expect(await StorageService.isHealthOn(feature), isFalse);
+      }
+      expect(await StorageService.getHealthApps(), isFalse);
+      healthApps
+        ..state = HealthAccess.denied
+        ..allows = false;
+      await tap(tester, toggle('Share weight'));
+      expect(isOn(tester, 'Share weight'), isFalse);
+      expect(find.textContaining('JimBro may not share it yet'), findsOneWidget);
     });
 
     testWidgets('can still be allowed after saying no', (tester) async {

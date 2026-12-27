@@ -29,9 +29,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>JimBro copies the progress photos you choose into the app.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>JimBro reads your steps and workouts to count the calories you burn. It never sends them to anyone.</string>
+	<string>JimBro reads your steps and workouts to count the calories you burn, and your weight and body fat to show how they change. It never sends them to anyone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>JimBro only reads your health data and never changes it.</string>
+	<string>JimBro adds the workouts and weights you log, if you turn that on.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

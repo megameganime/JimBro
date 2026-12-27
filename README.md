@@ -78,7 +78,9 @@ JimBro can read what your phone, watch and other apps recorded. Turn it on in th
 
 Each app has to share its data first. In Samsung Health, that's under Settings > Health Connect. New data is read whenever you open JimBro, going back up to 30 days the first time.
 
-Nothing is counted twice. Walks are part of the steps of that day, a workout you logged takes the time and calories of your watch, and what you log by hand replaces the same activity from another app. JimBro only reads this data. It never changes it or sends it to anyone.
+Nothing is counted twice. Walks are part of the steps of that day, a workout you logged takes the time and calories of your watch, and what you log by hand replaces the same activity from another app. JimBro never sends this data to anyone.
+
+The other switches under "Other apps" are for a smart scale, whose first weight of a day is used unless you type one in, and for sharing your workouts and weights with the other apps. JimBro doesn't read back what it shared, and shares no workout your watch already recorded.
 
 ## Reminders on each platform
 

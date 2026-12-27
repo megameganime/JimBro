@@ -3,6 +3,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -57,6 +58,14 @@ void main() {
     await StorageService.saveCalories(CalorieEntry(DateTime.now(), 2500));
     await reminders().update();
     expect(notifications.planned.single.kind, ReminderKind.burn);
+  });
+
+  test('the body fat from a scale does not postpone the next measuring', () async {
+    await StorageService.saveMeasurement(Measurement(daysAgo(20), const {BodyMeasure.waist: 80}));
+    await StorageService.saveMeasurement(Measurement(daysAgo(1), const {BodyMeasure.bodyFat: 20}));
+    await reminders().save(const ReminderSettings(measure: 480));
+    final next = notifications.plannedOf(ReminderKind.measure).first.time;
+    expect(StorageService.dayKey(next), StorageService.dayKey(dayBefore(-8)));
   });
 
   test('phones never have to plan more than the 64 notifications iOS allows', () async {

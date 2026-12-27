@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/models/health_feature.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
@@ -57,6 +58,16 @@ class FakeHealthApps implements HealthApps {
   Map<DateTime, int> counted = {};
   List<HealthSession> recorded = [];
 
+  /// What scales measured.
+  final weighed = <ScaleValue, List<ScaleReading>>{};
+
+  /// What JimBro shared, by the id of the record.
+  final written = <String, SharedRecord>{};
+  int _writes = 0;
+
+  /// What the user was asked for.
+  final asked = <HealthFeature>[];
+
   /// The first day of each time the steps were read.
   final readFrom = <DateTime>[];
 
@@ -64,10 +75,11 @@ class FakeHealthApps implements HealthApps {
   String name = 'Health Connect';
 
   @override
-  Future<HealthAccess> access() async => state;
+  Future<HealthAccess> access([HealthFeature feature = HealthFeature.activities]) async => state;
 
   @override
-  Future<HealthAccess> requestAccess() async {
+  Future<HealthAccess> requestAccess([HealthFeature feature = HealthFeature.activities]) async {
+    asked.add(feature);
     if (state == HealthAccess.denied && allows) state = HealthAccess.allowed;
     return state;
   }
@@ -86,6 +98,20 @@ class FakeHealthApps implements HealthApps {
   Future<List<HealthSession>?> sessions(DateTime first) async => state != HealthAccess.allowed
       ? null
       : [for (final session in recorded) if (!session.start.isBefore(first)) session];
+
+  @override
+  Future<List<ScaleReading>?> scaleReadings(ScaleValue kind, DateTime first) async => state != HealthAccess.allowed
+      ? null
+      : [for (final reading in weighed[kind] ?? const <ScaleReading>[]) if (!reading.time.isBefore(first)) reading];
+
+  @override
+  Future<String?> write(HealthFeature feature, SharedRecord record) async {
+    written['record ${++_writes}'] = record;
+    return 'record $_writes';
+  }
+
+  @override
+  Future<void> remove(HealthFeature feature, String item, String recordId) async => written.remove(recordId);
 }
 
 /// Waits until [isTrue], for at most five seconds. A real database takes a moment to answer,

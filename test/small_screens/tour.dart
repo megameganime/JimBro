@@ -372,6 +372,13 @@ class _Tour {
       Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/activity');
       await tester.pumpAndSettle();
     });
+    await step('steps', () => scrollTo(find.text('Steps')));
+    await step('step-goal', () => press(find.byTooltip('Goal for steps')));
+    await keyboard();
+    await tester.enterText(field('Goal per day'), '10000');
+    await step('steps-goal-set', () => press(find.text('Save')));
+    await step('steps-end', () => scroll(260));
+    await scroll(-6000);
     await step('activity-middle', () => scroll(500));
     await step('activity-end', () => scroll(5000));
     await scroll(-6000);
@@ -776,6 +783,7 @@ class _Tour {
       await back();
       await press(find.byTooltip('Settings'));
       await step('settings-${name.toLowerCase().replaceAll(' ', '-')}', () => scrollTo(find.text(healthApps.name)));
+      await step('settings-${name.toLowerCase().replaceAll(' ', '-')}-end', () => scrollTo(find.text('Share weight')));
     }
     await scrollTo(find.text('Export backup'));
     await step('backup-saved', () => press(find.text('Export backup')));

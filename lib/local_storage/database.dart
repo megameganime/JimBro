@@ -33,6 +33,13 @@ class Settings extends Table {
   IntColumn get burnReminderMinutes => integer().nullable()();
   // whether steps and activities are read from other apps
   BoolColumn get healthApps => boolean().withDefault(const Constant(false))();
+  // whether weights and body fat are read from other apps
+  BoolColumn get healthWeight => boolean().withDefault(const Constant(false))();
+  // the first day of what is shared with other apps, or null when it isn't
+  TextColumn get shareWorkoutsFrom => text().nullable()();
+  TextColumn get shareWeightsFrom => text().nullable()();
+  // per day
+  IntColumn get stepGoal => integer().nullable()();
   // calories to burn per day, or per week, or null without a goal
   IntColumn get burnGoal => integer().nullable()();
   BoolColumn get burnGoalWeekly => boolean().withDefault(const Constant(false))();
@@ -72,6 +79,8 @@ class Settings extends Table {
 class Weights extends Table {
   TextColumn get day => text()();
   RealColumn get weightKg => real()();
+  // the app that measured it, or null when the user typed it in
+  TextColumn get app => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {day};
@@ -391,6 +400,33 @@ class HealthActivities extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// What the user deleted, so it isn't read from other apps again.
+@DataClassName('DeletedScaleDayRow')
+class DeletedScaleDays extends Table {
+  TextColumn get day => text()();
+  // see ScaleValue
+  TextColumn get kind => text()();
+
+  @override
+  Set<Column> get primaryKey => {day, kind};
+}
+
+/// What was shared with other apps, to change or remove it there too.
+@DataClassName('SharedRecordRow')
+class SharedRecords extends Table {
+  // see HealthFeature
+  TextColumn get kind => text()();
+  // the id of the workout, or the day of the weight
+  TextColumn get item => text()();
+  // of the record in Health Connect or Apple Health
+  TextColumn get recordId => text()();
+  // everything that was shared, to notice changes
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {kind, item};
+}
+
 /// What the user does in a usual week.
 @DataClassName('TrainingRow')
 class TrainingWeek extends Table {
@@ -447,6 +483,8 @@ class WeeksOff extends Table {
   WeeksOff,
   Steps,
   HealthActivities,
+  DeletedScaleDays,
+  SharedRecords,
   ExerciseOptions,
   PlannedWorkouts,
   PreviousData,
@@ -548,6 +586,8 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(trainingGoals);
             await m.createTable(foodEntries);
             await m.createTable(foodProducts);
+            await m.createTable(deletedScaleDays);
+            await m.createTable(sharedRecords);
             await m.createTable(measurements);
             await dateMeasurements();
             await m.createTable(hiddenDishes);
@@ -567,6 +607,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.proteinGoal);
             await m.addColumn(settings, settings.leftOut);
             await m.addColumn(settings, settings.productLookups);
+            await m.addColumn(settings, settings.healthWeight);
+            await m.addColumn(settings, settings.shareWorkoutsFrom);
+            await m.addColumn(settings, settings.shareWeightsFrom);
+            await m.addColumn(settings, settings.stepGoal);
+            await m.addColumn(weights, weights.app);
             await m.addColumn(settings, settings.measureReminderMinutes);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);

@@ -18,6 +18,7 @@ import 'package:jim_bro/data/foods.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
+import 'package:jim_bro/models/health_feature.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/measurement.dart';
@@ -50,6 +51,8 @@ Future<void> _fill() async {
   await StorageService.saveActivity(ActivityEntry(day: daysAgo(1), activity: running, effort: running.usual, minutes: 30));
   await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
   await StorageService.setWeekOff(mondayOf(daysAgo(14)), true);
+  await StorageService.deleteDatedWeight(daysAgo(20));
+  await StorageService.saveSharedRecord(HealthFeature.shareWeights, SharedRecord(item: 'day', start: daysAgo(1), end: daysAgo(1), weightKg: 80), 'id');
   await StorageService.saveHealthData(steps: {dayBefore(1): 9000}, sessions: [aSession(cycling, days: 1, kcal: 200)]);
   await StorageService.setUnit(WeightUnit.lb);
   await StorageService.setDarkMode(false);

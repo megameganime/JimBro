@@ -19,6 +19,7 @@ class MainActivity : FlutterFragmentActivity() {
                     startActivity(Intent(healthConnectSettings))
                     result.success(null)
                 }
+                "ownId" -> result.success(packageName)
                 "appName" -> result.success(appName(call.arguments as String))
                 else -> result.notImplemented()
             }

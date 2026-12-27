@@ -4,6 +4,9 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/health_feature.dart';
+import 'package:jim_bro/models/measurement.dart';
+import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
@@ -102,5 +105,140 @@ void main() {
     expect(notifications.planned, hasLength(1));
     await sync().turnOn();
     expect(notifications.planned, isEmpty);
+  });
+
+  group('a scale', () {
+    ScaleReading reading(int days, int hour, double value) => (time: dayBefore(days).add(Duration(hours: hour)), value: value, app: 'Scale');
+    Future<List<double>> weights() async => [for (final entry in await StorageService.getWeights()) entry.weight];
+
+    setUp(() => healthApps.weighed.addAll({
+          ScaleValue.weight: [reading(2, 21, 82), reading(2, 7, 80.5), reading(1, 7, 80.2), reading(0, 0, 5)],
+          ScaleValue.bodyFat: [reading(1, 7, 21.5)],
+        }));
+
+    test('says the weight and body fat, once that is turned on', () async {
+      await sync().turnOn();
+      expect(await weights(), isEmpty);
+      expect(await sync().turnOn(HealthFeature.weight), HealthAccess.allowed);
+      expect(healthApps.asked, [HealthFeature.activities, HealthFeature.weight]);
+      expect(await weights(), [80.5, 80.2], reason: 'the first one of each day, if it makes sense');
+      expect((await StorageService.getMeasurements()).single.values, {BodyMeasure.bodyFat: 21.5});
+      expect((await StorageService.getBodyAnalysis()).weightKg, 80.2);
+    });
+
+    test('never replaces what the user typed in', () async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(1), 79));
+      await StorageService.saveMeasurement(Measurement(daysAgo(1), const {BodyMeasure.bodyFat: 18}));
+      await sync().turnOn(HealthFeature.weight);
+      expect(await weights(), [80.5, 79]);
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(2), 81));
+      await sync().update();
+      expect(await weights(), [81, 79]);
+      expect((await StorageService.getMeasurements()).single.values, {BodyMeasure.bodyFat: 18});
+    });
+
+    test('does not bring back what the user deleted', () async {
+      await sync().turnOn(HealthFeature.weight);
+      await StorageService.deleteDatedWeight(daysAgo(1));
+      await StorageService.deleteMeasurement(daysAgo(1));
+      await sync().update();
+      expect(await weights(), [80.5]);
+      expect(await StorageService.getMeasurements(), isEmpty);
+    });
+
+    test('can be corrected by an earlier reading that arrives late, and stays when it is turned off', () async {
+      await sync().turnOn(HealthFeature.weight);
+      healthApps.weighed[ScaleValue.weight]!.add(reading(1, 6, 80));
+      await sync().update();
+      expect(await weights(), [80.5, 80]);
+      await sync().turnOff(HealthFeature.weight);
+      healthApps.weighed[ScaleValue.weight]!.add(reading(3, 6, 77));
+      await sync().update();
+      expect(await weights(), [80.5, 80]);
+    });
+  });
+
+  group('sharing', () {
+    final end = DateTime.now().subtract(const Duration(minutes: 5));
+    Future<void> train(String id, {bool finished = true, String name = 'Push'}) => StorageService.saveWorkoutInstance(WorkoutInstance(
+          id: id,
+          name: name,
+          date: DateTime.now(),
+          exercises: [anExercise('Bench', [aSet(100, 8), aSet(100, 8)])],
+          finished: finished,
+          trainedSeconds: 2700,
+          lastSetAt: end,
+        ));
+    List<SharedRecord> written() => healthApps.written.values.toList();
+
+    setUp(() {
+      healthApps
+        ..counted = {}
+        ..recorded = [];
+    });
+
+    test('nothing is given away before it is turned on', () async {
+      await train('a');
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 80));
+      await sync().turnOn();
+      await sync().turnOn(HealthFeature.weight);
+      expect(written(), isEmpty);
+    });
+
+    test('a finished workout is shared with its time and calories, and follows changes', () async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(3), 80));
+      await sync().turnOn(HealthFeature.shareWorkouts);
+      await train('a', finished: false);
+      await logWorkout(daysAgo(0), [anExercise('Dips', [aSet(0, 8)])], id: 'typed', finished: true);
+      await sync().share();
+      expect(written(), isEmpty, reason: 'it is still going on, or nobody knows when it was');
+
+      await train('a');
+      await sync().share();
+      await sync().share();
+      final record = written().single;
+      expect([record.title, record.end.difference(record.start).inMinutes], ['Push', 45]);
+      expect(record.end.difference(end).inSeconds, 0);
+      final entry = (await activities()).firstWhere((entry) => entry.workoutId == 'a');
+      expect([record.kcal!.active, record.kcal!.total], [entry.kcal, entry.kcal! + 60]);
+
+      await train('a', name: 'Chest');
+      await sync().share();
+      expect(written().single.title, 'Chest');
+      await StorageService.deleteWorkoutInstance('a');
+      await sync().share();
+      expect(written(), isEmpty);
+    });
+
+    test('a workout that a watch recorded too is left to the watch', () async {
+      await sync().turnOn(HealthFeature.shareWorkouts);
+      await train('a');
+      await sync().share();
+      expect(written(), hasLength(1));
+      // the watch is late
+      healthApps.recorded = [aSession(weightLifting, kcal: 300)];
+      await sync().turnOn();
+      expect(written(), isEmpty);
+      expect((await activities()).where((entry) => entry.activity == weightLifting), hasLength(1));
+    });
+
+    test('only typed weights are shared, and turning it off keeps them there', () async {
+      healthApps.weighed[ScaleValue.weight] = [(time: dayBefore(1), value: 80, app: 'Scale')];
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(2), 90));
+      await sync().turnOn(HealthFeature.weight);
+      await sync().turnOn(HealthFeature.shareWeights);
+      expect(written(), isEmpty, reason: 'only from now on');
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 79.5));
+      await sync().share();
+      expect(written().single.weightKg, 79.5);
+      expect(written().single.start.isAfter(DateTime.now()), isFalse);
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 79.8));
+      await sync().share();
+      expect(written().single.weightKg, 79.8);
+      await sync().turnOff(HealthFeature.shareWeights);
+      await StorageService.deleteDatedWeight(daysAgo(0));
+      await sync().share();
+      expect(written(), hasLength(1));
+    });
   });
 }

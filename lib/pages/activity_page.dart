@@ -12,6 +12,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/steps_card.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
 /// Shows and logs what burned calories, and how to burn what was eaten above the goal.
@@ -26,6 +27,7 @@ class _ActivityPageState extends State<ActivityPage> {
   CaloriePlan? _plan;
   WeightUnit _unit = WeightUnit.kg;
   BurnPeriod? _period;
+  int? _stepGoal;
 
   LengthUnit get _lengthUnit => LengthUnit.matching(_unit);
 
@@ -47,9 +49,11 @@ class _ActivityPageState extends State<ActivityPage> {
   Future<void> _load() async {
     final plan = await StorageService.getCaloriePlan();
     final unit = await StorageService.getUnit();
+    final stepGoal = await StorageService.getStepGoal();
     if (!mounted) return;
     setState(() {
       _plan = plan;
+      _stepGoal = stepGoal;
       _unit = unit;
     });
   }
@@ -86,6 +90,7 @@ class _ActivityPageState extends State<ActivityPage> {
               for (final card in [
                 _buildToday(plan),
                 if (plan.toBurn.isNotEmpty) _buildToBurn(plan),
+                if (StepsCard.isUseful(plan)) StepsCard(plan: plan, goal: _stepGoal, onChanged: _load),
                 ?_buildEarlier(plan),
               ])
                 Padding(padding: const EdgeInsets.only(bottom: 16), child: card),
