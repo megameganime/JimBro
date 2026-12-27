@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/backup.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/muscle_sets.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
@@ -18,6 +20,7 @@ import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
@@ -39,6 +42,7 @@ Future<void> _fill() async {
   await StorageService.saveOwnDish((id: null, meals: {MealKind.snack}, dish: const Dish('Toast', [Portion(Foods.bread, 32)])));
   await StorageService.saveFoods([FoodEntry(day: daysAgo(2), meal: MealKind.lunch, name: 'egg', grams: 50, kcal: 78, protein: 6.3)]);
   await StorageService.saveProfile(BodyProfile(birthDate: DateTime(1998, 5, 4), gender: Gender.female, heightCm: 170));
+  await StorageService.saveMeasurement(Measurement(daysAgo(4), const {BodyMeasure.waist: 70}));
   await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
   await StorageService.saveCustomExercise(const ExerciseInfo(id: 'own', name: 'Farmer walk', muscle: 'Back', isCustom: true));
   await StorageService.saveActivity(ActivityEntry(day: daysAgo(1), activity: running, effort: running.usual, minutes: 30));
@@ -133,6 +137,52 @@ void main() {
     await _restore(jsonEncode(json));
     expect((await StorageService.getTrainingPlan()).rotates, isFalse);
     expect(await StorageService.getRest('Bench'), const Duration(minutes: 2));
+  });
+
+  test('measurements without a day count as measured today', () async {
+    await _fill();
+    final json = jsonDecode(await _exportAndClear()) as Map;
+    final tables = json['tables'] as Map;
+    json['databaseVersion'] = 11;
+    tables.remove('measurements');
+    ((tables['profiles'] as List).single as Map)['waist_cm'] = 81.5;
+    await _restore(jsonEncode(json));
+    expect((await StorageService.getProfile()).waistCm, 81.5);
+    expect((await StorageService.getMeasurements()).single.day, dayBefore(0));
+  });
+
+  test('photos are only in the file when that is wanted, and never replace others', () async {
+    final photos = PhotoDatabase.instance;
+    final first = Uint8List.fromList([1, 2, 3]), second = Uint8List.fromList([4, 5]);
+    await _fill();
+    await photos.add(daysAgo(9), first);
+    expect(await StorageService.exportBackup(), isNot(contains('"photos"')));
+    final backup = await StorageService.exportBackup(withPhotos: true);
+    expect(StorageService.readBackup(backup).photos, hasLength(1));
+    await StorageService.clearAll();
+    expect(await photos.list(), isEmpty);
+
+    await photos.add(daysAgo(2), second);
+    await _restore(backup);
+    expect((await photos.list()).map((photo) => photo.day), [dayBefore(9), dayBefore(2)]);
+    expect(await photos.read((await photos.list()).first.id), first);
+    await _restore(backup);
+    expect(await photos.list(), hasLength(2), reason: 'not twice');
+    await photos.clear();
+    await photos.add(daysAgo(2), second);
+    await _restore(backup);
+    await StorageService.undoRestore();
+    expect((await photos.list()).single.day, dayBefore(2));
+
+    final json = jsonDecode(backup) as Map;
+    for (final damaged in [
+      'photo',
+      [1],
+      [{'day': 'today', 'bytes': ''}],
+      [{'day': '2026-12-01', 'bytes': '%'}],
+    ]) {
+      expect(() => StorageService.readBackup(jsonEncode({...json, 'photos': damaged})), _fails('damaged'), reason: '$damaged');
+    }
   });
 
   test('other, newer and damaged files change nothing', () async {

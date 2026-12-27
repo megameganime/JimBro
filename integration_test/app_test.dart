@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/services/health_sync.dart';
@@ -31,7 +32,11 @@ void main() {
     await waitUntil(tester, () => find.byType(Dialog).evaluate().isEmpty);
   }
 
-  Future<void> openDatabase() async => AppDatabase.instance = AppDatabase.named('jim_bro_integration_test');
+  Future<void> openDatabase() async {
+    AppDatabase.instance = AppDatabase.named('jim_bro_integration_test');
+    PhotoDatabase.instance = PhotoDatabase(openAppDatabase('jim_bro_integration_test_photos'));
+  }
+
 
   testWidgets('everything that was logged is still there after a restart', (tester) async {
     // what is logged today has to be from today until the end

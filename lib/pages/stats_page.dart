@@ -100,8 +100,8 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Future<void> _openActivity() async {
-    await Navigator.of(context).pushNamed('/activity');
+  Future<void> _open(String page) async {
+    await Navigator.of(context).pushNamed(page);
     if (mounted) await _load();
   }
 
@@ -199,10 +199,21 @@ class _StatsPageState extends State<StatsPage> {
               ),
             ],
             const SizedBox(height: 18),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.edit, size: 20),
-              label: Text(profile.isEmpty ? 'Add details' : 'Edit details'),
-              onPressed: () => _edit(analysis),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.edit, size: 18),
+                  label: Text(profile.isEmpty ? 'Add details' : 'Edit details'),
+                  onPressed: () => _edit(analysis),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.straighten, size: 18),
+                  label: const Text('Measurements'),
+                  onPressed: () => _open('/measurements'),
+                ),
+              ],
             ),
           ],
         ),
@@ -216,7 +227,7 @@ class _StatsPageState extends State<StatsPage> {
       action: OutlinedButton.icon(
         icon: const Icon(Icons.directions_run, size: 18),
         label: const Text('Activity'),
-        onPressed: _openActivity,
+        onPressed: () => _open('/activity'),
       ),
       children: [
         const SizedBox(height: 8),

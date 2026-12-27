@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/app_release.dart';
@@ -20,6 +21,7 @@ import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_sync.dart';
+import 'package:jim_bro/services/photo_picker.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/services/update_installer.dart';
 import 'package:jim_bro/services/updates.dart';
@@ -122,6 +124,47 @@ class FakeFiles implements Files {
   Future<Uint8List?> open() async => cancels ? null : toOpen;
 }
 
+/// Hands out [next] instead of opening the camera or the gallery.
+class FakePhotoPicker implements PhotoPicker {
+  Uint8List? next, lost;
+
+  /// Whether the last photo was taken with the camera.
+  bool? usedCamera;
+
+  @override
+  bool hasCamera = true;
+
+  @override
+  Future<Uint8List?> pick({required bool camera}) async {
+    usedCamera = camera;
+    return next;
+  }
+
+  @override
+  Future<Uint8List?> findLost() async => lost;
+}
+
+/// A picture in [color].
+Future<Uint8List> aPicture(WidgetTester tester, ui.Color color, {int width = 90, int height = 120}) async {
+  final bytes = await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder)
+      ..drawRect(ui.Rect.fromLTWH(0, 0, width / 1, height / 1), ui.Paint()..color = color)
+      ..drawCircle(ui.Offset(width / 2, height / 3), width / 4, ui.Paint()..color = const ui.Color(0xFFFFFFFF));
+    final image = await recorder.endRecording().toImage(width, height);
+    return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+  });
+  return bytes!;
+}
+
+/// Lets pictures load, which takes real time.
+Future<void> loadPictures(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pumpAndSettle();
+  }
+}
+
 /// Lets the app find [version] on GitHub, or the answer [status] without a version.
 FakeInstaller publish(String? version, {int status = 404, String notes = '- Something new'}) {
   final installer = FakeInstaller();
@@ -145,6 +188,8 @@ FakeNotifications useEmptyApp() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   SharedPreferences.setMockInitialValues({});
   AppDatabase.instance = AppDatabase(NativeDatabase.memory());
+  PhotoDatabase.instance = PhotoDatabase(NativeDatabase.memory());
+  PhotoPicker.instance = FakePhotoPicker();
   final notifications = FakeNotifications();
   Reminders.instance = Reminders(notifications);
   HealthSync.instance = HealthSync(FakeHealthApps());

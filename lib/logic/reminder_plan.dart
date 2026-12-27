@@ -2,6 +2,7 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/dishes.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
+import 'package:jim_bro/logic/weight_trend.dart' show daysBetween;
 import 'package:jim_bro/models/meal.dart';
 
 /// What a reminder is about. Phones let the user mute each of these in their settings.
@@ -9,7 +10,8 @@ enum ReminderKind {
   weighIn('weigh_in', 'Weigh-in'),
   meal('meals', 'Meals'),
   training('training', 'Training'),
-  burn('burn_calories', 'Burn calories');
+  burn('burn_calories', 'Burn calories'),
+  measure('measurements', 'Measurements');
 
   const ReminderKind(this.id, this.label);
 
@@ -34,10 +36,23 @@ class ReminderSettings {
   final bool meals;
   final int? burn;
   final int? training;
+  final int? measure;
 
-  const ReminderSettings({this.weighIn, this.meals = false, this.burn, this.training});
+  const ReminderSettings({this.weighIn, this.meals = false, this.burn, this.training, this.measure});
 
-  bool get isEmpty => weighIn == null && !meals && burn == null && training == null;
+  bool get isEmpty => weighIn == null && !meals && burn == null && training == null && measure == null;
+
+  ReminderSettings withMeals(bool on) =>
+      ReminderSettings(weighIn: weighIn, meals: on, burn: burn, training: training, measure: measure);
+
+  /// The same with another time for [kind], or without it. Meals have their own times.
+  ReminderSettings withTime(ReminderKind kind, int? minutes) => ReminderSettings(
+        weighIn: kind == ReminderKind.weighIn ? minutes : weighIn,
+        meals: meals,
+        burn: kind == ReminderKind.burn ? minutes : burn,
+        training: kind == ReminderKind.training ? minutes : training,
+        measure: kind == ReminderKind.measure ? minutes : measure,
+      );
 }
 
 /// All reminders for today and the [days] after it, sorted by time.
@@ -50,6 +65,7 @@ List<PlannedReminder> planReminders({
   required CaloriePlan plan,
   required bool weighedToday,
   PlanOfTheDay? training,
+  DateTime? lastMeasured,
   required int days,
   bool weekly = false,
 }) {
@@ -98,6 +114,13 @@ List<PlannedReminder> planReminders({
         _describeBurning(plan, over.kcal),
         canRepeat: false,
       );
+    }
+  }
+  // every four weeks after the last time
+  if ((settings.measure, lastMeasured) case (final minutes?, final last?)) {
+    final next = -daysBetween(last, now) % 28;
+    for (final daysAhead in [if (daysBetween(last, now) > 0) next, next + 28]) {
+      add(ReminderKind.measure, daysAhead, minutes, 'Time to measure', 'See what changed in four weeks.', canRepeat: false);
     }
   }
   reminders.sort((a, b) => a.time.compareTo(b.time));

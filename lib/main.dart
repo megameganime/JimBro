@@ -7,6 +7,7 @@ import 'package:jim_bro/pages/food_choices_page.dart';
 import 'package:jim_bro/pages/food_page.dart';
 import 'package:jim_bro/pages/home_page.dart';
 import 'package:jim_bro/pages/meals_page.dart';
+import 'package:jim_bro/pages/measurements_page.dart';
 import 'package:jim_bro/pages/plan_page.dart';
 import 'package:jim_bro/pages/settings_page.dart';
 import 'package:jim_bro/pages/stats_page.dart';
@@ -58,6 +59,7 @@ class MyApp extends StatelessWidget {
       '/workouts': (ctx) => WorkoutsPage(),
       '/exercises': (ctx) => const ExerciseLibraryPage(),
       '/stats': (ctx) => const StatsPage(),
+      '/measurements': (ctx) => const MeasurementsPage(),
       '/meals': (ctx) => const MealsPage(),
       '/food': (ctx) => const FoodPage(),
       '/food-choices': (ctx) => const FoodChoicesPage(),

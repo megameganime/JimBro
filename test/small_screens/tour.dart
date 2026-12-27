@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/foods.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
@@ -11,6 +12,7 @@ import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/plan_page.dart';
@@ -545,6 +547,33 @@ class _Tour {
       await StorageService.saveCalories(CalorieEntry(daysAgo(days), 2400 + days % 3 * 100));
     }
     await step('stats', () => press(find.text('Stats')));
+    await StorageService.saveMeasurement(Measurement(daysAgo(200), const {BodyMeasure.waist: 104, BodyMeasure.bodyFat: 27}));
+    await StorageService.saveMeasurement(Measurement(daysAgo(90), const {BodyMeasure.waist: 98.5, BodyMeasure.neck: 40.5}));
+    for (final (days, color) in [(200, Colors.teal), (90, Colors.brown), (0, Colors.indigo)]) {
+      await PhotoDatabase.instance.add(daysAgo(days), await aPicture(tester, color, width: 300, height: 400));
+    }
+    await step('measurements', () async {
+      await press(find.text('Measurements'));
+      await loadPictures(tester);
+    });
+    await step('measurements-photos', () async {
+      await scrollTo(find.text('Photos'));
+      await loadPictures(tester);
+    });
+    await step('add-photo', () => press(find.byTooltip('Add photo')));
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await step('photos', () async {
+      await press(find.bySemanticsLabel(RegExp('^Photo from')).last);
+      await loadPictures(tester);
+    });
+    await back();
+    await step('measurements-end', () => scroll(3000));
+    await step('add-measurements', () => press(find.byTooltip('Add measurements')));
+    await keyboard();
+    await step('add-measurements-empty', () => press(find.text('Save')));
+    await cancel();
+    await back();
     await step('stats-activity', () => scrollTo(find.text('Calories burned')));
     await step('stats-activity-weeks', () => press(find.text('Weeks')));
     await step('stats-training', () => scrollTo(find.text('Training done')));

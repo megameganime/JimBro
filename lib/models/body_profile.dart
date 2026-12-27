@@ -1,3 +1,5 @@
+import 'package:jim_bro/models/measurement.dart';
+
 enum Gender {
   male('Male'),
   female('Female'),
@@ -41,7 +43,7 @@ enum TrainingLevel {
 }
 
 /// What the user chose to tell about their body. Everything is optional, and lengths are
-/// in centimetres.
+/// in centimetres. The measurements are the latest ones.
 class BodyProfile {
   final DateTime? birthDate;
   final Gender? gender;
@@ -70,6 +72,16 @@ class BodyProfile {
     this.dailyLife,
     this.training,
   });
+
+  Map<BodyMeasure, double> get measures => {
+        BodyMeasure.neck: ?neckCm,
+        BodyMeasure.chest: ?chestCm,
+        BodyMeasure.waist: ?waistCm,
+        BodyMeasure.hips: ?hipsCm,
+        BodyMeasure.arm: ?armCm,
+        BodyMeasure.thigh: ?thighCm,
+        BodyMeasure.bodyFat: ?bodyFatPercent,
+      };
 
   bool get isEmpty => [
         birthDate,

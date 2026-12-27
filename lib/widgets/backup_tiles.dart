@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/backup.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/csv.dart';
 import 'package:jim_bro/logic/formats.dart';
@@ -60,7 +61,10 @@ class _BackupTilesState extends State<BackupTiles> {
   static String get _today => StorageService.dayKey(DateTime.now());
 
   Future<String?> _export() async {
-    final bytes = utf8.encode(await StorageService.exportBackup());
+    final photos = (await PhotoDatabase.instance.list()).length;
+    final withPhotos = photos == 0 ? false : await _askForPhotos(photos);
+    if (withPhotos == null) return null;
+    final bytes = utf8.encode(await StorageService.exportBackup(withPhotos: withPhotos));
     final saved = await Files.instance.save('jimbro-$_today.json', bytes, mimeType: 'application/json');
     return saved ? "Backup saved. It isn't encrypted, so keep it private." : null;
   }
@@ -93,15 +97,35 @@ class _BackupTilesState extends State<BackupTiles> {
     await widget.onRestored();
   }
 
+  static String _count(int number, String one) => '$number ${number == 1 ? one : '${one}s'}';
+
+  /// Whether the backup should have the photos too, or null to cancel.
+  Future<bool?> _askForPhotos(int count) {
+    if (!mounted) return Future.value();
+    return showGlassDialog<bool>(
+      context: context,
+      builder: (ctx) => GlassDialog(
+        title: const Text('Include photos?'),
+        content: Text('Whoever opens the file can see your ${_count(count, 'photo')}.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Without photos')),
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Include')),
+        ],
+      ),
+    );
+  }
+
   Future<bool> _confirm(Backup backup) async {
-    String count(int number, String one) => '$number ${number == 1 ? one : '${one}s'}';
     final lastDay = backup.lastDay;
     return await showGlassDialog<bool>(
           context: context,
           builder: (ctx) => GlassDialog(
             title: const Text('Restore backup?'),
             content: Text(
-              'It contains ${count(backup.workouts, 'workout')} and ${count(backup.weights, 'weight')}'
+              'It contains ${[
+                _count(backup.workouts, 'workout'),
+                if (backup.photos.isNotEmpty) _count(backup.photos.length, 'photo'),
+              ].join(', ')} and ${_count(backup.weights, 'weight')}'
               '${lastDay == null ? '' : ', and the last entry is from ${Formats.date(lastDay)}'}.\n\n'
               'It replaces everything in the app. You can undo that here.',
             ),

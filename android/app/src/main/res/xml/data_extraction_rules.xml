@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: progress photos move to a new phone directly, but never to the cloud -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="jim_bro_photos.sqlite" />
+        <exclude domain="file" path="jim_bro_photos.sqlite-journal" />
+        <exclude domain="file" path="jim_bro_photos.sqlite-wal" />
+        <exclude domain="file" path="jim_bro_photos.sqlite-shm" />
+    </cloud-backup>
+</data-extraction-rules>

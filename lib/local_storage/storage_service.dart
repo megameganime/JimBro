@@ -7,6 +7,7 @@ import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/data/foods.dart';
 import 'package:jim_bro/local_storage/backup.dart';
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
@@ -29,6 +30,7 @@ import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/meal_choices.dart';
+import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -90,14 +92,14 @@ class StorageService {
   /// Which reminders are on, and when they come.
   static Future<ReminderSettings> getReminders() async {
     final row = await _db.select(_db.settings).getSingle();
-    return ReminderSettings(weighIn: row.reminderMinutes, meals: row.mealReminders, burn: row.burnReminderMinutes, training: row.trainingReminderMinutes);
+    return ReminderSettings(weighIn: row.reminderMinutes, meals: row.mealReminders, burn: row.burnReminderMinutes, training: row.trainingReminderMinutes, measure: row.measureReminderMinutes);
   }
 
   static Future<void> saveReminders(ReminderSettings reminders) => _db.update(_db.settings).write(SettingsCompanion(
         reminderMinutes: Value(reminders.weighIn),
         mealReminders: Value(reminders.meals),
         burnReminderMinutes: Value(reminders.burn),
-        trainingReminderMinutes: Value(reminders.training),
+        trainingReminderMinutes: Value(reminders.training), measureReminderMinutes: Value(reminders.measure),
       ));
 
   /// The meals of a day by time: the user's own schedule, or the recommended one.
@@ -126,38 +128,80 @@ class StorageService {
   // ----- Body profile -----
   static Future<BodyProfile> getProfile() async {
     final row = await _db.select(_db.profiles).getSingleOrNull();
-    if (row == null) return const BodyProfile();
+    final latest = {for (final entry in await getMeasurements()) ...entry.values};
     return BodyProfile(
-      birthDate: row.birthDay == null ? null : DateTime.parse(row.birthDay!),
-      gender: Gender.values.asNameMap()[row.gender],
-      heightCm: row.heightCm,
-      neckCm: row.neckCm,
-      chestCm: row.chestCm,
-      waistCm: row.waistCm,
-      hipsCm: row.hipsCm,
-      armCm: row.armCm,
-      thighCm: row.thighCm,
-      bodyFatPercent: row.bodyFatPercent,
-      dailyLife: DailyLife.values.asNameMap()[row.dailyLife],
-      training: TrainingLevel.values.asNameMap()[row.training],
+      birthDate: row?.birthDay == null ? null : DateTime.parse(row!.birthDay!),
+      gender: Gender.values.asNameMap()[row?.gender],
+      heightCm: row?.heightCm,
+      neckCm: latest[BodyMeasure.neck],
+      chestCm: latest[BodyMeasure.chest],
+      waistCm: latest[BodyMeasure.waist],
+      hipsCm: latest[BodyMeasure.hips],
+      armCm: latest[BodyMeasure.arm],
+      thighCm: latest[BodyMeasure.thigh],
+      bodyFatPercent: latest[BodyMeasure.bodyFat],
+      dailyLife: DailyLife.values.asNameMap()[row?.dailyLife],
+      training: TrainingLevel.values.asNameMap()[row?.training],
     );
   }
 
-  static Future<void> saveProfile(BodyProfile profile) => _db.into(_db.profiles).insertOnConflictUpdate(ProfilesCompanion.insert(
-        id: const Value(1),
-        birthDay: Value(profile.birthDate == null ? null : dayKey(profile.birthDate!)),
-        gender: Value(profile.gender?.name),
-        heightCm: Value(profile.heightCm),
-        neckCm: Value(profile.neckCm),
-        chestCm: Value(profile.chestCm),
-        waistCm: Value(profile.waistCm),
-        hipsCm: Value(profile.hipsCm),
-        armCm: Value(profile.armCm),
-        thighCm: Value(profile.thighCm),
-        bodyFatPercent: Value(profile.bodyFatPercent),
-        dailyLife: Value(profile.dailyLife?.name),
-        training: Value(profile.training?.name),
-      ));
+  /// Saves the body details. Measurements that changed count as measured today, and one that was
+  /// removed is deleted from the last day that has it.
+  static Future<void> saveProfile(BodyProfile profile) => _db.transaction(() async {
+        final before = (await getProfile()).measures, now = profile.measures;
+        await _db.into(_db.profiles).insertOnConflictUpdate(ProfilesCompanion.insert(
+              id: const Value(1),
+              birthDay: Value(profile.birthDate == null ? null : dayKey(profile.birthDate!)),
+              gender: Value(profile.gender?.name),
+              heightCm: Value(profile.heightCm),
+              dailyLife: Value(profile.dailyLife?.name),
+              training: Value(profile.training?.name),
+            ));
+        for (final measure in before.keys.where((measure) => !now.containsKey(measure))) {
+          final last = (await getMeasurements()).lastWhere((entry) => entry.values.containsKey(measure));
+          await saveMeasurement(Measurement(last.day, {...last.values}..remove(measure)), instead: last.day);
+        }
+        final changed = {
+          for (final MapEntry(key: measure, :value) in now.entries)
+            if (value != before[measure]) measure: value,
+        };
+        if (changed.isNotEmpty) await saveMeasurement(Measurement(DateTime.now(), changed));
+      });
+
+  /// Everything that was measured, oldest first.
+  static Future<List<Measurement>> getMeasurements() async => [
+        for (final row in await (_db.select(_db.measurements)..orderBy([(m) => OrderingTerm.asc(m.day)])).get())
+          Measurement(DateTime.parse(row.day), {
+            BodyMeasure.neck: ?row.neckCm,
+            BodyMeasure.chest: ?row.chestCm,
+            BodyMeasure.waist: ?row.waistCm,
+            BodyMeasure.hips: ?row.hipsCm,
+            BodyMeasure.arm: ?row.armCm,
+            BodyMeasure.thigh: ?row.thighCm,
+            BodyMeasure.bodyFat: ?row.bodyFatPercent,
+          }),
+      ];
+
+  /// Adds [entry] to what was measured on its day, or replaces what was saved for the day [instead].
+  static Future<void> saveMeasurement(Measurement entry, {DateTime? instead}) => _db.transaction(() async {
+        if (instead != null) await deleteMeasurement(instead);
+        final sameDay = (await getMeasurements()).where((other) => dayKey(other.day) == dayKey(entry.day)).firstOrNull;
+        final values = {...?sameDay?.values, ...entry.values};
+        if (values.isEmpty) return;
+        await _db.into(_db.measurements).insertOnConflictUpdate(MeasurementsCompanion.insert(
+              day: dayKey(entry.day),
+              neckCm: Value(values[BodyMeasure.neck]),
+              chestCm: Value(values[BodyMeasure.chest]),
+              waistCm: Value(values[BodyMeasure.waist]),
+              hipsCm: Value(values[BodyMeasure.hips]),
+              armCm: Value(values[BodyMeasure.arm]),
+              thighCm: Value(values[BodyMeasure.thigh]),
+              bodyFatPercent: Value(values[BodyMeasure.bodyFat]),
+            ));
+      });
+
+  static Future<void> deleteMeasurement(DateTime day) =>
+      (_db.delete(_db.measurements)..where((m) => m.day.equals(dayKey(day)))).go();
 
   /// The body profile for AI features, or null when the user turned those off.
   static Future<BodyProfile?> getProfileForAi() async => await getAiFeatures() ? getProfile() : null;
@@ -601,28 +645,37 @@ class StorageService {
   /// Deletes all app data, including what older versions left in shared preferences.
   static Future<void> clearAll() async {
     await _db.clearAll();
+    await PhotoDatabase.instance.clear();
     await (await SharedPreferences.getInstance()).clear();
   }
 
   // ----- Backup -----
-  static Future<String> exportBackup() => Backup.write(_db);
+  static Future<String> exportBackup({bool withPhotos = false}) async =>
+      Backup.write(_db, photos: withPhotos ? await PhotoDatabase.instance.copy() : const []);
 
   /// Throws a [BackupException] when [content] isn't a backup the app can restore.
   static Backup readBackup(String content) => Backup.read(content, _db);
 
-  static Future<void> restoreBackup(Backup backup) => backup.restore(_db, now: DateTime.now(), tryOut: () async {
-        // what the pages show
-        await getCaloriePlan();
-        await getPlanOfTheDay();
-        await getReminders();
-        await getHomeOrder();
-        await _load(await _db.select(_db.workouts).get());
-      });
+  /// Replaces everything, except that photos which aren't in the backup stay.
+  static Future<void> restoreBackup(Backup backup) async {
+    await backup.restore(_db, now: DateTime.now(), tryOut: () async {
+      // what the pages show
+      await getCaloriePlan();
+      await getPlanOfTheDay();
+      await getReminders();
+      await getHomeOrder();
+      await _load(await _db.select(_db.workouts).get());
+    });
+    await PhotoDatabase.instance.restore(backup.photos);
+  }
 
   /// When a backup was restored, or null when that can't be undone.
   static Future<DateTime?> getRestoreDate() => Backup.undoableSince(_db);
 
-  static Future<void> undoRestore() => Backup.undo(_db);
+  static Future<void> undoRestore() async {
+    await Backup.undo(_db);
+    await PhotoDatabase.instance.undoRestore();
+  }
 
   /// Every logged set for a spreadsheet, oldest first, below a row with titles.
   static Future<List<List<Object?>>> getWorkoutTable() async {

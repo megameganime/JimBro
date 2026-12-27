@@ -23,6 +23,7 @@ List<PlannedReminder> _planned(
   int days = 7,
   bool weekly = true,
   PlanOfTheDay? training,
+  DateTime? lastMeasured,
 }) =>
     planReminders(
       settings: settings,
@@ -38,6 +39,7 @@ List<PlannedReminder> _planned(
       ),
       weighedToday: weighedToday,
       training: training,
+      lastMeasured: lastMeasured,
       days: days,
       weekly: weekly,
     );
@@ -219,5 +221,21 @@ void main() {
         .map((reminder) => reminder.time)
         .toList();
     expect(times, [...times]..sort());
+  });
+
+  test('measuring comes back every four weeks after the last time', () {
+    const settings = ReminderSettings(measure: 8 * 60);
+    List<DateTime> after(DateTime? last, {DateTime? now}) =>
+        [for (final reminder in _planned(settings, lastMeasured: last, now: now)) reminder.time];
+    final today = DateTime(_wednesday.year, _wednesday.month, _wednesday.day);
+    DateTime day(int ahead) => DateTime(today.year, today.month, today.day + ahead, 8);
+    final morning = DateTime(today.year, today.month, today.day, 7), evening = DateTime(today.year, today.month, today.day, 20);
+    expect(after(null), isEmpty);
+    expect(after(today, now: morning), [day(28)]);
+    expect(after(day(-3), now: morning), [day(25), day(53)]);
+    expect(after(day(-28), now: morning), [day(0), day(28)]);
+    expect(after(day(-28), now: evening), [day(28)]);
+    expect(after(day(-40), now: morning), [day(16), day(44)]);
+    expect(_planned(settings, lastMeasured: day(-3)).every((reminder) => !reminder.repeats), isTrue);
   });
 }

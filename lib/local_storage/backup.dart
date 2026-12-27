@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/photo_database.dart';
 
 /// Why a file can't be restored, in words for the user.
 class BackupException implements Exception {
@@ -23,7 +24,10 @@ class Backup {
 
   final Map<String, List<Map<String, Object?>>> _tables;
 
-  Backup._(this._tables);
+  /// Only when the user wanted them in the file.
+  final List<PhotoCopy> photos;
+
+  Backup._(this._tables, this.photos);
 
   /// The tables in a backup, the ones others refer to first. The copy from before the last
   /// restore stays out of it.
@@ -31,11 +35,15 @@ class Backup {
   static List<TableInfo<Table, Object?>> tablesOf(AppDatabase db) =>
       db.allTables.where((table) => table != db.previousData).toList();
 
-  /// Writes everything in [db] as text.
-  static Future<String> write(AppDatabase db) => db.transaction(() async => jsonEncode({
+  /// Writes everything in [db] as text, with [photos] if there are any.
+  static Future<String> write(AppDatabase db, {List<PhotoCopy> photos = const []}) => db.transaction(() async => jsonEncode({
         'format': _format,
         'version': _formatVersion,
         'databaseVersion': db.schemaVersion,
+        if (photos.isNotEmpty)
+          'photos': [
+            for (final photo in photos) {'day': photo.day, 'bytes': base64Encode(photo.bytes)},
+          ],
         'tables': {
           for (final table in tablesOf(db))
             table.actualTableName: [
@@ -73,7 +81,24 @@ class Backup {
             throw _damaged,
       ];
     }
-    return Backup._(result);
+    return Backup._(result, _readPhotos(json['photos']));
+  }
+
+  static List<PhotoCopy> _readPhotos(Object? photos) {
+    if (photos == null) return const [];
+    try {
+      return [
+        for (final photo in photos as List)
+          if (photo case {'day': final String day, 'bytes': final String bytes} when _isDay(day))
+            (day: day, bytes: base64Decode(bytes))
+          else
+            throw _damaged,
+      ];
+    } on BackupException {
+      rethrow;
+    } catch (error) {
+      throw _damaged;
+    }
   }
 
   static bool _isValue(Object? value) => value == null || value is num || value is String;
@@ -132,6 +157,7 @@ class Backup {
         await db.select(table).get();
       }
       if (_tables['settings']?.length != 1) throw _damaged;
+      await db.dateMeasurements();
       for (final rows in _tables.values) {
         for (final row in rows) {
           for (final column in const ['day', 'birth_day']) {

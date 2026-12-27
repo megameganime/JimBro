@@ -4,10 +4,12 @@ import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
+import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/number_input.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 /// Lets the user edit their body details. Returns whether anything was saved.
@@ -35,59 +37,25 @@ class _ProfileForm extends StatefulWidget {
   State<_ProfileForm> createState() => _ProfileFormState();
 }
 
-/// A number the user can leave empty. [min] and [max] are in the unit it's stored in.
-class _NumberField {
-  final String label;
-  final double min;
-  final double max;
-  final double Function(double) toStored;
-  final double? stored;
-  final String initialText;
-  late final controller = TextEditingController(text: initialText);
-  String? error;
-
-  _NumberField(this.label, this.stored, {required this.min, required this.max, required double Function(double) fromStored, required this.toStored})
-      : initialText = stored == null ? '' : Formats.decimal(fromStored(stored));
-
-  bool get changed => controller.text.trim() != initialText;
-
-  double? get value {
-    if (!changed) return stored; // not rounded to what is shown
-    final typed = tryParseDecimal(controller.text);
-    return typed == null ? null : toStored(typed);
-  }
-
-  bool validate() {
-    final isEmpty = controller.text.trim().isEmpty;
-    final value = this.value;
-    error = isEmpty || (value != null && value >= min && value <= max) ? null : 'Check this number';
-    return error == null;
-  }
-}
-
 class _ProfileFormState extends State<_ProfileForm> {
   late DateTime? _birthDate = widget.profile.birthDate;
   late Gender? _gender = widget.profile.gender;
   late DailyLife? _dailyLife = widget.profile.dailyLife;
   late TrainingLevel? _training = widget.profile.training;
 
-  late final _weight = _NumberField('Weight (${widget.unit.label})', widget.analysis.weightKg,
+  late final _weight = NumberInput('Weight (${widget.unit.label})', widget.analysis.weightKg,
       min: 20, max: 500, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
   late final _height = _length('Height', widget.profile.heightCm, min: 100, max: 260);
-  late final _neck = _length('Neck', widget.profile.neckCm);
-  late final _chest = _length('Chest', widget.profile.chestCm);
-  late final _waist = _length('Waist', widget.profile.waistCm);
-  late final _hips = _length('Hips', widget.profile.hipsCm);
-  late final _arm = _length('Upper arm', widget.profile.armCm);
-  late final _thigh = _length('Thigh', widget.profile.thighCm);
-  late final _bodyFat = _NumberField('Body fat (%)', widget.profile.bodyFatPercent,
-      min: 2, max: 65, fromStored: (value) => value, toStored: (value) => value);
+  late final _measures = {
+    for (final measure in BodyMeasure.values)
+      measure: NumberInput.of(measure, LengthUnit.matching(widget.unit), widget.profile.measures[measure]),
+  };
 
-  List<_NumberField> get _fields => [_weight, _height, _neck, _chest, _waist, _hips, _arm, _thigh, _bodyFat];
+  List<NumberInput> get _fields => [_weight, _height, ..._measures.values];
 
-  _NumberField _length(String label, double? cm, {double min = 10, double max = 300}) {
+  NumberInput _length(String label, double? cm, {double min = 10, double max = 300}) {
     final unit = LengthUnit.matching(widget.unit);
-    return _NumberField('$label (${unit.label})', cm, min: min, max: max, fromStored: unit.fromCm, toStored: unit.toCm);
+    return NumberInput('$label (${unit.label})', cm, min: min, max: max, fromStored: unit.fromCm, toStored: unit.toCm);
   }
 
   @override
@@ -123,25 +91,19 @@ class _ProfileFormState extends State<_ProfileForm> {
       birthDate: _birthDate,
       gender: _gender,
       heightCm: _height.value,
-      neckCm: _neck.value,
-      chestCm: _chest.value,
-      waistCm: _waist.value,
-      hipsCm: _hips.value,
-      armCm: _arm.value,
-      thighCm: _thigh.value,
-      bodyFatPercent: _bodyFat.value,
+      neckCm: _measures[BodyMeasure.neck]!.value,
+      chestCm: _measures[BodyMeasure.chest]!.value,
+      waistCm: _measures[BodyMeasure.waist]!.value,
+      hipsCm: _measures[BodyMeasure.hips]!.value,
+      armCm: _measures[BodyMeasure.arm]!.value,
+      thighCm: _measures[BodyMeasure.thigh]!.value,
+      bodyFatPercent: _measures[BodyMeasure.bodyFat]!.value,
       dailyLife: _dailyLife,
       training: _training,
     ));
     await Reminders.instance.update();
     if (mounted) Navigator.of(context).pop(true);
   }
-
-  Widget _number(_NumberField field) => TextField(
-        controller: field.controller,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(labelText: field.label, errorText: field.error, errorMaxLines: 2),
-      );
 
   Widget _choice<T>(String label, T? value, Map<T, String> options, ValueChanged<T?> onChanged) => DropdownButtonFormField<T?>(
         isExpanded: true,
@@ -181,7 +143,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           ),
           _choice('Gender', _gender, {for (final gender in Gender.values) gender: gender.label}, (value) => _gender = value),
           gap,
-          FieldPair(_number(_height), _number(_weight)),
+          FieldPair(_height.build(), _weight.build()),
           gap,
           // the steps show it when other apps count them
           if (widget.analysis.measuredSteps == null) ...[
@@ -192,13 +154,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           const SizedBox(height: 18),
           const Eyebrow('Measurements'),
           const SizedBox(height: 8),
-          FieldPair(_number(_neck), _number(_chest)),
-          gap,
-          FieldPair(_number(_waist), _number(_hips)),
-          gap,
-          FieldPair(_number(_arm), _number(_thigh)),
-          gap,
-          _number(_bodyFat),
+          MeasureFields(_measures),
         ],
       ),
       actions: [

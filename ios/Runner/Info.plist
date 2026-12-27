@@ -24,6 +24,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>JimBro keeps the progress photos you take inside the app.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>JimBro copies the progress photos you choose into the app.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>JimBro reads your steps and workouts to count the calories you burn. It never sends them to anyone.</string>
 	<key>NSHealthUpdateUsageDescription</key>

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
@@ -17,6 +18,7 @@ import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,7 +48,7 @@ List<String> _oldDatabase(int version) {
       'ALTER TABLE "settings" ADD COLUMN "calorie_goal" INTEGER NULL',
       'ALTER TABLE "settings" ADD COLUMN "reminder_minutes" INTEGER NULL',
       'ALTER TABLE "settings" ADD COLUMN "ai_features" INTEGER NOT NULL DEFAULT 1 CHECK ("ai_features" IN (0, 1))',
-      "INSERT INTO profiles (gender, height_cm, activity, training) VALUES ('male', 181, 'low', 'advanced')",
+      "INSERT INTO profiles (gender, height_cm, waist_cm, activity, training) VALUES ('male', 181, 88.5, 'low', 'advanced')",
     ],
     if (version >= 4) ...[
       'CREATE TABLE "meal_times" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "kind" TEXT NOT NULL, "minutes" INTEGER NOT NULL)',
@@ -157,6 +159,13 @@ void main() {
       expect([reminders.weighIn, reminders.meals, reminders.burn], [version >= 3 ? 450 : null, version >= 4, version >= 4 ? 600 : null]);
       expect(await StorageService.getMealTimes(), version >= 4 ? const [MealTime(MealKind.dinner, 1200)] : MealTime.recommended);
       final profile = await StorageService.getProfile();
+      final measured = await StorageService.getMeasurements();
+      if (version < 3) {
+        expect(measured, isEmpty);
+      } else {
+        expect([DateUtils.isSameDay(measured.single.day, DateTime.now()), measured.single.values], [true, {BodyMeasure.waist: 88.5}]);
+        expect((await StorageService.getProfile()).waistCm, 88.5);
+      }
       expect([profile.gender, profile.heightCm, profile.dailyLife, profile.training],
           version >= 3 ? [Gender.male, 181, DailyLife.sitting, TrainingLevel.advanced] : [null, null, null, null]);
       await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);

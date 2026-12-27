@@ -36,6 +36,8 @@ class Settings extends Table {
   BoolColumn get planRotates => boolean().withDefault(const Constant(false))();
   // minutes after midnight, or null when the reminder to train is off
   IntColumn get trainingReminderMinutes => integer().nullable()();
+  // minutes after midnight, or null when the reminder to measure is off
+  IntColumn get measureReminderMinutes => integer().nullable()();
   // the last day the app looked for a newer version of itself
   TextColumn get updateCheckDay => text().nullable()();
   // what the user can train with, separated by commas
@@ -132,6 +134,22 @@ class MealTimes extends Table {
   IntColumn get minutes => integer()();
 }
 
+/// What was measured on a day. Lengths are in centimetres.
+@DataClassName('MeasurementRow')
+class Measurements extends Table {
+  TextColumn get day => text()();
+  RealColumn get neckCm => real().nullable()();
+  RealColumn get chestCm => real().nullable()();
+  RealColumn get waistCm => real().nullable()();
+  RealColumn get hipsCm => real().nullable()();
+  RealColumn get armCm => real().nullable()();
+  RealColumn get thighCm => real().nullable()();
+  RealColumn get bodyFatPercent => real().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {day};
+}
+
 /// What the user told about their body, at most one row. Lengths are in centimetres.
 @DataClassName('ProfileRow')
 class Profiles extends Table {
@@ -139,6 +157,7 @@ class Profiles extends Table {
   TextColumn get birthDay => text().nullable()();
   TextColumn get gender => text().nullable()();
   RealColumn get heightCm => real().nullable()();
+  // only filled in backups from before there were Measurements, see dateMeasurements
   RealColumn get neckCm => real().nullable()();
   RealColumn get chestCm => real().nullable()();
   RealColumn get waistCm => real().nullable()();
@@ -395,6 +414,7 @@ class WeeksOff extends Table {
   OwnDishes,
   OwnDishFoods,
   Profiles,
+  Measurements,
   MealTimes,
   Activities,
   TrainingWeek,
@@ -408,10 +428,10 @@ class WeeksOff extends Table {
   FavoriteExercises,
 ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? openAppDatabase('jim_bro'));
 
   /// Opens a separate database, so tests on a real device leave the user's data alone.
-  AppDatabase.named(String name) : super(_open(name));
+  AppDatabase.named(String name) : super(openAppDatabase(name));
 
   static AppDatabase? _instance;
 
@@ -502,6 +522,8 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(favoriteExercises);
             await m.createTable(trainingGoals);
             await m.createTable(foodEntries);
+            await m.createTable(measurements);
+            await dateMeasurements();
             await m.createTable(hiddenDishes);
             await m.createTable(ownDishes);
             await m.createTable(ownDishFoods);
@@ -514,6 +536,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.measuredNeeds);
             await m.addColumn(settings, settings.proteinGoal);
             await m.addColumn(settings, settings.leftOut);
+            await m.addColumn(settings, settings.measureReminderMinutes);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);
               await m.addColumn(customExercises, customExercises.kind);
@@ -534,6 +557,18 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> _enforceForeignKeys() => customStatement('PRAGMA foreign_keys = ON');
 
+  /// Moves measurements that were saved without a day to today.
+  Future<void> dateMeasurements() async {
+    const columns = 'neck_cm, chest_cm, waist_cm, hips_cm, arm_cm, thigh_cm, body_fat_percent';
+    final now = DateTime.now();
+    final today = '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
+    await customStatement(
+      'INSERT OR IGNORE INTO measurements (day, $columns) SELECT ?, $columns FROM profiles WHERE coalesce($columns) IS NOT NULL',
+      [today],
+    );
+    await customStatement('UPDATE profiles SET ${columns.replaceAll(',', ' = NULL,')} = NULL');
+  }
+
   /// Deletes everything and restores the default settings.
   Future<void> clearAll() => transaction(() async {
         for (final table in allTables.toList().reversed) {
@@ -542,10 +577,12 @@ class AppDatabase extends _$AppDatabase {
         await into(settings).insert(const SettingsCompanion());
       });
 
-  static QueryExecutor _open(String name) => driftDatabase(
-        name: name,
-        native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
-        // both files live in web/ and come from the drift release matching pubspec.lock
-        web: DriftWebOptions(sqlite3Wasm: Uri.parse('sqlite3.wasm'), driftWorker: Uri.parse('drift_worker.js')),
-      );
 }
+
+/// Opens the database file [name] of the app.
+QueryExecutor openAppDatabase(String name) => driftDatabase(
+      name: name,
+      native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
+      // both files live in web/ and come from the drift release matching pubspec.lock
+      web: DriftWebOptions(sqlite3Wasm: Uri.parse('sqlite3.wasm'), driftWorker: Uri.parse('drift_worker.js')),
+    );
