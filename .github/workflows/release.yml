@@ -33,12 +33,21 @@ jobs:
       - run: flutter test
       - name: Get the signing key
         env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-          PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          [ -n "$KEYSTORE" ] && [ -n "$PROPERTIES" ] || { echo "::error::The signing key is missing, see the README"; exit 1; }
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
-          printf '%s\nstoreFile=%s\n' "$PROPERTIES" "$RUNNER_TEMP/release.jks" > android/key.properties
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing, see the README"; exit 1; }
+          done
+          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEY_STORE_PASSWORD"
+            echo "keyAlias=$ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
       - run: flutter build apk
       - name: Compare the key with the one of earlier versions
         env:
