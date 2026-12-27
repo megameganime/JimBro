@@ -46,6 +46,8 @@ class Settings extends Table {
   // sets per muscle group and week to aim for, or null for the usual ones
   IntColumn get muscleSetsMin => integer().nullable()();
   IntColumn get muscleSetsMax => integer().nullable()();
+  // whether logged weights and calories say how much to eat, instead of a formula
+  BoolColumn get measuredNeeds => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -425,6 +427,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.platesLb);
             await m.addColumn(settings, settings.muscleSetsMin);
             await m.addColumn(settings, settings.muscleSetsMax);
+            await m.addColumn(settings, settings.measuredNeeds);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);
               await m.addColumn(customExercises, customExercises.kind);

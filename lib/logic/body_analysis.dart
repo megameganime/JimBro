@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/growth.dart';
+import 'package:jim_bro/logic/weight_trend.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 
@@ -23,6 +24,9 @@ class BodyAnalysis {
   /// Steps of a usual day when other apps count them. They say more about the daily life than what
   /// the user chose in the [profile], so that is ignored then.
   final int? measuredSteps;
+
+  /// See [withNeeds].
+  final double? measuredNeeds;
   final DateTime now;
 
   BodyAnalysis({
@@ -32,10 +36,22 @@ class BodyAnalysis {
     this.history = const [],
     this.trainingWeek = const [],
     this.measuredSteps,
+    this.measuredNeeds,
     required this.now,
   });
 
-  static const _kcalPerKg = 7700;
+  /// The same analysis with what the user really needs on a day without activities, instead of the
+  /// average for people like them.
+  BodyAnalysis withNeeds(double kcal) => BodyAnalysis(
+        profile: profile,
+        weightKg: weightKg,
+        goalKg: goalKg,
+        history: history,
+        trainingWeek: trainingWeek,
+        measuredSteps: measuredSteps,
+        measuredNeeds: kcal,
+        now: now,
+      );
 
   late final int? age = profile.ageOn(now);
 
@@ -79,6 +95,10 @@ class BodyAnalysis {
 
   /// How many percent of children of the same age have a lower BMI. Null for adults.
   late final double? bmiPercentile = bmi == null ? null : _chart?.percentileOf(bmi!);
+
+  /// False for people who are still growing or underweight. They shouldn't be told to eat less than
+  /// the formulas say, or to make up for eating more.
+  late final bool canEatLess = !isMinor && bmiCategory != 'Underweight';
 
   /// Body weights with a healthy BMI.
   late final Range? healthyWeight = () {
@@ -133,7 +153,10 @@ class BodyAnalysis {
     final (from, to, share) = _dailyLife;
     if (from == null || isTooYoung) return null;
     final low = _restDayCalories(from), high = to == null ? low : _restDayCalories(to);
-    return low == null || high == null ? null : low + (high - low) * share;
+    if (low == null || high == null) return null;
+    final measured = measuredNeeds;
+    if (measured != null && canEatLess) return max(measured, restingCalories!);
+    return low + (high - low) * share;
   }();
 
   /// How the user lives, or between which two levels and how far, by their steps. Steps don't show
@@ -191,7 +214,7 @@ class BodyAnalysis {
   late final Range? lossCalories = () {
     final restDay = restDayCalories, loss = weeklyLossKg;
     if (restDay == null || loss == null) return null;
-    double eat(double weekly) => max(restDay - weekly * _kcalPerKg / 7, restingCalories!) + _trainingCalories;
+    double eat(double weekly) => max(restDay - weekly * kcalPerKg / 7, restingCalories!) + _trainingCalories;
     return (min: eat(loss.max), max: eat(loss.min));
   }();
 
@@ -199,7 +222,7 @@ class BodyAnalysis {
   late final Range? gainCalories = () {
     final maintenance = maintenanceCalories, gain = weeklyGainKg;
     if (maintenance == null || gain == null) return null;
-    return (min: maintenance + gain.min * _kcalPerKg / 7, max: maintenance + gain.max * _kcalPerKg / 7);
+    return (min: maintenance + gain.min * kcalPerKg / 7, max: maintenance + gain.max * kcalPerKg / 7);
   }();
 
   /// Daily calories to get to the goal at a healthy pace, or to keep the weight without one.
@@ -221,23 +244,7 @@ class BodyAnalysis {
   }();
 
   /// Weight change per week over the last four weeks. Needs three weights over at least a week.
-  late final double? weeklyTrendKg = () {
-    final today = DateTime.utc(now.year, now.month, now.day);
-    final points = [
-      for (final entry in history)
-        (day: DateTime.utc(entry.day.year, entry.day.month, entry.day.day).difference(today).inDays, weightKg: entry.weightKg),
-    ].where((point) => point.day <= 0 && point.day >= -28).toList();
-    if (points.length < 3 || points.last.day - points.first.day < 7) return null;
-    // slope of the line that fits the weights best, so single days don't matter much
-    final meanDay = points.fold(0.0, (sum, point) => sum + point.day) / points.length;
-    final meanWeight = points.fold(0.0, (sum, point) => sum + point.weightKg) / points.length;
-    var covariance = 0.0, variance = 0.0;
-    for (final point in points) {
-      covariance += (point.day - meanDay) * (point.weightKg - meanWeight);
-      variance += pow(point.day - meanDay, 2);
-    }
-    return covariance / variance * 7;
-  }();
+  late final double? weeklyTrendKg = weeklyChange(history, now);
 
   /// Weeks until the goal at the usual pace, or null when there is no goal or it's reached.
   late final Range? weeksToGoal = () {

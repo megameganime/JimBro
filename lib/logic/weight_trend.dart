@@ -20,6 +20,27 @@ List<TrendPoint> findTrend(List<({DateTime day, double weight})> weights) {
   return points;
 }
 
+/// Energy in a kilogram of body weight.
+const kcalPerKg = 7700;
+
+/// Weight change per week over the four weeks up to [until]. Needs three weights over at least
+/// [minDays] days.
+double? weeklyChange(List<({DateTime day, double weightKg})> history, DateTime until, {int minDays = 7}) {
+  final points = [
+    for (final entry in history) (day: daysBetween(until, entry.day), weightKg: entry.weightKg),
+  ].where((point) => point.day <= 0 && point.day >= -28).toList();
+  if (points.length < 3 || points.last.day - points.first.day < minDays) return null;
+  // slope of the line that fits the weights best, so single days don't matter much
+  final meanDay = points.fold(0.0, (sum, point) => sum + point.day) / points.length;
+  final meanWeight = points.fold(0.0, (sum, point) => sum + point.weightKg) / points.length;
+  var covariance = 0.0, variance = 0.0;
+  for (final point in points) {
+    covariance += (point.day - meanDay) * (point.weightKg - meanWeight);
+    variance += pow(point.day - meanDay, 2);
+  }
+  return covariance / variance * 7;
+}
+
 /// How far back a chart goes from its latest entry.
 enum ChartRange {
   month('1M', '1 month', 30),

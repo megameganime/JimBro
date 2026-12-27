@@ -491,6 +491,9 @@ class _Tour {
       for (final (name, sets) in [('Barbell Bench Press', 14), ('Pull-Up', 9), ('DB Curl', 24), ('My very own cable exercise', 3)])
         anExercise(name, [for (var i = 0; i < sets; i++) aSet(20, 10)]),
     ]);
+    for (var days = 1; days < 24; days++) {
+      await StorageService.saveCalories(CalorieEntry(daysAgo(days), 2400 + days % 3 * 100));
+    }
     await step('stats', () => press(find.text('Stats')));
     await step('stats-activity', () => scrollTo(find.text('Calories burned')));
     await step('stats-activity-weeks', () => press(find.text('Weeks')));
@@ -501,6 +504,7 @@ class _Tour {
     await step('muscle', () => press(find.bySemanticsLabel(RegExp('^Chest: '))));
     await press(find.text('Close'));
     await step('stats-calories', () => scrollTo(find.text('Calories per day')));
+    await step('stats-needs', () => scrollTo(find.text('Go by my logs')));
     await scrollTo(find.text('Add training'));
     await step('add-training', () => press(find.text('Add training')));
     await step('add-training-filled', () async {

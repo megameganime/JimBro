@@ -4,6 +4,7 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
+import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
@@ -12,6 +13,34 @@ import '../helpers.dart';
 void main() {
   setUpAll(loadFonts);
   setUp(useEmptyApp);
+
+  testWidgets('logged weights and calories can say how much to eat', (tester) async {
+    Future<int?> target() async => (await StorageService.getCaloriePlan()).target;
+    await StorageService.saveProfile(
+        BodyProfile(birthDate: DateTime(1990), gender: Gender.male, heightCm: 180, dailyLife: DailyLife.sitting));
+    await StorageService.saveCalories(CalorieEntry(daysAgo(1), 2400));
+    for (var days = 28; days >= 0; days -= 2) {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(days), 80 + 0.3 * days / 7));
+    }
+    await startApp(tester);
+    await tap(tester, find.text('Stats'));
+    await tester.scrollUntilVisible(find.text('From your logs'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('needs calories on 14 of 28 days, now 1'), findsOneWidget);
+
+    for (var days = 1; days <= 20; days++) {
+      await StorageService.saveCalories(CalorieEntry(daysAgo(days), 2400));
+    }
+    final formula = await target();
+    await tester.pumpWidget(const SizedBox());
+    await startApp(tester);
+    await tap(tester, find.text('Stats'));
+    await tester.scrollUntilVisible(find.text('From your logs of 20 days'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('2550–2950 kcal'), findsOneWidget);
+    await tap(tester, find.text('Go by my logs'));
+    expect(await target(), 2750);
+    await tap(tester, find.text('Go by my logs'));
+    expect(await target(), formula);
+  });
 
   Future<void> open(WidgetTester tester) async {
     await startApp(tester, size: const Size(390, 3200));

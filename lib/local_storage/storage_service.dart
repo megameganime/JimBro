@@ -414,7 +414,7 @@ class StorageService {
   /// What was eaten and burned, compared with the goal.
   static Future<CaloriePlan> getCaloriePlan() async {
     final analysis = await getBodyAnalysis();
-    return CaloriePlan(
+    final plan = CaloriePlan(
       analysis: analysis,
       goal: await getCalorieGoal(),
       burnGoal: await getBurnGoal(),
@@ -423,7 +423,14 @@ class StorageService {
       meals: await getMealTimes(),
       now: DateTime.now(),
     );
+    return await getMeasuredNeeds() ? plan.withNeeds() : plan;
   }
+
+  /// Whether logged weights and calories say how much to eat, instead of a formula.
+  static Future<bool> getMeasuredNeeds() async => (await _db.select(_db.settings).getSingle()).measuredNeeds;
+
+  static Future<void> setMeasuredNeeds(bool enabled) =>
+      _db.update(_db.settings).write(SettingsCompanion(measuredNeeds: Value(enabled)));
 
   /// Deletes all app data, including what older versions left in shared preferences.
   static Future<void> clearAll() async {

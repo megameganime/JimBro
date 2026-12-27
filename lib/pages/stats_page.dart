@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/logic/calorie_needs.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/training_plan.dart';
@@ -32,6 +33,7 @@ class _StatsPageState extends State<StatsPage> {
   CaloriePlan? _plan;
   WeightUnit _unit = WeightUnit.kg;
   TrainingPlan _trainingPlan = const TrainingPlan();
+  bool _measuredNeeds = false;
 
   @override
   void initState() {
@@ -50,9 +52,11 @@ class _StatsPageState extends State<StatsPage> {
     final unit = await StorageService.getUnit();
     final plan = await StorageService.getCaloriePlan();
     final trainingPlan = await StorageService.getTrainingPlan();
+    final measuredNeeds = await StorageService.getMeasuredNeeds();
     if (!mounted) return;
     setState(() {
       _trainingPlan = trainingPlan;
+      _measuredNeeds = measuredNeeds;
       _unit = unit;
       _plan = plan;
     });
@@ -338,10 +342,42 @@ class _StatsPageState extends State<StatsPage> {
             ),
         ],
         if (keep != null) _StatRow(analysis.isMinor ? 'Enough to keep growing' : 'Keep your weight', '${keep.round()} kcal'),
+        ..._buildNeeds(plan),
         if (lose != null) _StatRow('Lose weight', _calories(lose)),
         if (gain != null) _StatRow('Gain weight', _calories(gain)),
       ],
     );
+  }
+
+  /// What the user really needs, next to what the formula says.
+  List<Widget> _buildNeeds(CaloriePlan plan) {
+    final needs = plan.needs, range = needs.range;
+    // of no use to people who don't log calories, and nobody who is growing should follow it
+    if (needs.loggedDays == 0 || !plan.analysis.canEatLess) return const [];
+    if (range == null) {
+      return [
+        _StatRow(
+          'From your logs',
+          needs.loggedDays < CalorieNeeds.neededDays
+              ? 'needs calories on ${CalorieNeeds.neededDays} of 28 days, now ${needs.loggedDays}'
+              : 'needs 3 weights over 2 weeks',
+        ),
+      ];
+    }
+    return [
+      _StatRow('From your logs of ${needs.loggedDays} days', '${range.min}–${range.max} kcal'),
+      if (plan.analysis.restDayCalories != null)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Go by my logs'),
+          value: _measuredNeeds,
+          onChanged: (enabled) async {
+            await StorageService.setMeasuredNeeds(enabled);
+            await Reminders.instance.update();
+            await _load();
+          },
+        ),
+    ];
   }
 
   Widget _buildProgress(BodyAnalysis analysis) {

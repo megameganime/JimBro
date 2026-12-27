@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:jim_bro/logic/body_analysis.dart';
+import 'package:jim_bro/logic/calorie_needs.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/meal.dart';
@@ -52,14 +53,16 @@ class CaloriePlan {
   });
 
   /// The same plan at another time.
-  CaloriePlan at(DateTime now) => CaloriePlan(
-        analysis: analysis,
+  CaloriePlan at(DateTime now) => _copyWith(now: now);
+
+  CaloriePlan _copyWith({BodyAnalysis? analysis, DateTime? now}) => CaloriePlan(
+        analysis: analysis ?? this.analysis,
         goal: goal,
         burnGoal: burnGoal,
         entries: entries,
         activities: activities,
         meals: meals,
-        now: now,
+        now: now ?? this.now,
       );
 
   /// Going over the goal by less than this isn't worth mentioning.
@@ -92,9 +95,18 @@ class CaloriePlan {
 
   Iterable<ActivityEntry> _activitiesOn(DateTime day) => activities.where((activity) => _isSameDay(activity.day, day));
 
-  /// False for people who are still growing or underweight. They shouldn't make up for
-  /// eating more.
-  late final bool canBurn = !analysis.isMinor && analysis.bmiCategory != 'Underweight';
+  /// Whether the user may make up for eating more.
+  bool get canBurn => analysis.canEatLess;
+
+  /// What the entries say about the calories the user needs.
+  late final CalorieNeeds needs =
+      CalorieNeeds.find(eaten: entries, weights: analysis.history, burnedOn: extraBurnedOn, now: now);
+
+  /// The same plan with what is recommended based on [needs], if they are known.
+  CaloriePlan withNeeds() {
+    final kcal = needs.withoutActivities;
+    return kcal == null ? this : _copyWith(analysis: analysis.withNeeds(kcal));
+  }
 
   /// Calories eaten above the goal on [day] that weren't burned that day.
   int overOn(DateTime day) => goal == null || !canBurn ? 0 : _worthIt(eatenOn(day) - goal! - extraBurnedOn(day));
