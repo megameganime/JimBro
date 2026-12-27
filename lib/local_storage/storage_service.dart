@@ -9,6 +9,7 @@ import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/health_data.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/training.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
@@ -273,7 +274,7 @@ class StorageService {
       innerJoin(_db.workoutExercises, _db.workoutExercises.workoutId.equalsExp(id), useColumns: false),
       innerJoin(_db.workoutSets, _db.workoutSets.workoutExerciseId.equalsExp(_db.workoutExercises.id), useColumns: false),
     ])
-      ..addColumns([id, day, sets, seconds])
+      ..addColumns([id, day, sets, seconds, _db.workouts.trainedSeconds])
       ..where(_db.workoutSets.reps.isBiggerThanValue(0) | duration.isBiggerThanValue(0))
       ..groupBy([id])
       ..orderBy([OrderingTerm.asc(_db.workouts.rowId)]);
@@ -282,7 +283,11 @@ class StorageService {
         (
           id: row.read(id)!,
           day: DateTime.parse(row.read(day)!),
-          minutes: estimateWorkoutMinutes(sets: row.read(sets)!, seconds: row.read(seconds)!),
+          minutes: workoutMinutes(
+            sets: row.read(sets)!,
+            seconds: row.read(seconds)!,
+            trainedSeconds: row.read(_db.workouts.trainedSeconds),
+          ),
         ),
     ];
   }
@@ -535,6 +540,17 @@ class StorageService {
         await writeWorkout(_db, _convertWeights(instance, (await getUnit()).toKg));
       });
 
+  /// How long the user rests after a set of [exercise].
+  static Future<Duration> getRest(String exercise) async {
+    final row = await (_db.select(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(exercise)))).getSingleOrNull();
+    return Duration(seconds: row?.restSeconds ?? defaultRest.inSeconds);
+  }
+
+  static Future<void> saveRest(String exercise, Duration rest) => _db.into(_db.exerciseOptions).insertOnConflictUpdate(
+      ExerciseOptionsCompanion.insert(name: _optionsKey(exercise), restSeconds: Value(rest.inSeconds)));
+
+  static String _optionsKey(String exercise) => exercise.trim().toLowerCase();
+
   /// Days that have at least one workout, finished or not.
   static Future<Set<DateTime>> getWorkoutDays() async {
     final day = _db.workouts.day;
@@ -681,6 +697,8 @@ class StorageService {
           day: dayKey(workout.date),
           createdAt: workout.createdAt,
           finished: Value(workout.finished),
+          trainedSeconds: Value(workout.trainedSeconds),
+          lastSetAt: Value(workout.lastSetAt),
         ));
     // removes the old sets too
     await (db.delete(db.workoutExercises)..where((e) => e.workoutId.equals(workout.id))).go();
@@ -736,6 +754,8 @@ class StorageService {
         exercises: exercises[row.id]?.values.toList() ?? [],
         createdAt: row.createdAt,
         finished: row.finished,
+        trainedSeconds: row.trainedSeconds,
+        lastSetAt: row.lastSetAt,
       );
       return _convertWeights(workout, unit.fromKg);
     }).toList();
@@ -748,6 +768,8 @@ class StorageService {
         date: workout.date,
         createdAt: workout.createdAt,
         finished: workout.finished,
+        trainedSeconds: workout.trainedSeconds,
+        lastSetAt: workout.lastSetAt,
         exercises: [
           for (final exercise in workout.exercises)
             Exercise(id: exercise.id, name: exercise.name, createdAt: exercise.createdAt, target: exercise.target, sets: [

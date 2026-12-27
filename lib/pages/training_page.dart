@@ -3,15 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/training.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/rest_bar.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Logs the sets of a workout one after the other while training. Everything is saved right away.
@@ -27,13 +30,17 @@ class TrainingPage extends StatefulWidget {
 
 class _TrainingPageState extends State<TrainingPage> {
   List<ExerciseTraining>? _exercises;
-  final _keys = <ExerciseTraining, GlobalKey>{};
+  final _openKey = GlobalKey();
   ExerciseLibrary _library = ExerciseLibrary();
   WeightUnit _unit = WeightUnit.kg;
 
   /// The set whose numbers can be changed.
   SetPosition? _open;
   bool _missesReps = false;
+
+  /// The rest after the last set of [ExerciseTraining], until it's over.
+  ({ExerciseTraining after, DateTime start, Duration length})? _rest;
+  late WorkoutInstance _workout = widget.workout;
   Future<void> _saved = Future.value();
 
   @override
@@ -79,18 +86,18 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   void _showOpen() {
-    final open = _open, context = open == null ? null : _keys[_exercises![open.exercise]]?.currentContext;
+    final context = _openKey.currentContext;
     if (context == null) return;
     Scrollable.ensureVisible(
       context,
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
-      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      alignment: 0.4, // not behind the timer
     );
   }
 
   Future<void> _save({bool finished = false}) {
-    final workout = widget.workout.copyWith(
+    final workout = _workout.copyWith(
       exercises: [for (final exercise in _exercises!) exercise.toExercise()],
       finished: finished,
     );
@@ -118,15 +125,41 @@ class _TrainingPageState extends State<TrainingPage> {
       training.log(set);
       _missesReps = false;
       _open = findNextSet(exercises, after: exercise);
+      final now = RestBar.clock();
+      _workout = _workout.copyWith(
+        trainedSeconds:
+            addSetTime(trainedSeconds: _workout.trainedSeconds, lastSetAt: _workout.lastSetAt, now: now),
+        lastSetAt: now,
+      );
     });
     _save();
+    _startRest(training);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showOpen());
+  }
+
+  Future<void> _startRest(ExerciseTraining after) async {
+    final start = RestBar.clock();
+    if (_open == null) return setState(() => _rest = null);
+    // only asks once, and without it the timer just can't be heard in the background
+    unawaited(_allowNotifications());
+    final length = await StorageService.getRest(after.exercise.name);
+    if (mounted) setState(() => _rest = (after: after, start: start, length: length));
+  }
+
+  static bool _asked = false;
+
+  static Future<void> _allowNotifications() async {
+    final notifications = Reminders.instance.notifications;
+    if (_asked || notifications.scheduling == Scheduling.none) return;
+    _asked = true;
+    await notifications.requestPermission();
   }
 
   void _takeBack(int exercise, int set) {
     setState(() {
       _exercises![exercise].takeBack(set);
       _open = (exercise: exercise, set: _exercises![exercise].logged.length);
+      _rest = null;
     });
     _save();
   }
@@ -186,6 +219,7 @@ class _TrainingPageState extends State<TrainingPage> {
         context,
         title: Padding(padding: const EdgeInsets.only(right: 16), child: Text(widget.workout.name ?? 'Workout')),
       ),
+      bottomNavigationBar: _buildRest(),
       body: Builder(
         builder: (context) => SingleChildScrollView(
           padding: glassPagePadding(context, maxWidth: 620),
@@ -195,7 +229,7 @@ class _TrainingPageState extends State<TrainingPage> {
               if (exercises != null) ...[
                 for (final (index, exercise) in exercises.indexed)
                   Padding(
-                    key: _keys.putIfAbsent(exercise, GlobalKey.new),
+                    key: ObjectKey(exercise),
                     padding: const EdgeInsets.only(bottom: 14),
                     child: _buildExercise(index, exercise),
                   ),
@@ -215,6 +249,21 @@ class _TrainingPageState extends State<TrainingPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget? _buildRest() {
+    final rest = _rest, open = _open;
+    if (rest == null || open == null) return null;
+    return RestBar(
+      next: _exercises![open.exercise].exercise.name,
+      end: rest.start.add(rest.length),
+      rest: rest.length,
+      onChanged: (length) {
+        setState(() => _rest = (after: rest.after, start: rest.start, length: length));
+        StorageService.saveRest(rest.after.exercise.name, length);
+      },
+      onDone: () => setState(() => _rest = null),
     );
   }
 
@@ -271,6 +320,7 @@ class _TrainingPageState extends State<TrainingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (isOpen) SizedBox(key: _openKey),
         InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => setState(() => _open = isOpen ? null : (exercise: index, set: i)),

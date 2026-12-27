@@ -132,6 +132,9 @@ class Workouts extends Table {
   TextColumn get day => text()();
   DateTimeColumn get createdAt => dateTime()();
   BoolColumn get finished => boolean().withDefault(const Constant(false))();
+  // how long it took up to the last set, or null when it wasn't logged while training
+  IntColumn get trainedSeconds => integer().nullable()();
+  DateTimeColumn get lastSetAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -152,6 +155,16 @@ class WorkoutExercises extends Table {
   List<Set<Column>> get uniqueKeys => [
         {workoutId, position},
       ];
+}
+
+/// What the user changed for an exercise, by its name in lower case.
+@DataClassName('ExerciseOptionsRow')
+class ExerciseOptions extends Table {
+  TextColumn get name => text()();
+  IntColumn get restSeconds => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {name};
 }
 
 @DataClassName('WorkoutSetRow')
@@ -242,6 +255,7 @@ class TrainingWeek extends Table {
   TrainingWeek,
   Steps,
   HealthActivities,
+  ExerciseOptions,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -258,7 +272,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   // keeps sub-second precision
   @override
@@ -323,6 +337,11 @@ class AppDatabase extends _$AppDatabase {
             for (final template in presetTemplates) {
               await customStatement('UPDATE workouts SET name = ? WHERE template_id = ?', [template.name, template.id]);
             }
+          }
+          if (from < 10) {
+            await m.addColumn(workouts, workouts.trainedSeconds);
+            await m.addColumn(workouts, workouts.lastSetAt);
+            await m.createTable(exerciseOptions);
           }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),

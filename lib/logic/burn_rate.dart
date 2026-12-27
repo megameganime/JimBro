@@ -62,5 +62,23 @@ class BurnRate {
 /// Time a set takes when it wasn't logged, and the rest after it with the way to the next exercise.
 const secondsPerSet = 45, secondsOfRest = 135;
 
+/// A longer break between two sets doesn't belong to the workout.
+const longestRest = Duration(minutes: 15);
+
+/// How long a workout took so far when a set was done [now], and the last one at [lastSetAt].
+int addSetTime({required int? trainedSeconds, required DateTime? lastSetAt, required DateTime now}) {
+  if (trainedSeconds == null || lastSetAt == null) return secondsPerSet;
+  final since = now.difference(lastSetAt);
+  // the clock may have been changed
+  return trainedSeconds + (since > longestRest || since.isNegative ? secondsPerSet : since.inSeconds);
+}
+
+/// How long a workout took: [trainedSeconds] if it was logged while training. When that isn't even
+/// enough for the sets themselves, they were typed in later, so it's estimated.
+int workoutMinutes({required int sets, required int seconds, int? trainedSeconds}) =>
+    trainedSeconds != null && trainedSeconds >= seconds
+        ? (trainedSeconds / 60).round()
+        : estimateWorkoutMinutes(sets: sets, seconds: seconds);
+
 /// How long a workout probably took. [seconds] is the time of all [sets] without rest.
 int estimateWorkoutMinutes({required int sets, required int seconds}) => ((seconds + sets * secondsOfRest) / 60).round();

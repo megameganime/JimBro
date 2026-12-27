@@ -268,8 +268,9 @@ class _Tour {
     await keyboard();
     await cancel();
     await step('training', () => press(find.text('Continue')));
-    await step('training-logged', () => press(find.byTooltip('Log set 1 of Dips')));
     await step('training-new-set', () => press(find.text('Add Set').last));
+    await step('training-rest', () => press(find.byTooltip('Log set 1 of Dips')));
+    await keyboard();
     await step('training-end', () => scrollTo(find.text('Finish workout').last));
     await back();
     await step('edit-workout', () => press(find.text('Edit').first));

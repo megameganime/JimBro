@@ -69,16 +69,18 @@ List<String> _oldDatabase(int version) {
       'ALTER TABLE "settings" ADD COLUMN "burn_goal_weekly" INTEGER NOT NULL DEFAULT 0 CHECK ("burn_goal_weekly" IN (0, 1))',
     ],
     if (version >= 8) 'ALTER TABLE "settings" ADD COLUMN "home_order" TEXT NULL',
+    if (version >= 9) 'ALTER TABLE "workouts" ADD COLUMN "name" TEXT NULL',
     'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
     if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
     if (version >= 4) 'UPDATE settings SET burn_reminder_minutes = 600, meal_reminders = 1',
     "INSERT INTO weights VALUES ('2026-12-01', 82.4), ('2026-12-08', 81.3)",
     "INSERT INTO templates VALUES ('push', 'Push', '2026-12-01T10:00:00.000')",
     "INSERT INTO template_exercises (template_id, position, exercise_id, name) VALUES ('push', 0, 'bench', 'Bench')",
-    "INSERT INTO workouts VALUES ('w', 'push', '2026-12-10', '2026-12-10T10:00:00.000', 1)",
-    "INSERT INTO workouts VALUES ('w2', 'preset-upper-strength-1', '2026-11-10', '2026-11-10T10:00:00.000', 1)",
-    "INSERT INTO workouts VALUES ('w3', 'deleted', '2026-11-10', '2026-11-10T11:00:00.000', 1)",
-    "INSERT INTO workouts VALUES ('w4', NULL, '2026-11-10', '2026-11-10T12:00:00.000', 1)",
+    "INSERT INTO workouts (id, template_id, day, created_at, finished) VALUES ('w', 'push', '2026-12-10', '2026-12-10T10:00:00.000', 1)",
+    "INSERT INTO workouts (id, template_id, day, created_at, finished) VALUES ('w2', 'preset-upper-strength-1', '2026-11-10', '2026-11-10T10:00:00.000', 1)",
+    "INSERT INTO workouts (id, template_id, day, created_at, finished) VALUES ('w3', 'deleted', '2026-11-10', '2026-11-10T11:00:00.000', 1)",
+    "INSERT INTO workouts (id, template_id, day, created_at, finished) VALUES ('w4', NULL, '2026-11-10', '2026-11-10T12:00:00.000', 1)",
+    if (version >= 9) "UPDATE workouts SET name = CASE id WHEN 'w' THEN 'Push' WHEN 'w2' THEN 'Upper (Strength) 1' END",
     "INSERT INTO workout_exercises (workout_id, position, exercise_id, name, created_at) VALUES ('w', 0, 'bench', 'Bench', '2026-12-10T10:00:00.000')",
     'INSERT INTO workout_sets VALUES (1, 0, 82.5, 6, NULL)',
     'PRAGMA user_version = $version',
@@ -92,7 +94,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -111,6 +113,10 @@ void main() {
       expect(workout.exercises.single.sets.single.weightKg, 82.5);
 
       // everything added since then works on the old data
+      expect([workout.trainedSeconds, workout.lastSetAt], [null, null]);
+      expect(await StorageService.getRest('Bench'), const Duration(minutes: 2));
+      await StorageService.saveRest('Bench', const Duration(minutes: 3));
+      expect(await StorageService.getRest('bench'), const Duration(minutes: 3));
       expect(await StorageService.getCustomExercises(), hasLength(version == 1 ? 0 : 1));
       expect(await StorageService.getAiFeatures(), isTrue);
       final reminders = await StorageService.getReminders();

@@ -479,6 +479,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     exercises: exList,
                     createdAt: inst.createdAt,
                     finished: inst.finished,
+                    trainedSeconds: inst.trainedSeconds,
+                    lastSetAt: inst.lastSetAt,
                   );
 
                   await _saveWorkout(updated);
@@ -564,6 +566,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         exercises: inst.exercises,
         createdAt: inst.createdAt,
         finished: inst.finished,
+        trainedSeconds: inst.trainedSeconds,
+        lastSetAt: inst.lastSetAt,
       ));
     } else {
       await _loadAll();

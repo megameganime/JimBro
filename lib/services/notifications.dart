@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -129,6 +131,59 @@ class Notifications {
       body: reminder.body,
       notificationDetails: _detailsOf(reminder.kind),
     );
+  }
+
+  /// Far from the ids of the reminders.
+  static const _restId = 1000;
+
+  static const _restDetails = NotificationDetails(
+    android: AndroidNotificationDetails('rest', 'Rest timer', importance: Importance.high, priority: Priority.high),
+    iOS: DarwinNotificationDetails(),
+    linux: LinuxNotificationDetails(),
+    windows: WindowsNotificationDetails(),
+    web: WebNotificationDetails(),
+  );
+  Timer? _restTimer;
+
+  /// Tells the user at [end] that the rest between two sets is over.
+  Future<void> planRest(DateTime end, {required String next}) async {
+    const title = 'Rest is over';
+    _restTimer?.cancel();
+    try {
+      if (!await _init()) return;
+      if (scheduling == Scheduling.none) {
+        // the app keeps running there
+        _restTimer = Timer(end.difference(DateTime.now()), () async {
+          try {
+            await _plugin.show(id: _restId, title: title, body: next, notificationDetails: _restDetails);
+          } catch (error) {
+            debugPrint('Rest timer not shown: $error');
+          }
+        });
+        return;
+      }
+      if (!end.isAfter(DateTime.now())) return;
+      await _plugin.zonedSchedule(
+        id: _restId,
+        title: title,
+        body: next,
+        scheduledDate: tz.TZDateTime.from(end, tz.UTC),
+        notificationDetails: _restDetails,
+        androidScheduleMode:
+            await areOnTime() ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (error) {
+      debugPrint('Rest timer not planned: $error');
+    }
+  }
+
+  Future<void> cancelRest() async {
+    _restTimer?.cancel();
+    try {
+      if (await _init()) await _plugin.cancel(id: _restId);
+    } catch (error) {
+      debugPrint('Rest timer not cancelled: $error');
+    }
   }
 
   /// Plans [reminders] instead of everything that was planned before.

@@ -52,6 +52,9 @@ class ExerciseTraining {
       );
 }
 
+/// Rest after a set until the user changes it for an exercise.
+const defaultRest = Duration(minutes: 2);
+
 /// Where a set is in a workout.
 typedef SetPosition = ({int exercise, int set});
 

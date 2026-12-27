@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/widgets/rest_bar.dart';
+import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
 
 void main() {
   setUpAll(loadFonts);
+  late FakeNotifications notifications;
+  late DateTime now;
+
   setUp(() async {
-    useEmptyApp();
+    notifications = useEmptyApp();
+    now = DateTime.now();
+    RestBar.clock = () => now;
+    addTearDown(() => RestBar.clock = DateTime.now);
     await logWorkout(daysAgo(7), [
       anExercise('Bench', [aSet(60, 10), aSet(80, 8)]),
       anExercise('Dips', [aSet(0, 12)]),
@@ -81,6 +90,93 @@ void main() {
     expect(tester.widget<TextField>(field('Reps')).controller!.text, '8', reason: 'the second set is next');
     await tap(tester, find.byTooltip('Take back set 1 of Bench'));
     expect(await sets(), [[], []]);
+  });
+
+  group('the rest timer', () {
+    Future<void> pass(WidgetTester tester, Duration time) async {
+      now = now.add(time);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('starts after a set and goes away when it is over or skipped', (tester) async {
+      await start(tester);
+      expect(find.textContaining('Rest '), findsNothing);
+      await tap(tester, find.byTooltip('Log set 1 of Bench'));
+      expect(find.text('Rest 2:00'), findsOneWidget);
+      await pass(tester, const Duration(seconds: 75));
+      expect(find.text('Rest 0:45'), findsOneWidget);
+      await pass(tester, const Duration(seconds: 46));
+      expect(find.textContaining('Rest '), findsNothing);
+
+      await tap(tester, find.byTooltip('Log set 2 of Bench'));
+      await tap(tester, find.text('Skip'));
+      expect(find.textContaining('Rest '), findsNothing);
+      await tap(tester, find.byTooltip('Log set 1 of Dips'));
+      expect(find.textContaining('Rest '), findsNothing, reason: 'that was the last set');
+    });
+
+    testWidgets('remembers its length for each exercise', (tester) async {
+      await start(tester);
+      await tap(tester, find.byTooltip('Log set 1 of Bench'));
+      await tap(tester, find.text('+30 s'));
+      await tap(tester, find.text('+30 s'));
+      expect(find.text('Rest 3:00'), findsOneWidget);
+      await tap(tester, find.byTooltip('Log set 1 of Dips'));
+      expect(find.text('Rest 2:00'), findsOneWidget);
+      await tap(tester, find.text('−30 s'));
+      expect(find.text('Rest 1:30'), findsOneWidget);
+      await tap(tester, find.byTooltip('Take back set 1 of Bench'));
+      await tap(tester, find.byTooltip('Log set 1 of Bench'));
+      expect(find.text('Rest 3:00'), findsOneWidget);
+      expect(await StorageService.getRest(' bench'), const Duration(minutes: 3));
+      expect(await StorageService.getRest('Dips'), const Duration(seconds: 90));
+    });
+
+    testWidgets('is right after using another app, and a notification tells when it is over', (tester) async {
+      void go(List<AppLifecycleState> states) => states.forEach(tester.binding.handleAppLifecycleStateChanged);
+      const away = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+      const back = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
+      await start(tester);
+      await tap(tester, find.byTooltip('Log set 1 of Bench'));
+      expect(notifications.restEnd, isNull);
+      go(away);
+      expect(notifications.restEnd, now.add(const Duration(minutes: 2)));
+      now = now.add(const Duration(minutes: 1));
+      go(back);
+      await tester.pumpAndSettle();
+      expect(find.text('Rest 1:00'), findsOneWidget);
+      expect(notifications.restEnd, isNull);
+
+      go(away);
+      now = now.add(const Duration(minutes: 5));
+      go(back);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Rest '), findsNothing);
+    });
+
+    testWidgets('measures how long the workout takes', (tester) async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(9), 80));
+      Future<ActivityEntry> workout() async => (await StorageService.getCaloriePlan()).activities.last;
+      await start(tester);
+      await tap(tester, find.byTooltip('Log set 1 of Bench'));
+      expect((await workout()).minutes, 1);
+      now = now.add(const Duration(minutes: 10));
+      await tap(tester, find.byTooltip('Log set 2 of Bench'));
+      now = now.add(const Duration(minutes: 9, seconds: 15));
+      await tap(tester, find.byTooltip('Log set 1 of Dips'));
+      final entry = await workout();
+      expect([entry.minutes, entry.kcal], [20, 67], reason: '20 minutes at 2.5 x 80 kcal an hour');
+      expect((await StorageService.getCaloriePlan()).activities.first.minutes, 9, reason: 'three sets logged before');
+
+      // changing it later keeps the time
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap(tester, find.textContaining('exercise(s)'));
+      await tap(tester, find.text('Edit'));
+      await tap(tester, find.text('Save Changes'));
+      expect((await workout()).minutes, 20);
+    });
   });
 
   testWidgets('new sets need reps or a time', (tester) async {

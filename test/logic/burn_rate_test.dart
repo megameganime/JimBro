@@ -54,4 +54,21 @@ void main() {
     expect(estimateWorkoutMinutes(sets: 10, seconds: 10 * secondsPerSet), 30);
     expect(estimateWorkoutMinutes(sets: 3, seconds: 3 * 105), 12);
   });
+
+  group('how long a workout took', () {
+    test('is measured from set to set, without long breaks', () {
+      final start = DateTime(2026, 12, 26, 10);
+      int next(int trained, Duration since) => addSetTime(trainedSeconds: trained, lastSetAt: start, now: start.add(since));
+      expect(addSetTime(trainedSeconds: null, lastSetAt: null, now: start), 45);
+      expect(next(45, const Duration(minutes: 3)), 225);
+      expect(next(45, const Duration(hours: 8)), 90, reason: 'the rest of the workout was in the evening');
+      expect(next(45, const Duration(hours: -1)), 90, reason: 'the clock was changed');
+    });
+
+    test('is estimated when the sets were typed in later', () {
+      expect(workoutMinutes(sets: 10, seconds: 450, trainedSeconds: 2400), 40);
+      expect(workoutMinutes(sets: 10, seconds: 450, trainedSeconds: 60), 30);
+      expect(workoutMinutes(sets: 10, seconds: 450), 30);
+    });
+  });
 }

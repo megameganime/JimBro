@@ -83,6 +83,10 @@ class WorkoutInstance {
   // set when the user taps "Finish workout"
   final bool finished;
 
+  /// How long it took up to [lastSetAt], when it was logged while training.
+  final int? trainedSeconds;
+  final DateTime? lastSetAt;
+
   WorkoutInstance({
     required this.id,
     this.templateId,
@@ -91,6 +95,8 @@ class WorkoutInstance {
     required this.exercises,
     DateTime? createdAt,
     this.finished = false,
+    this.trainedSeconds,
+    this.lastSetAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
   /// True once the day of the workout is over.
@@ -102,7 +108,8 @@ class WorkoutInstance {
   /// A workout is finished when the user says so, or when a new day has started.
   bool get isFinished => finished || isPastDay;
 
-  WorkoutInstance copyWith({List<Exercise>? exercises, bool? finished}) => WorkoutInstance(
+  WorkoutInstance copyWith({List<Exercise>? exercises, bool? finished, int? trainedSeconds, DateTime? lastSetAt}) =>
+      WorkoutInstance(
         id: id,
         templateId: templateId,
         name: name,
@@ -110,6 +117,8 @@ class WorkoutInstance {
         exercises: exercises ?? this.exercises,
         createdAt: createdAt,
         finished: finished ?? this.finished,
+        trainedSeconds: trainedSeconds ?? this.trainedSeconds,
+        lastSetAt: lastSetAt ?? this.lastSetAt,
       );
 
   factory WorkoutInstance.create({String? templateId, String? name, required DateTime date, required List<Exercise> exercises}) {

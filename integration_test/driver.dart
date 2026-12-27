@@ -31,6 +31,15 @@ class FakeNotifications implements Notifications {
   @override
   Future<void> requestOnTime() async => onTime = allowed;
 
+  /// When the rest is over, if that was planned.
+  DateTime? restEnd;
+
+  @override
+  Future<void> planRest(DateTime end, {required String next}) async => restEnd = end;
+
+  @override
+  Future<void> cancelRest() async => restEnd = null;
+
   @override
   Future<void> show(PlannedReminder reminder) async => shown.add(reminder);
 
