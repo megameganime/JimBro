@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/backup.dart';
@@ -10,6 +9,67 @@ import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/menu.dart';
+
+/// Runs [action], and returns what to tell the user about it.
+Future<String?> _tryBackup(Future<String?> Function() action) async {
+  try {
+    return await action();
+  } on BackupException catch (error) {
+    return error.message;
+  } catch (error) {
+    debugPrint('Backup failed: $error');
+    return "That didn't work. Try another folder or file.";
+  }
+}
+
+/// Lets the user choose a backup and replaces everything with it. Returns whether that was done.
+Future<bool> openBackup(BuildContext context) async {
+  var isRestored = false;
+  final message = await _tryBackup(() async {
+    isRestored = await _openBackup(context, undoHint: false);
+    return null;
+  });
+  if (message != null && context.mounted) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+  return isRestored;
+}
+
+Future<bool> _openBackup(BuildContext context, {required bool undoHint}) async {
+  final bytes = await Files.instance.open();
+  if (bytes == null) return false;
+  final backup = StorageService.readBackup(utf8.decode(bytes, allowMalformed: true));
+  if (!context.mounted || !await _confirm(context, backup, undoHint: undoHint)) return false;
+  await StorageService.restoreBackup(backup);
+  return true;
+}
+
+String _count(int number, String one) => '$number ${number == 1 ? one : '${one}s'}';
+
+Future<bool> _confirm(BuildContext context, Backup backup, {required bool undoHint}) async {
+  final lastDay = backup.lastDay;
+  return await showGlassDialog<bool>(
+        context: context,
+        builder: (ctx) => GlassDialog(
+          title: const Text('Restore backup?'),
+          content: Text(
+            'It contains ${[
+              _count(backup.workouts, 'workout'),
+              if (backup.photos.isNotEmpty) _count(backup.photos.length, 'photo'),
+            ].join(', ')} and ${_count(backup.weights, 'weight')}'
+            '${lastDay == null ? '' : ', and the last entry is from ${Formats.date(lastDay)}'}.'
+            '${undoHint ? '\n\nIt replaces everything in the app. You can undo that here.' : ''}',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Restore')),
+          ],
+        ),
+      ) ??
+      false;
+}
 
 /// Saves everything in one file and brings it back, on any device.
 class BackupTiles extends StatefulWidget {
@@ -42,15 +102,7 @@ class _BackupTilesState extends State<BackupTiles> {
     if (_isBusy) return;
     setState(() => _isBusy = true);
     final messenger = ScaffoldMessenger.of(context);
-    String? message;
-    try {
-      message = await action();
-    } on BackupException catch (error) {
-      message = error.message;
-    } catch (error) {
-      debugPrint('Backup failed: $error');
-      message = "That didn't work. Try another folder or file.";
-    }
+    final message = await _tryBackup(action);
     if (mounted) setState(() => _isBusy = false);
     if (message == null) return;
     messenger
@@ -75,16 +127,10 @@ class _BackupTilesState extends State<BackupTiles> {
   }
 
   Future<String?> _restore() async {
-    final bytes = await Files.instance.open();
-    if (bytes == null) return null;
-    final backup = StorageService.readBackup(_decode(bytes));
-    if (!mounted || !await _confirm(backup)) return null;
-    await StorageService.restoreBackup(backup);
+    if (!await _openBackup(context, undoHint: true)) return null;
     await _finish();
     return 'Backup restored.';
   }
-
-  static String _decode(Uint8List bytes) => utf8.decode(bytes, allowMalformed: true);
 
   Future<String?> _undo() async {
     await StorageService.undoRestore();
@@ -96,8 +142,6 @@ class _BackupTilesState extends State<BackupTiles> {
     await _load();
     await widget.onRestored();
   }
-
-  static String _count(int number, String one) => '$number ${number == 1 ? one : '${one}s'}';
 
   /// Whether the backup should have the photos too, or null to cancel.
   Future<bool?> _askForPhotos(int count) {
@@ -113,29 +157,6 @@ class _BackupTilesState extends State<BackupTiles> {
         ],
       ),
     );
-  }
-
-  Future<bool> _confirm(Backup backup) async {
-    final lastDay = backup.lastDay;
-    return await showGlassDialog<bool>(
-          context: context,
-          builder: (ctx) => GlassDialog(
-            title: const Text('Restore backup?'),
-            content: Text(
-              'It contains ${[
-                _count(backup.workouts, 'workout'),
-                if (backup.photos.isNotEmpty) _count(backup.photos.length, 'photo'),
-              ].join(', ')} and ${_count(backup.weights, 'weight')}'
-              '${lastDay == null ? '' : ', and the last entry is from ${Formats.date(lastDay)}'}.\n\n'
-              'It replaces everything in the app. You can undo that here.',
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-              ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Restore')),
-            ],
-          ),
-        ) ??
-        false;
   }
 
   @override

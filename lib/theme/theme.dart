@@ -258,6 +258,8 @@ ThemeData _buildTheme(AppPalette p, Brightness brightness) {
       labelStyle: TextStyle(color: p.muted),
       enabledBorder: inputBorder(p.track),
       focusedBorder: inputBorder(blue, 1.5),
+      errorBorder: inputBorder(p.red),
+      focusedErrorBorder: inputBorder(p.red, 1.5),
       border: inputBorder(p.track),
     ),
     switchTheme: SwitchThemeData(

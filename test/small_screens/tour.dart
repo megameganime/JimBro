@@ -45,6 +45,12 @@ void testSizes({required double textScale, required bool firstHalf}) {
       // every theme and unit gets its share of the sizes
       await _fillApp(darkMode: name != 'small phone' && name != 'unfolded phone', unit: name == 'phone' ? WeightUnit.kg : WeightUnit.lb);
       await _Tour(tester, id, size, textScale).run();
+
+      // the same screen for someone who is new
+      await tester.pumpWidget(const SizedBox());
+      useEmptyApp();
+      healthApps.state = HealthAccess.denied;
+      await _Tour(tester, id, size, textScale).runAsNew();
     });
   }
 }
@@ -123,20 +129,42 @@ class _Tour {
 
   _Tour(this.tester, this.id, this.size, this.textScale);
 
-  Future<void> run() async {
+  Future<void> run() => _watch(() async {
+        await startApp(tester, size: size, textScale: textScale);
+        await _home();
+        await _suggestions();
+        await _workouts();
+        await _library();
+        await _stats();
+        await _settings();
+      });
+
+  Future<void> runAsNew() => _watch(() async {
+        await startApp(tester, size: size, textScale: textScale, isNew: true);
+        await step('setup');
+        await press(find.text('Next'));
+        await step('setup-body');
+        await tester.enterText(field('Weight goal (${WeightUnit.usedIn('US').label})'), '1');
+        await step('setup-body-mistake', () => press(find.text('Next')));
+        await keyboard();
+        await tester.enterText(field('Weight goal (${WeightUnit.usedIn('US').label})'), '');
+        await press(find.text('Next'));
+        await step('setup-training');
+        await step('setup-reminders', () => press(find.text('Next')));
+        await step('setup-ready', () => press(find.text('Next')));
+        await step('home-empty', () => press(find.text('Look around')));
+        await step('home-empty-middle', () => scroll(600));
+        await step('home-empty-end', () => scroll(3000));
+      });
+
+  Future<void> _watch(Future<void> Function() walk) async {
     final onError = FlutterError.onError;
     FlutterError.onError = (details) {
       final place = RegExp(r'lib/[\w/]+\.dart:\d+').firstMatch('$details')?.group(0) ?? '';
       _problems.add('$_step: ${details.exceptionAsString().split('\n').first} $place');
     };
     try {
-      await startApp(tester, size: size, textScale: textScale);
-      await _home();
-      await _suggestions();
-      await _workouts();
-      await _library();
-      await _stats();
-      await _settings();
+      await walk();
     } finally {
       FlutterError.onError = onError;
       await Reminders.instance.save(const ReminderSettings()); // stops their timer

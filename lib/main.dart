@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/pages/activity_page.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
@@ -10,6 +11,7 @@ import 'package:jim_bro/pages/meals_page.dart';
 import 'package:jim_bro/pages/measurements_page.dart';
 import 'package:jim_bro/pages/plan_page.dart';
 import 'package:jim_bro/pages/settings_page.dart';
+import 'package:jim_bro/pages/setup_page.dart';
 import 'package:jim_bro/pages/stats_page.dart';
 import 'package:jim_bro/pages/weight_edit_page.dart';
 import 'package:jim_bro/pages/workouts_page.dart';
@@ -23,10 +25,14 @@ import 'package:jim_bro/widgets/glass.dart';
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   Formats.follow(binding.platformDispatcher.locale);
+  final isNew = await StorageService.needsSetup().catchError((Object error) {
+    debugPrint('Setup not checked: $error');
+    return false;
+  });
   runApp(
     ChangeNotifierProvider(
       create: (context) => ThemeProvider(),
-      child: MyApp(),
+      child: MyApp(isNew: isNew),
     ),
   );
   await Reminders.instance.update();
@@ -37,7 +43,10 @@ Future<void> main() async {
 final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  /// Whether to start with the pages for new users.
+  final bool isNew;
+
+  const MyApp({super.key, this.isNew = false});
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +55,7 @@ class MyApp extends StatelessWidget {
       title: 'JimBro',
       theme: themes.theme,
       highContrastTheme: themes.highContrastTheme,
-      home: const HomePage(),
+      home: isNew ? const SetupPage() : const HomePage(),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: Formats.calendars,
       localeResolutionCallback: (device, _) {

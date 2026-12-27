@@ -25,19 +25,46 @@ Future<bool> showProfileForm(
     ) ??
     false;
 
-class _ProfileForm extends StatefulWidget {
+class _ProfileForm extends StatelessWidget {
+  final BodyAnalysis analysis;
+  final WeightUnit unit;
+  final _fields = GlobalKey<ProfileFieldsState>();
+
+  _ProfileForm({required this.analysis, required this.unit});
+
+  @override
+  Widget build(BuildContext context) => GlassDialog(
+        title: const Text('Body details'),
+        content: ProfileFields(key: _fields, analysis: analysis, unit: unit),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              if (await _fields.currentState!.save() && context.mounted) Navigator.of(context).pop(true);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      );
+}
+
+/// The body details of the user, to be saved with [ProfileFieldsState.save].
+class ProfileFields extends StatefulWidget {
   final BodyAnalysis analysis;
   final WeightUnit unit;
 
-  const _ProfileForm({required this.analysis, required this.unit});
+  /// For new users: with the weight goal, but without the measurements.
+  final bool isFirst;
+
+  const ProfileFields({super.key, required this.analysis, required this.unit, this.isFirst = false});
 
   BodyProfile get profile => analysis.profile;
 
   @override
-  State<_ProfileForm> createState() => _ProfileFormState();
+  State<ProfileFields> createState() => ProfileFieldsState();
 }
 
-class _ProfileFormState extends State<_ProfileForm> {
+class ProfileFieldsState extends State<ProfileFields> {
   late DateTime? _birthDate = widget.profile.birthDate;
   late Gender? _gender = widget.profile.gender;
   late DailyLife? _dailyLife = widget.profile.dailyLife;
@@ -45,13 +72,15 @@ class _ProfileFormState extends State<_ProfileForm> {
 
   late final _weight = NumberInput('Weight (${widget.unit.label})', widget.analysis.weightKg,
       min: 20, max: 500, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
+  late final _goal = NumberInput('Weight goal (${widget.unit.label})', widget.analysis.goalKg,
+      min: 20, max: 500, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
   late final _height = _length('Height', widget.profile.heightCm, min: 100, max: 260);
   late final _measures = {
     for (final measure in BodyMeasure.values)
       measure: NumberInput.of(measure, LengthUnit.matching(widget.unit), widget.profile.measures[measure]),
   };
 
-  List<NumberInput> get _fields => [_weight, _height, ..._measures.values];
+  List<NumberInput> get _fields => [_weight, _goal, _height, ..._measures.values];
 
   NumberInput _length(String label, double? cm, {double min = 10, double max = 300}) {
     final unit = LengthUnit.matching(widget.unit);
@@ -79,13 +108,20 @@ class _ProfileFormState extends State<_ProfileForm> {
     if (picked != null) setState(() => _birthDate = picked);
   }
 
-  Future<void> _save() async {
+  // they are still growing
+  bool get _isMinor => (BodyProfile(birthDate: _birthDate).ageOn(DateTime.now()) ?? 18) < 18;
+
+  /// Saves everything that was entered. Returns false if something isn't valid.
+  Future<bool> save() async {
     final valid = [for (final field in _fields) field.validate()].every((ok) => ok);
     setState(() {});
-    if (!valid) return;
+    if (!valid) return false;
     final weight = _weight.value;
     if (_weight.changed && weight != null) {
       await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), weight));
+    }
+    if (widget.isFirst && _goal.changed && !_isMinor) {
+      if (_goal.value case final goal?) await StorageService.saveWeightGoal(goal);
     }
     await StorageService.saveProfile(BodyProfile(
       birthDate: _birthDate,
@@ -102,7 +138,7 @@ class _ProfileFormState extends State<_ProfileForm> {
       training: _training,
     ));
     await Reminders.instance.update();
-    if (mounted) Navigator.of(context).pop(true);
+    return true;
   }
 
   Widget _choice<T>(String label, T? value, Map<T, String> options, ValueChanged<T?> onChanged) => DropdownButtonFormField<T?>(
@@ -121,45 +157,41 @@ class _ProfileFormState extends State<_ProfileForm> {
   Widget build(BuildContext context) {
     final birthDate = _birthDate;
     const gap = SizedBox(height: 10);
-    return GlassDialog(
-      title: const Text('Body details'),
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(width: 420),
-          Text('Everything is optional. Leave out what you don\'t want to enter.', style: TextStyle(color: context.palette.muted)),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Date of birth'),
-            subtitle: Text(birthDate == null ? 'Not set' : Formats.date(birthDate)),
-            onTap: _pickBirthDate,
-            trailing: birthDate == null
-                ? const Icon(Icons.calendar_today)
-                : IconButton(
-                    tooltip: 'Remove date of birth',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => setState(() => _birthDate = null),
-                  ),
-          ),
-          _choice('Gender', _gender, {for (final gender in Gender.values) gender: gender.label}, (value) => _gender = value),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(width: 420),
+        Text('Everything is optional. Leave out what you don\'t want to enter.', style: TextStyle(color: context.palette.muted)),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Date of birth'),
+          subtitle: Text(birthDate == null ? 'Not set' : Formats.date(birthDate)),
+          onTap: _pickBirthDate,
+          trailing: birthDate == null
+              ? const Icon(Icons.calendar_today)
+              : IconButton(
+                  tooltip: 'Remove date of birth',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _birthDate = null),
+                ),
+        ),
+        _choice('Gender', _gender, {for (final gender in Gender.values) gender: gender.label}, (value) => _gender = value),
+        gap,
+        FieldPair(_height.build(), _weight.build()),
+        gap,
+        if (widget.isFirst && !_isMinor) ...[_goal.build(), gap],
+        // the steps show it when other apps count them
+        if (widget.analysis.measuredSteps == null) ...[
+          _choice('Daily life, without training', _dailyLife, {for (final life in DailyLife.values) life: life.label}, (value) => _dailyLife = value),
           gap,
-          FieldPair(_height.build(), _weight.build()),
-          gap,
-          // the steps show it when other apps count them
-          if (widget.analysis.measuredSteps == null) ...[
-            _choice('Daily life, without training', _dailyLife, {for (final life in DailyLife.values) life: life.label}, (value) => _dailyLife = value),
-            gap,
-          ],
-          _choice('Lifting experience', _training, {for (final level in TrainingLevel.values) level: level.label}, (value) => _training = value),
+        ],
+        _choice('Lifting experience', _training, {for (final level in TrainingLevel.values) level: level.label}, (value) => _training = value),
+        if (!widget.isFirst) ...[
           const SizedBox(height: 18),
           const Eyebrow('Measurements'),
           const SizedBox(height: 8),
           MeasureFields(_measures),
         ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        ElevatedButton(onPressed: _save, child: const Text('Save')),
       ],
     );
   }

@@ -17,6 +17,9 @@ class Settings extends Table {
   IntColumn get id => integer().withDefault(const Constant(1))();
   BoolColumn get darkMode => boolean().withDefault(const Constant(true))();
 
+  /// Whether the pages for new users were shown, or aren't needed.
+  BoolColumn get setupDone => boolean().withDefault(const Constant(false))();
+
   /// Whether the cards are solid instead of glass. Null follows the device.
   BoolColumn get solidCards => boolean().nullable()();
   BoolColumn get useLbs => boolean().withDefault(const Constant(false))();
@@ -532,6 +535,9 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(ownDishFoods);
             await m.createTable(weeksOff);
             await m.addColumn(settings, settings.solidCards);
+            await m.addColumn(settings, settings.setupDone);
+            // whoever has an older version knows the app
+            await customStatement('UPDATE settings SET setup_done = 1');
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
             await m.addColumn(settings, settings.platesLb);
@@ -581,6 +587,13 @@ class AppDatabase extends _$AppDatabase {
         await into(settings).insert(const SettingsCompanion());
       });
 
+  /// Whether the user entered anything.
+  Future<bool> hasData() async {
+    for (final table in allTables.where((table) => table != settings)) {
+      if ((await (select(table)..limit(1)).get()).isNotEmpty) return true;
+    }
+    return false;
+  }
 }
 
 /// Opens the database file [name] of the app.

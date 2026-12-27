@@ -51,6 +51,12 @@ class StorageService {
   static Future<void> setDarkMode(bool darkMode) =>
       _db.update(_db.settings).write(SettingsCompanion(darkMode: Value(darkMode)));
 
+  /// Whether this is the first start, with nothing entered yet.
+  static Future<bool> needsSetup() async =>
+      !(await _db.select(_db.settings).getSingle()).setupDone && !await _db.hasData();
+
+  static Future<void> finishSetup() => _db.update(_db.settings).write(const SettingsCompanion(setupDone: Value(true)));
+
   /// Whether the cards are solid instead of glass. Null when the device decides.
   static Future<bool?> getSolidCards() async => (await _db.select(_db.settings).getSingle()).solidCards;
 
@@ -651,6 +657,7 @@ class StorageService {
   /// Deletes all app data, including what older versions left in shared preferences.
   static Future<void> clearAll() async {
     await _db.clearAll();
+    await finishSetup(); // the user knows the app
     await PhotoDatabase.instance.clear();
     await (await SharedPreferences.getInstance()).clear();
   }

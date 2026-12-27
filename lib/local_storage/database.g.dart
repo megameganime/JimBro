@@ -34,6 +34,21 @@ class $SettingsTable extends Settings
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _setupDoneMeta = const VerificationMeta(
+    'setupDone',
+  );
+  @override
+  late final GeneratedColumn<bool> setupDone = GeneratedColumn<bool>(
+    'setup_done',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("setup_done" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _solidCardsMeta = const VerificationMeta(
     'solidCards',
   );
@@ -329,6 +344,7 @@ class $SettingsTable extends Settings
   List<GeneratedColumn> get $columns => [
     id,
     darkMode,
+    setupDone,
     solidCards,
     useLbs,
     weightGoalKg,
@@ -373,6 +389,12 @@ class $SettingsTable extends Settings
       context.handle(
         _darkModeMeta,
         darkMode.isAcceptableOrUnknown(data['dark_mode']!, _darkModeMeta),
+      );
+    }
+    if (data.containsKey('setup_done')) {
+      context.handle(
+        _setupDoneMeta,
+        setupDone.isAcceptableOrUnknown(data['setup_done']!, _setupDoneMeta),
       );
     }
     if (data.containsKey('solid_cards')) {
@@ -578,6 +600,10 @@ class $SettingsTable extends Settings
         DriftSqlType.bool,
         data['${effectivePrefix}dark_mode'],
       )!,
+      setupDone: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}setup_done'],
+      )!,
       solidCards: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}solid_cards'],
@@ -687,6 +713,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int id;
   final bool darkMode;
 
+  /// Whether the pages for new users were shown, or aren't needed.
+  final bool setupDone;
+
   /// Whether the cards are solid instead of glass. Null follows the device.
   final bool? solidCards;
   final bool useLbs;
@@ -715,6 +744,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   const SettingsRow({
     required this.id,
     required this.darkMode,
+    required this.setupDone,
     this.solidCards,
     required this.useLbs,
     this.weightGoalKg,
@@ -745,6 +775,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['dark_mode'] = Variable<bool>(darkMode);
+    map['setup_done'] = Variable<bool>(setupDone);
     if (!nullToAbsent || solidCards != null) {
       map['solid_cards'] = Variable<bool>(solidCards);
     }
@@ -810,6 +841,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsCompanion(
       id: Value(id),
       darkMode: Value(darkMode),
+      setupDone: Value(setupDone),
       solidCards: solidCards == null && nullToAbsent
           ? const Value.absent()
           : Value(solidCards),
@@ -879,6 +911,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsRow(
       id: serializer.fromJson<int>(json['id']),
       darkMode: serializer.fromJson<bool>(json['darkMode']),
+      setupDone: serializer.fromJson<bool>(json['setupDone']),
       solidCards: serializer.fromJson<bool?>(json['solidCards']),
       useLbs: serializer.fromJson<bool>(json['useLbs']),
       weightGoalKg: serializer.fromJson<double?>(json['weightGoalKg']),
@@ -917,6 +950,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'darkMode': serializer.toJson<bool>(darkMode),
+      'setupDone': serializer.toJson<bool>(setupDone),
       'solidCards': serializer.toJson<bool?>(solidCards),
       'useLbs': serializer.toJson<bool>(useLbs),
       'weightGoalKg': serializer.toJson<double?>(weightGoalKg),
@@ -949,6 +983,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   SettingsRow copyWith({
     int? id,
     bool? darkMode,
+    bool? setupDone,
     Value<bool?> solidCards = const Value.absent(),
     bool? useLbs,
     Value<double?> weightGoalKg = const Value.absent(),
@@ -976,6 +1011,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
+    setupDone: setupDone ?? this.setupDone,
     solidCards: solidCards.present ? solidCards.value : this.solidCards,
     useLbs: useLbs ?? this.useLbs,
     weightGoalKg: weightGoalKg.present ? weightGoalKg.value : this.weightGoalKg,
@@ -1019,6 +1055,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsRow(
       id: data.id.present ? data.id.value : this.id,
       darkMode: data.darkMode.present ? data.darkMode.value : this.darkMode,
+      setupDone: data.setupDone.present ? data.setupDone.value : this.setupDone,
       solidCards: data.solidCards.present
           ? data.solidCards.value
           : this.solidCards,
@@ -1085,6 +1122,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return (StringBuffer('SettingsRow(')
           ..write('id: $id, ')
           ..write('darkMode: $darkMode, ')
+          ..write('setupDone: $setupDone, ')
           ..write('solidCards: $solidCards, ')
           ..write('useLbs: $useLbs, ')
           ..write('weightGoalKg: $weightGoalKg, ')
@@ -1117,6 +1155,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   int get hashCode => Object.hashAll([
     id,
     darkMode,
+    setupDone,
     solidCards,
     useLbs,
     weightGoalKg,
@@ -1148,6 +1187,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       (other is SettingsRow &&
           other.id == this.id &&
           other.darkMode == this.darkMode &&
+          other.setupDone == this.setupDone &&
           other.solidCards == this.solidCards &&
           other.useLbs == this.useLbs &&
           other.weightGoalKg == this.weightGoalKg &&
@@ -1177,6 +1217,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> id;
   final Value<bool> darkMode;
+  final Value<bool> setupDone;
   final Value<bool?> solidCards;
   final Value<bool> useLbs;
   final Value<double?> weightGoalKg;
@@ -1204,6 +1245,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
+    this.setupDone = const Value.absent(),
     this.solidCards = const Value.absent(),
     this.useLbs = const Value.absent(),
     this.weightGoalKg = const Value.absent(),
@@ -1232,6 +1274,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   SettingsCompanion.insert({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
+    this.setupDone = const Value.absent(),
     this.solidCards = const Value.absent(),
     this.useLbs = const Value.absent(),
     this.weightGoalKg = const Value.absent(),
@@ -1260,6 +1303,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<bool>? darkMode,
+    Expression<bool>? setupDone,
     Expression<bool>? solidCards,
     Expression<bool>? useLbs,
     Expression<double>? weightGoalKg,
@@ -1288,6 +1332,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (darkMode != null) 'dark_mode': darkMode,
+      if (setupDone != null) 'setup_done': setupDone,
       if (solidCards != null) 'solid_cards': solidCards,
       if (useLbs != null) 'use_lbs': useLbs,
       if (weightGoalKg != null) 'weight_goal_kg': weightGoalKg,
@@ -1321,6 +1366,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   SettingsCompanion copyWith({
     Value<int>? id,
     Value<bool>? darkMode,
+    Value<bool>? setupDone,
     Value<bool?>? solidCards,
     Value<bool>? useLbs,
     Value<double?>? weightGoalKg,
@@ -1349,6 +1395,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     return SettingsCompanion(
       id: id ?? this.id,
       darkMode: darkMode ?? this.darkMode,
+      setupDone: setupDone ?? this.setupDone,
       solidCards: solidCards ?? this.solidCards,
       useLbs: useLbs ?? this.useLbs,
       weightGoalKg: weightGoalKg ?? this.weightGoalKg,
@@ -1386,6 +1433,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     }
     if (darkMode.present) {
       map['dark_mode'] = Variable<bool>(darkMode.value);
+    }
+    if (setupDone.present) {
+      map['setup_done'] = Variable<bool>(setupDone.value);
     }
     if (solidCards.present) {
       map['solid_cards'] = Variable<bool>(solidCards.value);
@@ -1471,6 +1521,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     return (StringBuffer('SettingsCompanion(')
           ..write('id: $id, ')
           ..write('darkMode: $darkMode, ')
+          ..write('setupDone: $setupDone, ')
           ..write('solidCards: $solidCards, ')
           ..write('useLbs: $useLbs, ')
           ..write('weightGoalKg: $weightGoalKg, ')
@@ -10760,6 +10811,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
     SettingsCompanion Function({
       Value<int> id,
       Value<bool> darkMode,
+      Value<bool> setupDone,
       Value<bool?> solidCards,
       Value<bool> useLbs,
       Value<double?> weightGoalKg,
@@ -10789,6 +10841,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
       Value<int> id,
       Value<bool> darkMode,
+      Value<bool> setupDone,
       Value<bool?> solidCards,
       Value<bool> useLbs,
       Value<double?> weightGoalKg,
@@ -10831,6 +10884,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<bool> get darkMode => $composableBuilder(
     column: $table.darkMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get setupDone => $composableBuilder(
+    column: $table.setupDone,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10974,6 +11032,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get setupDone => $composableBuilder(
+    column: $table.setupDone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get solidCards => $composableBuilder(
     column: $table.solidCards,
     builder: (column) => ColumnOrderings(column),
@@ -11109,6 +11172,9 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get darkMode =>
       $composableBuilder(column: $table.darkMode, builder: (column) => column);
+
+  GeneratedColumn<bool> get setupDone =>
+      $composableBuilder(column: $table.setupDone, builder: (column) => column);
 
   GeneratedColumn<bool> get solidCards => $composableBuilder(
     column: $table.solidCards,
@@ -11250,6 +11316,7 @@ class $$SettingsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<bool> darkMode = const Value.absent(),
+                Value<bool> setupDone = const Value.absent(),
                 Value<bool?> solidCards = const Value.absent(),
                 Value<bool> useLbs = const Value.absent(),
                 Value<double?> weightGoalKg = const Value.absent(),
@@ -11277,6 +11344,7 @@ class $$SettingsTableTableManager
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
+                setupDone: setupDone,
                 solidCards: solidCards,
                 useLbs: useLbs,
                 weightGoalKg: weightGoalKg,
@@ -11306,6 +11374,7 @@ class $$SettingsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<bool> darkMode = const Value.absent(),
+                Value<bool> setupDone = const Value.absent(),
                 Value<bool?> solidCards = const Value.absent(),
                 Value<bool> useLbs = const Value.absent(),
                 Value<double?> weightGoalKg = const Value.absent(),
@@ -11333,6 +11402,7 @@ class $$SettingsTableTableManager
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
+                setupDone: setupDone,
                 solidCards: solidCards,
                 useLbs: useLbs,
                 weightGoalKg: weightGoalKg,

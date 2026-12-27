@@ -29,7 +29,10 @@ import 'package:jim_bro/widgets/workout_calendar.dart';
 const double _editorWidth = 440;
 
 class WorkoutsPage extends StatefulWidget {
-  const WorkoutsPage({super.key});
+  /// Whether to start with a new workout.
+  final bool create;
+
+  const WorkoutsPage({super.key, this.create = false});
 
   @override
   WorkoutsPageState createState() => WorkoutsPageState();
@@ -52,7 +55,9 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   @override
   void initState() {
     super.initState();
-    _loadAll();
+    _loadAll().then((_) {
+      if (widget.create && mounted) _showCreateWorkoutDialog();
+    });
   }
 
   Future<void> _loadAll() async {

@@ -60,6 +60,11 @@ class PlanCard extends StatelessWidget {
             ],
           ),
           if (plan.plan.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Your workout of the day shows up here.',
+              style: TextStyle(fontSize: 16, color: context.palette.ink2, height: 1.4),
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.edit_calendar, size: 18),

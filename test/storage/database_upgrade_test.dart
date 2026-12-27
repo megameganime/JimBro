@@ -155,6 +155,8 @@ void main() {
       expect(await StorageService.getRest('bench'), const Duration(minutes: 3));
       expect(await StorageService.getCustomExercises(), hasLength(version == 1 ? 0 : 1));
       expect(await StorageService.getAiFeatures(), isTrue);
+      expect(await StorageService.needsSetup(), isFalse);
+      expect(await StorageService.getSolidCards(), isNull);
       final reminders = await StorageService.getReminders();
       expect([reminders.weighIn, reminders.meals, reminders.burn], [version >= 3 ? 450 : null, version >= 4, version >= 4 ? 600 : null]);
       expect(await StorageService.getMealTimes(), version >= 4 ? const [MealTime(MealKind.dinner, 1200)] : MealTime.recommended);

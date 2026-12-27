@@ -23,6 +23,9 @@ enum WeightUnit {
   /// Smallest usual increase when adding weight to an exercise.
   final double step;
 
+  /// What people use in the country with this [code].
+  static WeightUnit usedIn(String? code) => const {'US', 'LR', 'MM'}.contains(code) ? lb : kg;
+
   WeightUnit get other => this == kg ? lb : kg;
 
   double fromKg(double kg) => kg * perKg;

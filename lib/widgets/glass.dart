@@ -95,12 +95,13 @@ class _BackdropPainter extends CustomPainter {
 }
 
 /// Frosted app bar.
-AppBar glassAppBar(BuildContext context, {required Widget title, List<Widget>? actions}) {
+AppBar glassAppBar(BuildContext context, {required Widget title, Widget? leading, List<Widget>? actions}) {
   final narrowWithBack = MediaQuery.sizeOf(context).width < 360 && (ModalRoute.of(context)?.canPop ?? false);
   return AppBar(
     // shrink a title that doesn't fit next to the buttons instead of cutting it off
     title: FittedBox(fit: BoxFit.scaleDown, child: title),
     titleSpacing: narrowWithBack ? 0 : null,
+    leading: leading,
     actions: actions,
     flexibleSpace: const GlassBar(edge: AxisDirection.down),
   );
