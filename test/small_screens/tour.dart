@@ -50,6 +50,9 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
     await StorageService.upsertDatedWeight(WeightEntry(daysAgo(days), 118.4 + days / 5));
     await StorageService.saveCalories(CalorieEntry(daysAgo(days), 1800 + days * 40));
   }
+  for (var days = 30; days < 900; days += 5) {
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(days), 124.4 - days / 100 + days % 4));
+  }
   await StorageService.saveWeightGoal(65);
   await StorageService.saveCalorieGoal(2350);
   await StorageService.saveReminders(const ReminderSettings(weighIn: 22 * 60 + 30, meals: true, burn: 22 * 60));
@@ -233,6 +236,10 @@ class _Tour {
     await cancel();
     await step('home-eaten', () => scrollTo(find.text('Calories eaten')));
     await step('home-weight', () => scrollTo(find.byTooltip('Log weight or change goal')));
+    await step('home-weight-range', () async {
+      await scrollTo(find.text('All'));
+      await press(find.text('All'));
+    });
     await step('home-reminder', () => press(find.byTooltip('Weigh-in reminder')));
     await press(find.text('Done'));
     await step('home-meals', () => press(find.byTooltip('Meal reminders')));

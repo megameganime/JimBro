@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 import 'package:jim_bro/local_storage/storage_service.dart';
@@ -8,6 +7,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
+import 'package:jim_bro/widgets/weight_trend_chart.dart';
 
 class WeightEditPage extends StatefulWidget {
   const WeightEditPage({super.key});
@@ -21,10 +21,6 @@ class _WeightEditPageState extends State<WeightEditPage> {
   bool _loading = true;
   WeightUnit _unit = WeightUnit.kg;
 
-  // range selection (indices into _entries)
-  int _viewStart = 0;
-  int _viewEnd = 0;
-
   // selected entry for dropdown editing (-1 = none)
   int _selectedIndex = -1;
 
@@ -35,15 +31,12 @@ class _WeightEditPageState extends State<WeightEditPage> {
   }
 
   Future<void> _loadAll() async {
-    setState(() => _loading = true);
     _unit = await StorageService.getUnit();
     final list = await StorageService.getWeights();
     if (!mounted) return;
 
     setState(() {
       _entries = list;
-      _viewStart = 0;
-      _viewEnd = (_entries.isEmpty ? 0 : _entries.length - 1);
       _selectedIndex = (_entries.isEmpty ? -1 : (_entries.length - 1));
       _loading = false;
     });
@@ -155,37 +148,6 @@ class _WeightEditPageState extends State<WeightEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    // clamp view indices to valid range
-    if (_entries.isNotEmpty) {
-      _viewStart = _viewStart.clamp(0, _entries.length - 1);
-      _viewEnd = _viewEnd.clamp(0, _entries.length - 1);
-      if (_viewEnd < _viewStart) _viewEnd = _viewStart;
-    } else {
-      _viewStart = 0;
-      _viewEnd = 0;
-      _selectedIndex = -1;
-    }
-
-    // Build visible slice according to the RangeSlider selection.
-    final visibleEntries = (_entries.isEmpty)
-        ? <WeightEntry>[]
-        : _entries.sublist(_viewStart, _viewEnd + 1); // inclusive
-
-    // Spots for the chart must be contiguous for the visible range to avoid
-    // drawing lines outside the viewport. We remap x -> 0..n-1 for visible entries.
-    final visibleSpots = List<FlSpot>.generate(visibleEntries.length, (i) {
-      return FlSpot(i.toDouble(), _unit.fromKg(visibleEntries[i].weight));
-    });
-
-    // Compute Y bounds from visible data (fall back to small defaults)
-    final yValues = visibleSpots.map((s) => s.y).toList();
-    final minY = yValues.isNotEmpty ? yValues.reduce((a, b) => a < b ? a : b) - 1.0 : 0.0;
-    final maxY = yValues.isNotEmpty ? yValues.reduce((a, b) => a > b ? a : b) + 1.0 : 10.0;
-    final xCount = visibleSpots.length;
-    final yRange = maxY - minY;
-    final yInterval = yRange > 0 ? yRange / 4.0 : 1.0;
-    final labelStep = chartLabelStep(context, xCount);
-
     return GlassScaffold(
       appBar: glassAppBar(
         context,
@@ -210,121 +172,13 @@ class _WeightEditPageState extends State<WeightEditPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Chart
-                          SizedBox(
-                            height: chartHeight(context, 300),
-                            child: LineChart(
-                              LineChartData(
-                                // use remapped visibleSpots coordinates so lines only connect visible points
-                                minX: 0.0,
-                                maxX: (xCount > 0) ? (xCount - 1).toDouble() : 0.0,
-                                minY: minY,
-                                maxY: maxY,
-                                gridData: chartGrid(context, interval: yInterval),
-                                borderData: FlBorderData(show: false),
-                                titlesData: FlTitlesData(
-                                  // show LEFT axis numbers (using the same styling/interval previously on the right)
-                                  leftTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      interval: yInterval,
-                                      minIncluded: false,
-                                      maxIncluded: false,
-                                      getTitlesWidget: (value, meta) => ChartLabel(Formats.decimal(value)),
-                                      reservedSize: 44,
-                                    ),
-                                  ),
-                                  topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                  // remove right axis numbers
-                                  rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                                  bottomTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      interval: 1,
-                                      getTitlesWidget: (value, meta) {
-                                        final rounded = value.round();
-                                        if (rounded < 0 || rounded >= visibleEntries.length || rounded % labelStep != 0) return const SizedBox.shrink();
-                                        final originalIdx = _viewStart + rounded;
-                                        final d = _entries[originalIdx].date;
-                                        return SideTitleWidget(
-                                          meta: meta,
-                                          child: ChartLabel(Formats.shortDate(d)),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                lineBarsData: [
-                                  // use only visible spots remapped to 0..n-1 so the line does not
-                                  // connect across hidden data
-                                  gradientChartLine(context, visibleSpots),
-                                ],
-                                lineTouchData: LineTouchData(
-                                  // only trigger edit on explicit tap (click), not on hover/pan
-                                  touchCallback: (event, response) {
-                                    final spot = response?.lineBarSpots?.first;
-                                    // require a tap-up event to open edit dialog
-                                    if (spot != null && event is FlTapUpEvent) {
-                                      // map remapped x back to original index
-                                      final remappedIdx = spot.x.toInt();
-                                      final originalIdx = _viewStart + remappedIdx;
-                                      if (originalIdx >= 0 && originalIdx < _entries.length) _showEditDialog(index: originalIdx);
-                                    }
-                                  },
-                                  handleBuiltInTouches: true,
-                                  touchTooltipData: LineTouchTooltipData(
-                                    getTooltipItems: (touched) => touched.map((t) {
-                                      // t.x is remapped index; convert to original
-                                      final remapped = t.x.round();
-                                      final original = _viewStart + remapped;
-                                      if (original < 0 || original >= _entries.length) return null;
-                                      final e = _entries[original];
-                                      return LineTooltipItem(
-                                        '${Formats.shortDate(e.date)}\n${_unit.formatKg(e.weight)}',
-                                        const TextStyle(color: Colors.white),
-                                      );
-                                    }).whereType<LineTooltipItem>().toList(),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          WeightTrendChart(
+                            entries: _entries,
+                            unit: _unit,
+                            height: 300,
+                            onTap: (entry) => _showEditDialog(index: _entries.indexWhere((other) => other.date == entry.date)),
                           ),
-
-                          const SizedBox(height: 12),
-
-                          // Range selector
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Row(
-                              children: [
-                                const Text('Range:'),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: RangeSlider(
-                                    values: RangeValues(_viewStart.toDouble(), _viewEnd.toDouble()),
-                                    min: 0,
-                                    max: (_entries.length - 1).toDouble(),
-                                    // divisions null when there's only one point -> prevents errors
-                                    divisions: (_entries.length - 1) > 0 ? (_entries.length - 1) : null,
-                                    labels: RangeLabels(
-                                      Formats.shortDate(_entries[_viewStart].date),
-                                      Formats.shortDate(_entries[_viewEnd].date),
-                                    ),
-                                    onChanged: (r) {
-                                      setState(() {
-                                        _viewStart = r.start.round().clamp(0, _entries.length - 1);
-                                        _viewEnd = r.end.round().clamp(0, _entries.length - 1);
-                                        if (_viewEnd < _viewStart) _viewEnd = _viewStart;
-                                      });
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 16),
 
                           // Dropdown to pick a single date to edit (simpler than listing all)
                           if (_entries.isNotEmpty) ...[
@@ -384,8 +238,6 @@ class _WeightEditPageState extends State<WeightEditPage> {
                                             // after _deleteEntry -> _loadAll() ran, so _entries updated
                                             setState(() {
                                               _selectedIndex = (_entries.isEmpty ? -1 : sel.clamp(0, _entries.length - 1).toInt());
-                                              _viewStart = _viewStart.clamp(0, _entries.isEmpty ? 0 : _entries.length - 1);
-                                              _viewEnd = _viewEnd.clamp(0, _entries.isEmpty ? 0 : _entries.length - 1);
                                             });
                                           }
                                         }

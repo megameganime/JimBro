@@ -480,7 +480,7 @@ class _BarPainter extends CustomPainter {
 }
 
 /// Gradient line with a soft fill underneath, shared by all charts.
-LineChartBarData gradientChartLine(BuildContext context, List<FlSpot> spots) {
+LineChartBarData gradientChartLine(BuildContext context, List<FlSpot> spots, {bool showDots = true}) {
   final p = context.palette;
   return LineChartBarData(
     spots: spots,
@@ -490,6 +490,7 @@ LineChartBarData gradientChartLine(BuildContext context, List<FlSpot> spots) {
     barWidth: 4,
     isStrokeCapRound: true,
     dotData: FlDotData(
+      show: showDots,
       getDotPainter: (spot, percent, bar, index) =>
           FlDotCirclePainter(radius: 4.5, color: p.surface, strokeWidth: 3, strokeColor: const Color(0xFF2F8CFF)),
     ),

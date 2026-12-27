@@ -499,22 +499,6 @@ class StorageService {
     return rows.map(_toWeightEntry).toList();
   }
 
-  /// The 7 most recent logged weights, oldest first.
-  static Future<List<WeightEntry>> getWeeklyWeight() async {
-    final query = _db.select(_db.weights)
-      ..orderBy([(w) => OrderingTerm.desc(w.day)])
-      ..limit(7);
-    return (await query.get()).reversed.map(_toWeightEntry).toList();
-  }
-
-  /// Oldest logged weight in kg, the starting point for progress towards the goal.
-  static Future<double?> getStartWeight() async {
-    final query = _db.select(_db.weights)
-      ..orderBy([(w) => OrderingTerm.asc(w.day)])
-      ..limit(1);
-    return (await query.getSingleOrNull())?.weightKg;
-  }
-
   static WeightEntry _toWeightEntry(WeightRow row) => WeightEntry(DateTime.parse(row.day), row.weightKg);
 
   // ----- Workout templates -----

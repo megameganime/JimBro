@@ -278,7 +278,7 @@ class HomePageState extends State<HomePage> with RouteAware {
           ),
         HomeCard.eaten => CaloriesChart(plan: plan, reminders: _reminders, onChanged: _load),
         // pass the GlobalKey so we can call refresh() from didPopNext
-        HomeCard.weight => WeightChart(key: _weightChartKey, reminders: _reminders, onChanged: _load),
+        HomeCard.weight => WeightChart(key: _weightChartKey, analysis: plan.analysis, reminders: _reminders, onChanged: _load),
         HomeCard.plan => PlanCard(plan: _planOfTheDay!, library: _library, reminders: _reminders, onChanged: _load),
         HomeCard.recommendation => _buildRecommendations(),
       };

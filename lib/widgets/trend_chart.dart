@@ -31,7 +31,6 @@ class TrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     if (points.isEmpty) return const EmptyChart();
     final goal = this.goal;
     final values = [for (final point in points) point.value, ?goal];
@@ -46,18 +45,7 @@ class TrendChart extends StatelessWidget {
           extraLinesData: ExtraLinesData(
             horizontalLines: [
               if (goal != null)
-                HorizontalLine(
-                  y: goal,
-                  color: p.green,
-                  strokeWidth: 2,
-                  dashArray: [8, 4],
-                  label: HorizontalLineLabel(
-                    show: true,
-                    alignment: Alignment.topRight,
-                    style: TextStyle(color: p.green, fontSize: 12, fontWeight: FontWeight.w600),
-                    labelResolver: (_) => format(goal),
-                  ),
-                ),
+                goalLine(context, goal, format),
             ],
           ),
           gridData: chartGrid(context),
@@ -107,6 +95,23 @@ class TrendChart extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The dashed line for a [goal] in a chart.
+HorizontalLine goalLine(BuildContext context, double goal, String Function(double value) format) {
+  final p = context.palette;
+  return HorizontalLine(
+    y: goal,
+    color: p.green,
+    strokeWidth: 2,
+    dashArray: [8, 4],
+    label: HorizontalLineLabel(
+      show: true,
+      alignment: Alignment.topRight,
+      style: TextStyle(color: p.green, fontSize: 12, fontWeight: FontWeight.w600),
+      labelResolver: (_) => format(goal),
+    ),
+  );
 }
 
 /// Title of a card with a [TrendChart], with a button to log a value and one for the goal.

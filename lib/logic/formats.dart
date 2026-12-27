@@ -42,6 +42,9 @@ abstract final class Formats {
   /// Such as 12/27 or 27.12.
   static String shortDate(DateTime day) => DateFormat.Md(_locale).format(day);
 
+  /// Such as 12/2026 or 12.2026.
+  static String month(DateTime day) => DateFormat.yM(_locale).format(day);
+
   /// Such as 72.5 or 72,5.
   static String decimal(double value, [int digits = 1]) {
     final text = value.toStringAsFixed(digits);

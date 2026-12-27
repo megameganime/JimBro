@@ -1,6 +1,9 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/formats.dart';
+import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -13,6 +16,27 @@ void main() {
   setUpAll(loadFonts);
   setUp(useEmptyApp);
 
+  testWidgets('the weight card says how fast it goes', (tester) async {
+    for (var days = 28; days >= 0; days -= 7) {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(days), 80 + days / 14));
+    }
+    await StorageService.saveWeightGoal(75);
+    await StorageService.saveProfile(BodyProfile(birthDate: DateTime(1990), gender: Gender.male, heightCm: 180));
+    await startApp(tester);
+    expect(find.text('-0.5 kg per week'), findsOneWidget);
+    LineChartData chart() => tester.widget<LineChart>(find.byType(LineChart).first).data;
+    expect(chart().extraLinesData.horizontalLines, isEmpty, reason: 'it would press the trend flat');
+    await StorageService.saveWeightGoal(78);
+    await tester.pumpWidget(const SizedBox());
+    await startApp(tester);
+    expect(chart().extraLinesData.horizontalLines.single.y, 78);
+    await StorageService.saveWeightGoal(75);
+    await tester.pumpWidget(const SizedBox());
+    await startApp(tester);
+    final inTenWeeks = DateTime(daysAgo(0).year, daysAgo(0).month, daysAgo(0).day + 70);
+    expect(find.text('75.0 kg around ${Formats.date(inTenWeeks)}'), findsOneWidget);
+  });
+
   testWidgets('a new user can enter a weight and a goal', (tester) async {
     await startApp(tester);
     expect(find.textContaining('Log exercises that have a target'), findsOneWidget);
@@ -24,7 +48,7 @@ void main() {
     await tap(tester, find.text('Save'));
     expect((await StorageService.getWeights()).single.weight, 80.5);
     expect(await StorageService.getWeightGoal(), 75);
-    expect(find.text('80.5'), findsOneWidget);
+    expect(find.text('80.5'), findsWidgets, reason: 'on the card, and next to the chart');
     expect(find.text('0% to goal'), findsOneWidget);
   });
 

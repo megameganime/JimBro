@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -9,6 +10,7 @@ import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reminder_tiles.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
+import 'package:jim_bro/widgets/weight_trend_chart.dart';
 
 // Weight entry model
 class WeightEntry {
@@ -20,12 +22,13 @@ class WeightEntry {
 
 // WeightChart widget
 class WeightChart extends StatefulWidget {
+  final BodyAnalysis analysis;
   final ReminderSettings reminders;
 
   /// Called after a weight, the goal or a setting was changed.
   final Future<void> Function() onChanged;
 
-  const WeightChart({super.key, required this.reminders, required this.onChanged});
+  const WeightChart({super.key, required this.analysis, required this.reminders, required this.onChanged});
 
   @override
   State<WeightChart> createState() => WeightChartState();
@@ -34,10 +37,9 @@ class WeightChart extends StatefulWidget {
 // State for WeightChart
 class WeightChartState extends State<WeightChart> {
   double? weightGoal; // in kg, null until one is set
-  double? _startWeight; // oldest logged weight in kg
   bool _loading = true;
   WeightUnit _unit = WeightUnit.kg; // display preference
-  List<WeightEntry> weightData = []; // the last 7 weights in kg
+  List<WeightEntry> weightData = []; // all weights in kg, oldest first
 
   @override
   void initState() {
@@ -48,23 +50,18 @@ class WeightChartState extends State<WeightChart> {
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
     final goal = await StorageService.getWeightGoal();
-    final weights = await StorageService.getWeeklyWeight();
-    final startWeight = await StorageService.getStartWeight();
+    final weights = await StorageService.getWeights();
     if (!mounted) return;
     setState(() {
       _unit = unit;
       weightGoal = goal;
       weightData = weights;
-      _startWeight = startWeight;
       _loading = false;
     });
   }
 
   // Public refresh to be called by parent route observer
-  Future<void> refresh() async {
-    setState(() => _loading = true);
-    await _load();
-  }
+  Future<void> refresh() => _load();
 
   Future<void> _setUnit(WeightUnit unit) async {
     await StorageService.setUnit(unit);
@@ -94,22 +91,42 @@ class WeightChartState extends State<WeightChart> {
           ),
           if (weightData.isNotEmpty) _buildProgress(),
           const SizedBox(height: 20),
-          TrendChart(
-            points: [for (final entry in weightData) (date: entry.date, value: _unit.fromKg(entry.weight))],
-            goal: goal == null ? null : _unit.fromKg(goal),
-            margin: 1,
-            axisDecimals: 1,
-            format: _unit.format,
-          ),
+          WeightTrendChart(entries: weightData, unit: _unit, goal: goal),
+          ..._buildPace(),
         ],
       ),
     );
   }
 
+  /// The same numbers as on the stats page.
+  List<Widget> _buildPace() {
+    final trend = widget.analysis.weeklyTrendKg, weeks = widget.analysis.weeksToGoalAtTrend, goal = widget.analysis.goalKg;
+    if (trend == null) return const [];
+    final style = TextStyle(color: context.palette.ink2, fontSize: 13), now = widget.analysis.now;
+    return [
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [
+            Text('${trend < 0 ? '-' : '+'}${_unit.formatKg(trend.abs())} per week', style: style),
+            if (weeks != null && goal != null)
+              Text(
+                '${_unit.formatKg(goal)} around ${Formats.date(DateTime(now.year, now.month, now.day + (weeks * 7).round()))}',
+                style: style,
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   // Current weight and how much of the way from the first logged weight to the goal is done
   Widget _buildProgress() {
     final current = weightData.last.weight;
-    final start = _startWeight ?? current;
+    final start = weightData.first.weight;
     final goal = weightGoal;
     final distance = (goal ?? start) - start;
     final progress = distance == 0 ? 1.0 : ((current - start) / distance).clamp(0.0, 1.0);
@@ -231,7 +248,7 @@ class WeightChartState extends State<WeightChart> {
               ],
               SuggestField(
                 controller: weightController,
-                options: {for (final entry in weightData.reversed) Formats.decimal(_unit.fromKg(entry.weight))},
+                options: {for (final entry in weightData.reversed.take(7)) Formats.decimal(_unit.fromKg(entry.weight))},
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(labelText: 'Current Weight (${_unit.label})', errorText: weightError),
               ),

@@ -51,7 +51,7 @@ void main() {
     await StorageService.upsertDatedWeight(WeightEntry(daysAgo(3), 82));
     await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 79));
     expect((await StorageService.getWeights()).map((entry) => entry.weight), [82, 79]);
-    expect(await StorageService.getStartWeight(), 82);
+    expect((await StorageService.getWeights()).first.weight, 82);
     await StorageService.deleteDatedWeight(daysAgo(3));
     expect((await StorageService.getWeights()).single.weight, 79);
   });
