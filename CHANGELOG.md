@@ -2,6 +2,21 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.1.2
+
+### ✨ New Features
+- See how many calories you burned so far today on the home page, updated with every set you log
+- Set a goal for the calories you want to burn in a day or a week
+- Put the cards of the home page in the order you like (Change order, below the last card)
+- Change units, reminders, other apps, logged weights and the theme right on the home page
+
+### ⚙️ Changes
+- The home page starts with the calories you burned, followed by what you ate and your weight
+- The panel with the calories you ate no longer includes what you burned
+
+### 🧩 Fixes
+- Fixed editing a workout after its template was deleted
+
 ## 1.1.1
 
 ### ✨ New Features
