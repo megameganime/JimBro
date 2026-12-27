@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/local_storage/legacy_import.dart';
-import 'package:jim_bro/models/exercise_info.dart' show Equipment;
+import 'package:jim_bro/models/exercise_info.dart' show Equipment, ExerciseKind;
 import 'package:jim_bro/models/workout_models.dart' show SetKind;
 import 'package:path_provider/path_provider.dart';
 
@@ -131,6 +131,7 @@ class CustomExercises extends Table {
   TextColumn get description => text().withDefault(const Constant(''))();
   TextColumn get videoUrl => text().nullable()();
   TextColumn get equipment => textEnum<Equipment>().nullable()();
+  TextColumn get kind => textEnum<ExerciseKind>().withDefault(const Constant('weight'))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -161,6 +162,8 @@ class Workouts extends Table {
   IntColumn get trainedSeconds => integer().nullable()();
   DateTimeColumn get lastSetAt => dateTime().nullable()();
   TextColumn get note => text().nullable()();
+  // of the user at that time
+  RealColumn get bodyWeightKg => real().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -417,7 +420,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
             await m.addColumn(settings, settings.platesLb);
-            if (from >= 2) await m.addColumn(customExercises, customExercises.equipment);
+            if (from >= 2) {
+              await m.addColumn(customExercises, customExercises.equipment);
+              await m.addColumn(customExercises, customExercises.kind);
+            }
+            await m.addColumn(workouts, workouts.bodyWeightKg);
             await m.addColumn(workouts, workouts.note);
             await m.addColumn(workoutExercises, workoutExercises.note);
             await m.addColumn(workoutExercises, workoutExercises.superset);

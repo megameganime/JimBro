@@ -1,3 +1,23 @@
+import 'dart:math';
+
+/// What is logged for a set of an exercise.
+enum ExerciseKind {
+  weight('Weight and reps'),
+
+  /// The weight is what was added to the body.
+  bodyWeight('Body weight'),
+
+  /// The weight is what a machine or band took off.
+  assisted('Body weight with help'),
+  time('Time');
+
+  const ExerciseKind(this.label);
+
+  final String label;
+
+  bool get movesBody => this == bodyWeight || this == assisted;
+}
+
 /// What is needed to do an exercise.
 enum Equipment {
   barbell('Barbell'),
@@ -25,6 +45,11 @@ class ExerciseInfo {
 
   /// Null when the user didn't say it for their own exercise.
   final Equipment? equipment;
+  final ExerciseKind kind;
+
+  /// Which part of the body weight is moved, roughly. All of it in a pull-up, only the legs in a
+  /// leg raise.
+  final double bodyWeightShare;
   final String description;
   final String? videoUrl;
   final bool isCustom;
@@ -35,8 +60,18 @@ class ExerciseInfo {
     required this.muscle,
     this.area,
     this.equipment,
+    this.kind = ExerciseKind.weight,
+    this.bodyWeightShare = 1,
     this.description = '',
     this.videoUrl,
     this.isCustom = false,
   });
+
+  /// What was really moved in a set with [weight] by someone of [bodyWeight], both in the same unit.
+  /// Without a body weight, only what was added counts.
+  double loadOf(double weight, double? bodyWeight) => switch (kind) {
+        ExerciseKind.weight || ExerciseKind.time => weight,
+        ExerciseKind.bodyWeight => (bodyWeight ?? 0) * bodyWeightShare + weight,
+        ExerciseKind.assisted => bodyWeight == null ? 0 : max(0, bodyWeight * bodyWeightShare - weight),
+      };
 }

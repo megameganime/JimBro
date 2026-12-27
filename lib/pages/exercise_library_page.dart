@@ -392,6 +392,7 @@ class _ExerciseFormState extends State<_ExerciseForm> {
   late final _description = TextEditingController(text: widget.existing?.description);
   late final _video = TextEditingController(text: widget.existing?.videoUrl);
   late Equipment? _equipment = widget.existing?.equipment;
+  late ExerciseKind _kind = widget.existing?.kind ?? ExerciseKind.weight;
   String? _nameError, _muscleError, _videoError;
   List<String> _usedNames = [];
 
@@ -450,6 +451,7 @@ class _ExerciseFormState extends State<_ExerciseForm> {
       description: _description.text.trim(),
       videoUrl: videoUrl,
       equipment: _equipment,
+      kind: _kind,
       isCustom: true,
     );
     await StorageService.saveCustomExercise(exercise);
@@ -497,6 +499,16 @@ class _ExerciseFormState extends State<_ExerciseForm> {
             ],
           ),
           const SizedBox(height: 14),
+          DropdownButtonFormField<ExerciseKind>(
+            isExpanded: true,
+            initialValue: _kind,
+            decoration: const InputDecoration(labelText: 'What to log'),
+            items: [
+              for (final kind in ExerciseKind.values) DropdownMenuItem(value: kind, child: Text(kind.label)),
+            ],
+            onChanged: (kind) => _kind = kind!,
+          ),
+          const SizedBox(height: 10),
           DropdownButtonFormField<Equipment?>(
             isExpanded: true,
             initialValue: _equipment,

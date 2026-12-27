@@ -36,6 +36,9 @@ class ExerciseLibrary {
 
   ExerciseInfo? find(String name) => _byName[_key(name)];
 
+  /// What is logged for the exercise called [name], which doesn't have to be in the library.
+  ExerciseKind kindOf(String name) => find(name)?.kind ?? ExerciseKind.weight;
+
   /// Exercises that can take the place of [exercise] in a workout, first those the user has the
   /// equipment for.
   List<ExerciseInfo> alternativesFor(ExerciseInfo exercise) {

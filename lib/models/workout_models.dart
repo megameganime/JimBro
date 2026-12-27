@@ -99,6 +99,9 @@ class WorkoutInstance {
   /// Anything worth knowing about the whole workout, such as 'slept badly'.
   final String? note;
 
+  /// What the user weighed at that time, always in kilograms. Null when they never logged it.
+  final double? bodyWeightKg;
+
   WorkoutInstance({
     required this.id,
     this.templateId,
@@ -109,6 +112,7 @@ class WorkoutInstance {
     this.finished = false,
     this.trainedSeconds,
     this.lastSetAt,
+    this.bodyWeightKg,
     String? note,
   })  : createdAt = createdAt ?? DateTime.now(),
         note = textOrNull(note);
@@ -142,6 +146,7 @@ class WorkoutInstance {
         finished: finished ?? this.finished,
         trainedSeconds: trainedSeconds ?? this.trainedSeconds,
         lastSetAt: lastSetAt ?? this.lastSetAt,
+        bodyWeightKg: bodyWeightKg,
         note: note ?? this.note,
       );
 
@@ -213,6 +218,9 @@ class Exercise {
   /// Whether it's done in turns with the next exercise of the workout. Means nothing for the last one.
   final bool superset;
 
+  /// The [WorkoutInstance.bodyWeightKg] of its workout, when it was loaded.
+  final double? bodyWeightKg;
+
   Exercise({
     required this.id,
     required this.name,
@@ -220,6 +228,7 @@ class Exercise {
     DateTime? createdAt,
     this.target,
     this.superset = false,
+    this.bodyWeightKg,
     String? note,
   })  : createdAt = createdAt ?? DateTime.now(),
         note = textOrNull(note);
@@ -232,6 +241,7 @@ class Exercise {
         createdAt: createdAt,
         target: target,
         superset: superset ?? this.superset,
+        bodyWeightKg: bodyWeightKg,
         note: note ?? this.note,
       );
 

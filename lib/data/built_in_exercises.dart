@@ -208,6 +208,7 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Back',
     area: 'Lats',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
     description:
         'Hang from a bar with your hands wider than your shoulders and pull your chest towards it. Use a band or assisted machine if you can\'t reach the reps yet.',
     videoUrl: 'https://tinyurl.com/2dpd27uy',
@@ -248,6 +249,7 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Back',
     area: 'Lats',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
     description:
         'A pull-up on parallel handles, which many people find easier on the shoulders and elbows. Start each rep from a full hang.',
     videoUrl: 'https://tinyurl.com/2bvyswqq',
@@ -278,6 +280,7 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Back',
     area: 'Lats',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
     description:
         'Pull yourself up from a dead hang until your chin passes the bar. Lower yourself with control instead of dropping.',
     videoUrl: 'https://tinyurl.com/25594tgn',
@@ -638,6 +641,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Triceps',
     area: 'Triceps',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.65,
     description:
         'Put your hands on a bench behind you and lower your body by bending your elbows. Stay close to the bench and stop if your shoulders hurt.',
     videoUrl: 'https://tinyurl.com/25zws3u7',
@@ -688,6 +693,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Hamstrings',
     area: 'Hamstrings',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.65,
     description:
         'Kneel with your ankles fixed and lower your body forwards as slowly as you can. Catch yourself with your hands and push back up if needed.',
     videoUrl: 'https://tinyurl.com/27q6et9x',
@@ -728,6 +735,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Glutes',
     area: 'Glutes and hamstrings',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.5,
     description:
         'Fold over the pad and raise your body by driving your hips into it. Stop when you are in a straight line and don\'t overarch.',
     videoUrl: 'https://tinyurl.com/23ant7c7',
@@ -738,6 +747,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Hamstrings',
     area: 'Hamstrings and glutes',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.6,
     description:
         'Lower your body forwards on the machine and pull yourself back up by bending your knees. Keep your hips extended throughout.',
     videoUrl: 'https://tinyurl.com/2abov6kl',
@@ -828,6 +839,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Quads',
     area: 'Quads and glutes',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.85,
     description:
         'Lunge forward step by step, lowering your back knee close to the floor. Add weight once your balance is steady.',
     videoUrl: 'https://tinyurl.com/ymju8ka3',
@@ -888,6 +901,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Quads',
     area: 'Quads',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.6,
     description:
         'Kneel upright and lean back with a straight line from knees to shoulders, then come up again. Only go as far as you can control.',
     videoUrl: 'https://tinyurl.com/25yrw2tr',
@@ -898,6 +913,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Quads',
     area: 'Quads',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.75,
     description:
         'Lean back as your knees travel forwards, keeping your hips extended. Hold on to something for balance.',
     videoUrl: 'https://tinyurl.com/253xsuk5',
@@ -928,6 +945,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Inner thighs',
     area: 'Adductors',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.5,
     description:
         'A side plank with the top leg on a bench, lifting your hips with the inner thigh. Bend the knee on the bench to make it easier.',
     videoUrl: 'https://tinyurl.com/2bytt4mr',
@@ -1028,6 +1047,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Abs',
     area: 'Lower abs',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.35,
     description:
         'Support yourself on your forearms and raise your legs in front of you. Tilt your hips up at the top and don\'t swing.',
     videoUrl: 'https://tinyurl.com/23hj7rzw',
@@ -1038,6 +1059,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Abs',
     area: 'Lower abs',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.35,
     description:
         'Hang from a bar and lift your legs by curling your hips up. Bend your knees to make it easier.',
     videoUrl: 'https://tinyurl.com/29ugzdkh',
@@ -1048,6 +1071,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Abs',
     area: 'Lower abs',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.5,
     description:
         'Lie on your back, hold on behind your head and raise your legs and hips towards the ceiling. Lower them slowly.',
     videoUrl: 'https://tinyurl.com/24jdmf6c',
@@ -1058,6 +1083,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Abs',
     area: 'Core',
     equipment: Equipment.other,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.5,
     description:
         'Kneel and roll the wheel forwards while keeping your body braced, then pull it back. Shorten the distance if your lower back sags.',
     videoUrl: 'https://tinyurl.com/2b3v2mz4',
@@ -1068,6 +1095,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Abs',
     area: 'Core',
     equipment: Equipment.other,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.4,
     description:
         'A rollout with your forearms on a large ball, which is gentler than the wheel. Keep your ribs down and your hips in line.',
     videoUrl: 'https://tinyurl.com/227cukg4',
@@ -1078,6 +1107,7 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Abs',
     area: 'Core',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.time,
     description:
         'A plank with your elbows further forwards than usual, which makes it much harder. Log the time you hold it in seconds.',
     videoUrl: 'https://tinyurl.com/2dmgzwtp',
@@ -1088,6 +1118,7 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Warm-up',
     area: 'Whole body',
     equipment: Equipment.other,
+    kind: ExerciseKind.time,
     description:
         'A few easy minutes on a treadmill, bike, stair climber or elliptical to raise your temperature before training.',
   ),
@@ -1097,6 +1128,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Warm-up',
     area: 'Shoulders and chest',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.1,
     description:
         'Swing your arms across your body and open them wide again. Start small and make the movement bigger as you warm up.',
     videoUrl: 'https://tinyurl.com/2ygna3rb',
@@ -1107,6 +1140,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Warm-up',
     area: 'Shoulders',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.1,
     description:
         'Draw circles with straight arms, first small and then larger. Do both directions.',
     videoUrl: 'https://tinyurl.com/26knpyxg',
@@ -1127,6 +1162,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Warm-up',
     area: 'Hips',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.15,
     description:
         'Hold on to something and swing one leg from side to side in front of you. Let it get looser with every swing.',
     videoUrl: 'https://tinyurl.com/262kyjbx',
@@ -1137,6 +1174,8 @@ const builtInExercises = <ExerciseInfo>[
     muscle: 'Warm-up',
     area: 'Hips and hamstrings',
     equipment: Equipment.bodyWeight,
+    kind: ExerciseKind.bodyWeight,
+    bodyWeightShare: 0.15,
     description:
         'Swing one leg forwards and backwards while standing tall. Keep your upper body still.',
     videoUrl: 'https://tinyurl.com/22osdqyt',

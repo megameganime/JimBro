@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/logic/exercise_history.dart';
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 
@@ -24,6 +25,25 @@ void main() {
     expect(Measure.volume.of([aSet(100, 8), aSet(50, 10)]), 1300);
     expect(Measure.volume.format(1300.4, WeightUnit.lb), '1300 lb');
     expect(Measure.time.format(60, WeightUnit.kg), '60s');
+  });
+
+  test('with the body as the weight, more weight or reps are records but less help too', () {
+    Measure? record(SetEntry set, List<SetEntry> history, ExerciseKind kind) => findNewRecord(set, history: history, kind: kind);
+    const body = ExerciseKind.bodyWeight, helped = ExerciseKind.assisted;
+    expect(record(aSet(0, 13), [aSet(0, 12)], body), Measure.reps);
+    expect(record(aSet(5, 6), [aSet(0, 12)], body), Measure.heaviest);
+    expect(record(aSet(0, 13), [aSet(0, 12), aSet(5, 14)], body), isNull, reason: 'did more with more weight');
+    expect(record(aSet(20, 8), [aSet(30, 8)], helped), Measure.heaviest);
+    expect(record(aSet(40, 12), [aSet(30, 8)], helped), Measure.reps);
+    expect(record(aSet(40, 8), [aSet(30, 8)], helped), isNull);
+    expect(record(aSet(0, 0, 70), [aSet(0, 0, 60)], ExerciseKind.time), Measure.time);
+  });
+
+  test('a session can be shown with what was really moved', () {
+    const pullUp = ExerciseInfo(id: 'p', name: 'Pull-Up', muscle: 'Back', kind: ExerciseKind.bodyWeight);
+    final session = ExerciseSession(workoutId: 'w', day: DateTime(2026), bodyWeight: 80, sets: [aSet(10, 6)]).withLoads(pullUp);
+    expect(Measure.forSets(session.sets, kind: pullUp.kind), [Measure.reps, Measure.oneRepMax]);
+    expect(Measure.oneRepMax.of(session.sets), 108);
   });
 
   test('a record belongs to the first day it was reached', () {

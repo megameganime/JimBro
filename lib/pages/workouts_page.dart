@@ -605,17 +605,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
     final comparison = _comparisons[inst.id];
     final lastByIndex = [
-      for (final ex in inst.exercises) findSets(ex.id, ex.name, comparison?.exercises ?? []),
+      for (final ex in inst.exercises) findExercise(ex.id, ex.name, comparison?.exercises ?? []),
     ];
-    // the same rule for everything that is compared
-    final countWarmUps = haveOldSets([
-      for (final exercise in inst.exercises.followedBy(comparison?.workout?.exercises ?? [])) ...exercise.sets,
-      for (final sets in lastByIndex) ...sets,
-    ]);
-    int scoreOf(List<SetEntry> sets) => scoreSets(sets, _unit, countWarmUps: countWarmUps);
-    final score = scoreWorkout(inst, _unit, countWarmUps: countWarmUps);
-    final previousScore =
-        comparison?.workout == null ? null : scoreWorkout(comparison!.workout!, _unit, countWarmUps: countWarmUps);
+    final previousWorkout = comparison?.workout;
+    final rule = ScoreRule(_unit, _library, [...inst.exercises, ...?previousWorkout?.exercises, ...lastByIndex.nonNulls]);
+    final score = rule.scoreOfWorkout(inst);
 
     return GlassCard(
       padding: EdgeInsets.zero,
@@ -632,7 +626,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             if (inst.note case final note?) NoteText(note, onTap: () => _editWorkoutNote(inst)),
             if (score > 0) ...[
               const SizedBox(height: 6),
-              ScoreBadge(score: score, previous: previousScore, inProgress: !inst.isFinished),
+              ScoreBadge(score: score, previous: previousWorkout == null ? null : rule.scoreOfWorkout(previousWorkout), inProgress: !inst.isFinished),
             ],
             if (previousTotal > 0) ...[
               const SizedBox(height: 10),
@@ -661,8 +655,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               final idx = i;
               final ex = inst.exercises[idx];
               final previousSets = previousByIndex[idx];
-              final lastSets = lastByIndex[idx];
-              final exerciseScore = scoreOf(ex.sets);
+              final last = lastByIndex[idx], kind = _library.kindOf(ex.name);
+              final exerciseScore = rule.scoreOf(ex);
               final tile = ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                 title: Row(
@@ -700,20 +694,20 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: ScoreBadge(
                           score: exerciseScore,
-                          previous: lastSets.isEmpty ? null : scoreOf(lastSets),
-                          inProgress: !inst.isFinished && ex.sets.length < lastSets.length,
+                          previous: last == null ? null : rule.scoreOf(last),
+                          inProgress: !inst.isFinished && ex.sets.length < (last?.sets.length ?? 0),
                         ),
                       ),
                     if (previousSets.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       GradientBar(value: ex.sets.length / previousSets.length, height: 5, semanticLabel: '${ex.name} sets'),
                       const SizedBox(height: 6),
-                      PreviousSets(previousSets, _unit, note: previousExercises[idx]?.note),
+                      PreviousSets(previousSets, _unit, note: previousExercises[idx]?.note, kind: kind),
                       const SizedBox(height: 6),
                     ],
                     for (final s in ex.sets)
                       Text(
-                        '- ${describeSet(s, _unit)}',
+                        '- ${describeSet(s, _unit, kind)}',
                         style: TextStyle(color: context.palette.ink, fontWeight: FontWeight.bold),
                       ),
                   ],

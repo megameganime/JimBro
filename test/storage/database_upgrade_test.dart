@@ -124,6 +124,9 @@ void main() {
       expect(workout.exercises.single.sets.single.weightKg, 82.5);
 
       // everything added since then works on the old data
+      expect(workout.bodyWeightKg, 81.3, reason: 'the last weight up to that day');
+      expect(older.first.bodyWeightKg, 82.4, reason: 'the first one after it');
+      if (version >= 2) expect((await StorageService.getCustomExercises()).single.kind, ExerciseKind.weight);
       expect([workout.note, workout.exercises.single.note, await StorageService.getPinnedNotes()], [null, null, isEmpty]);
       await StorageService.savePinnedNote('Bench', 'Seat on 4');
       expect((await StorageService.getExerciseLibrary()).owned, isEmpty);

@@ -3,6 +3,7 @@ import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -32,10 +33,20 @@ Exercise? findExercise(String exerciseId, String exerciseName, List<Exercise> ex
 List<SetEntry> findSets(String exerciseId, String exerciseName, List<Exercise> exercises) =>
     findExercise(exerciseId, exerciseName, exercises)?.sets ?? [];
 
-/// One line describing [set], whose weight is already in [unit].
-String describeSet(SetEntry set, WeightUnit unit) => [
-      '${set.reps} reps',
-      unit.format(set.weightKg),
+/// How the field for the weight is called.
+String weightLabel(ExerciseKind kind, WeightUnit unit) => switch (kind) {
+      ExerciseKind.bodyWeight => '+ ${unit.label}',
+      ExerciseKind.assisted => '− ${unit.label}',
+      _ => unit.label,
+    };
+
+/// One line describing [set] of an exercise of this [kind], whose weight is already in [unit].
+String describeSet(SetEntry set, WeightUnit unit, ExerciseKind kind) => [
+      if (kind != ExerciseKind.time || set.reps > 0) '${set.reps} reps',
+      if (kind == ExerciseKind.weight)
+        unit.format(set.weightKg)
+      else if (set.weightKg > 0)
+        '${kind == ExerciseKind.assisted ? '− ' : '+ '}${unit.format(set.weightKg)}',
       if (set.durationSeconds case final seconds?) '${seconds}s',
       if (set.kind case final kind? when kind != SetKind.working) kind.label,
       if (set.repsLeft case final left?) '${formatRepsLeft(left)} left',
@@ -57,8 +68,9 @@ class PreviousSets extends StatelessWidget {
   final List<SetEntry> sets;
   final String? note;
   final WeightUnit unit;
+  final ExerciseKind kind;
 
-  const PreviousSets(this.sets, this.unit, {super.key, this.note});
+  const PreviousSets(this.sets, this.unit, {super.key, this.note, required this.kind});
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +95,7 @@ class PreviousSets extends StatelessWidget {
             children: [
               for (final set in sets)
                 Text(
-                  describeSet(set, unit),
+                  describeSet(set, unit, kind),
                   style: TextStyle(color: p.ink2),
                 ),
               if (note case final note?) NoteText(note),
@@ -226,6 +238,7 @@ class ExerciseEditorState {
     required WeightUnit unit,
   }) {
     final previousSets = previous?.sets ?? const <SetEntry>[];
+    final kind = library.kindOf(nameController.text);
     final card = Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
@@ -297,7 +310,7 @@ class ExerciseEditorState {
             }),
             if (previousSets.isNotEmpty) ...[
               const SizedBox(height: 6),
-              PreviousSets(previousSets, unit, note: previous?.note),
+              PreviousSets(previousSets, unit, note: previous?.note, kind: kind),
               const SizedBox(height: 4),
             ],
             Column(
@@ -305,7 +318,7 @@ class ExerciseEditorState {
                 for (var i = 0; i < setEditors.length; i++)
                   (() {
                     final idx = i;
-                    return setEditors[idx].buildEditor(setState, number: idx + 1, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit, suggestions: [
+                    return setEditors[idx].buildEditor(setState, number: idx + 1, exerciseKind: kind, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit, suggestions: [
                       // the other sets of this workout, then the ones from last time
                       for (final (j, set) in setEditors.indexed)
                         if (j != idx) (reps: set.repsController.text, weight: set.weightController.text, seconds: set.durationController.text),
@@ -358,6 +371,7 @@ class SetEditorState {
   Widget buildEditor(
     void Function(void Function()) setState, {
     required int number,
+    required ExerciseKind exerciseKind,
     required VoidCallback onRemove,
     required WeightUnit unit,
     required List<({String reps, String weight, String seconds})> suggestions,
@@ -390,10 +404,12 @@ class SetEditorState {
           );
           final fields = Row(
             children: [
-              field(repsController, 'Reps', suggestions.map((set) => set.reps), flex: 5),
-              const SizedBox(width: 6),
-              field(weightController, unit.label, suggestions.map((set) => set.weight), flex: 6, decimal: true),
-              const SizedBox(width: 6),
+              if (exerciseKind != ExerciseKind.time) ...[
+                field(repsController, 'Reps', suggestions.map((set) => set.reps), flex: 5),
+                const SizedBox(width: 6),
+                field(weightController, weightLabel(exerciseKind, unit), suggestions.map((set) => set.weight), flex: 6, decimal: true),
+                const SizedBox(width: 6),
+              ],
               field(durationController, 'Sec', suggestions.map((set) => set.seconds), flex: 5),
             ],
           );

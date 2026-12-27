@@ -164,7 +164,7 @@ void main() {
     const target = '3 sets of 6–8 reps';
     Exercise bench(List<SetEntry> sets) => Exercise(id: 'bench', name: 'Bench', sets: sets, target: target);
     Future<List<Object>> suggested() async => [
-          for (final (:exercise, :set) in await StorageService.getSuggestions(await StorageService.getPlanOfTheDay()))
+          for (final (:exercise, kind: _, :set) in await StorageService.getSuggestions(await StorageService.getPlanOfTheDay()))
             [exercise, set.weightKg, set.reps],
         ];
 

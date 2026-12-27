@@ -647,6 +647,7 @@ class StorageService {
           description: row.description,
           videoUrl: row.videoUrl,
           equipment: row.equipment,
+          kind: row.kind,
           isCustom: true,
         ),
     ];
@@ -681,6 +682,7 @@ class StorageService {
             description: Value(exercise.description),
             videoUrl: Value(exercise.videoUrl),
             equipment: Value(exercise.equipment),
+            kind: Value(exercise.kind),
           ));
       });
 
@@ -893,22 +895,21 @@ class StorageService {
         OrderingTerm.asc(exercises.position),
         OrderingTerm.asc(_db.workoutSets.position),
       ]);
-    final unit = await getUnit(), sessions = <String, ExerciseSession>{};
+    final unit = await getUnit(), weightOn = await _getBodyWeights(_db), sessions = <String, ExerciseSession>{};
     for (final row in await query.get()) {
       final workout = row.readTable(_db.workouts), set = row.readTable(_db.workoutSets);
-      sessions
-          .putIfAbsent(
-            workout.id,
-            () => ExerciseSession(
-              workoutId: workout.id,
-              day: DateTime.parse(workout.day),
-              workoutName: workout.name,
-              note: row.readTable(exercises).note,
-              sets: [],
-            ),
-          )
-          .sets
-          .add(_toSet(set, weight: unit.fromKg(set.weightKg)));
+      if (!sessions.containsKey(workout.id)) {
+        final bodyWeight = workout.bodyWeightKg ?? weightOn(workout.day);
+        sessions[workout.id] = ExerciseSession(
+          workoutId: workout.id,
+          day: DateTime.parse(workout.day),
+          workoutName: workout.name,
+          note: row.readTable(exercises).note,
+          bodyWeight: bodyWeight == null ? null : unit.fromKg(bodyWeight),
+          sets: [],
+        );
+      }
+      sessions[workout.id]!.sets.add(_toSet(set, weight: unit.fromKg(set.weightKg)));
     }
     return sessions.values.toList();
   }
@@ -929,7 +930,7 @@ class StorageService {
   }
 
   /// What to try next in each exercise of the planned workout, or of the last one without a plan.
-  static Future<List<({String exercise, SetEntry set})>> getSuggestions(PlanOfTheDay plan) async {
+  static Future<List<({String exercise, ExerciseKind kind, SetEntry set})>> getSuggestions(PlanOfTheDay plan) async {
     final template = plan.template == null || plan.isDone ? plan.next?.template : plan.template;
     final List<(String, String?)> exercises;
     // so far it may only have warm-up sets
@@ -946,7 +947,7 @@ class StorageService {
       exercises = [for (final exercise in workout?.exercises ?? const <Exercise>[]) (exercise.name, exercise.target)];
       if (!(workout?.isFinished ?? true)) unfinished = workout;
     }
-    final unit = await getUnit();
+    final unit = await getUnit(), library = await getExerciseLibrary();
     return [
       for (final (name, target) in exercises)
         if (RepTarget.tryParse(target) case final target?)
@@ -958,10 +959,19 @@ class StorageService {
             ],
             unit: unit,
             step: await getWeightStep(name),
+            kind: library.kindOf(name),
           )
               case final set?)
-            (exercise: name, set: set),
+            (exercise: name, kind: library.kindOf(name), set: set),
     ];
+  }
+
+  /// Finds what the user weighed on a day in kg: the last weight up to then, or else the first one
+  /// after it.
+  static Future<double? Function(String day)> _getBodyWeights(AppDatabase db) async {
+    final weights = await (db.select(db.weights)..orderBy([(w) => OrderingTerm.asc(w.day)])).get();
+    return (day) =>
+        (weights.where((weight) => weight.day.compareTo(day) <= 0).lastOrNull ?? weights.firstOrNull)?.weightKg;
   }
 
   /// Writes [workout], with weights in kg, to [db]. Call inside a transaction.
@@ -976,6 +986,7 @@ class StorageService {
           trainedSeconds: Value(workout.trainedSeconds),
           lastSetAt: Value(workout.lastSetAt),
           note: Value(workout.note),
+          bodyWeightKg: Value(workout.bodyWeightKg ?? (await _getBodyWeights(db))(dayKey(workout.date))),
         ));
     // removes the old sets too
     await (db.delete(db.workoutExercises)..where((e) => e.workoutId.equals(workout.id))).go();
@@ -1013,6 +1024,9 @@ class StorageService {
       ..where(_db.workoutExercises.workoutId.isIn(rows.map((row) => row.id)))
       ..orderBy([OrderingTerm.asc(_db.workoutExercises.position), OrderingTerm.asc(_db.workoutSets.position)]);
 
+    // workouts from before it was saved with them
+    final weightOn = await _getBodyWeights(_db);
+    final bodyWeights = {for (final row in rows) row.id: row.bodyWeightKg ?? weightOn(row.day)};
     final exercises = <String, Map<int, Exercise>>{};
     for (final result in await query.get()) {
       final row = result.readTable(_db.workoutExercises);
@@ -1029,6 +1043,7 @@ class StorageService {
                     target: row.target,
                     note: row.note,
                     superset: row.superset,
+                    bodyWeightKg: bodyWeights[row.workoutId],
                   ));
       if (set != null) {
         exercise.sets.add(_toSet(set, weight: set.weightKg));
@@ -1048,6 +1063,7 @@ class StorageService {
         trainedSeconds: row.trainedSeconds,
         lastSetAt: row.lastSetAt,
         note: row.note,
+        bodyWeightKg: bodyWeights[row.id],
       );
       return _convertWeights(workout, unit.fromKg);
     }).toList();

@@ -1,11 +1,13 @@
 import 'dart:math';
 
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/workout_models.dart';
 
 /// The sets of one exercise while training: those that were done, and those still to do.
 class ExerciseTraining {
   final Exercise exercise;
+  final ExerciseKind kind;
 
   String? note;
   final String? lastNote;
@@ -16,7 +18,7 @@ class ExerciseTraining {
   /// Still to do, filled in with what was done last time.
   final List<SetEntry> planned;
 
-  ExerciseTraining(this.exercise, {Exercise? lastTime})
+  ExerciseTraining(this.exercise, {Exercise? lastTime, this.kind = ExerciseKind.weight})
       : note = exercise.note,
         logged = [...exercise.sets],
         planned = [
@@ -62,11 +64,13 @@ class ExerciseTraining {
 
   void addWarmUps(List<SetEntry> warmUps) => planned.insertAll(0, warmUps);
 
-  double get _heaviest => planned.where((set) => !set.isWarmUp).fold(0.0, (weight, set) => max(weight, set.weightKg));
+  bool _isFilled(SetEntry set) {
+    if (set.isWarmUp || set.kind == SetKind.drop) return false;
+    final weights = planned.where((set) => !set.isWarmUp).map((set) => set.weightKg);
+    return (set.weightKg - weights.reduce(kind == ExerciseKind.assisted ? min : max)).abs() < 0.01;
+  }
 
-  bool _isFilled(SetEntry set) => !set.isWarmUp && set.kind != SetKind.drop && set.weightKg > _heaviest - 0.01;
-
-  /// Puts [suggestion] into the heaviest sets that are still to do. Lighter ones are warm-ups.
+  /// Puts [suggestion] into the hardest sets that are still to do. Easier ones are warm-ups.
   void fill(SetEntry suggestion) {
     final filled = [for (final set in planned) _isFilled(set)];
     for (final (i, set) in planned.indexed) {

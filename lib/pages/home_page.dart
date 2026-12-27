@@ -5,6 +5,7 @@ import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/app_release.dart';
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -33,7 +34,7 @@ class HomePage extends StatefulWidget {
 }
 
 class HomePageState extends State<HomePage> with RouteAware {
-  List<({String exercise, SetEntry set})> _suggestions = [];
+  List<({String exercise, ExerciseKind kind, SetEntry set})> _suggestions = [];
   WeightUnit _unit = WeightUnit.kg;
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
   CaloriePlan? _plan;
@@ -325,7 +326,7 @@ class HomePageState extends State<HomePage> with RouteAware {
                     children: [
                       Text(suggestion.exercise, style: TextStyle(color: context.palette.ink2)),
                       Text(
-                        describeSet(suggestion.set, _unit),
+                        describeSet(suggestion.set, _unit, suggestion.kind),
                         style: TextStyle(fontWeight: FontWeight.bold, color: context.palette.ink),
                       ),
                     ],

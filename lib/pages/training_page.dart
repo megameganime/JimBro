@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
@@ -92,7 +93,11 @@ class _TrainingPageState extends State<TrainingPage> {
     if (!mounted) return;
     final exercises = [
       for (final exercise in workout.exercises)
-        ExerciseTraining(exercise, lastTime: findExercise(exercise.id, exercise.name, lastTime)),
+        ExerciseTraining(
+          exercise,
+          lastTime: findExercise(exercise.id, exercise.name, lastTime),
+          kind: library.kindOf(exercise.name),
+        ),
     ];
     setState(() {
       _unit = unit;
@@ -231,6 +236,7 @@ class _TrainingPageState extends State<TrainingPage> {
       _exercises!.add(ExerciseTraining(
         Exercise(id: picked.id, name: picked.name, sets: []),
         lastTime: findExercise(picked.id, picked.name, lastTime),
+        kind: picked.kind,
       ));
       _open = findNextSet(_exercises!, after: _exercises!.length - 1);
     });
@@ -267,7 +273,8 @@ class _TrainingPageState extends State<TrainingPage> {
 
   /// Whether [exercise] may be done with a barbell. The app doesn't know it for every exercise.
   bool _hasPlates(String exercise) =>
-      const {null, Equipment.barbell}.contains(_library.find(exercise)?.equipment);
+      const {null, Equipment.barbell}.contains(_library.find(exercise)?.equipment) &&
+      _library.kindOf(exercise) == ExerciseKind.weight;
 
   Future<void> _showPlates(int exercise, int set) async {
     final training = _exercises![exercise], entry = training.sets[set];
@@ -380,6 +387,7 @@ class _TrainingPageState extends State<TrainingPage> {
       [for (final session in _history[exercise.name] ?? const <ExerciseSession>[]) session.sets],
       unit: _unit,
       step: _steps[exercise.name],
+      kind: training.kind,
     );
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
@@ -423,7 +431,7 @@ class _TrainingPageState extends State<TrainingPage> {
             TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: const Icon(Icons.trending_up, size: 20),
-              label: Text('Try ${describeSet(suggestion, _unit)}'),
+              label: Text('Try ${describeSet(suggestion, _unit, training.kind)}'),
               onPressed: () => _fill(index, suggestion),
             ),
           const SizedBox(height: 8),
@@ -452,7 +460,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final isLogged = training.isLogged(i), isOpen = _open == (exercise: index, set: i);
     final name = 'set ${i + 1} of ${training.exercise.name}';
     final record = isLogged && !set.isWarmUp
-        ? findNewRecord(set, history: [for (final session in _history[training.exercise.name] ?? const <ExerciseSession>[]) ...session.sets], before: training.logged.sublist(0, i))
+        ? findNewRecord(set, history: [for (final session in _history[training.exercise.name] ?? const <ExerciseSession>[]) ...session.sets], before: training.logged.sublist(0, i), kind: training.kind)
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,7 +484,7 @@ class _TrainingPageState extends State<TrainingPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      training.isComplete(i) ? describeSet(set, _unit) : 'New set',
+                      training.isComplete(i) ? describeSet(set, _unit, training.kind) : 'New set',
                       style: TextStyle(
                         color: isLogged ? p.ink : p.ink2,
                         fontWeight: isLogged ? FontWeight.bold : FontWeight.normal,
@@ -508,8 +516,13 @@ class _TrainingPageState extends State<TrainingPage> {
             key: ValueKey((index, i, isLogged, training.sets.length, _fills)),
             set: set,
             unit: _unit,
+            kind: training.kind,
             step: _steps[training.exercise.name],
-            error: _missesReps ? 'Enter the reps' : null,
+            error: !_missesReps
+                ? null
+                : training.kind == ExerciseKind.time
+                    ? 'Enter the time'
+                    : 'Enter the reps',
             onChanged: (changed) => _change(index, i, changed),
             onRemove: () => _remove(index, i),
             onPlates: set.weightKg > 0 && _hasPlates(training.exercise.name) ? () => _showPlates(index, i) : null,
@@ -523,6 +536,7 @@ class _TrainingPageState extends State<TrainingPage> {
 class _SetFields extends StatefulWidget {
   final SetEntry set;
   final WeightUnit unit;
+  final ExerciseKind kind;
 
   /// How much weight to add at a time, or null for the usual step.
   final double? step;
@@ -537,6 +551,7 @@ class _SetFields extends StatefulWidget {
     super.key,
     required this.set,
     required this.unit,
+    required this.kind,
     required this.step,
     required this.error,
     required this.onChanged,
@@ -575,6 +590,11 @@ class _SetFieldsState extends State<_SetFields> {
     _changed();
   }
 
+  void _setSeconds(int seconds) {
+    _seconds.text = '${max(0, seconds)}';
+    _changed();
+  }
+
   void _setWeight(double weight) {
     _weight.text = Formats.decimal(weight);
     _changed();
@@ -587,7 +607,7 @@ class _SetFieldsState extends State<_SetFields> {
         decoration: InputDecoration(
           labelText: label,
           errorText: error,
-          errorMaxLines: 2,
+          errorMaxLines: 3,
           contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         ),
         // so typing replaces the number
@@ -615,12 +635,14 @@ class _SetFieldsState extends State<_SetFields> {
 
   @override
   Widget build(BuildContext context) {
-    final unit = widget.unit;
+    final unit = widget.unit, isTimed = widget.kind == ExerciseKind.time;
+    final seconds = int.tryParse(_seconds.text) ?? 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 6, 8, 10),
       child: Column(
         children: [
-          FieldPair(
+          if (!isTimed)
+            FieldPair(
             _stepper(
               _field(_reps, 'Reps', error: widget.error),
               name: 'reps',
@@ -628,7 +650,7 @@ class _SetFieldsState extends State<_SetFields> {
               more: () => _setReps(_repsNow + 1),
             ),
             _stepper(
-              _field(_weight, unit.label, decimal: true),
+              _field(_weight, weightLabel(widget.kind, unit), decimal: true),
               name: 'weight',
               less: () => _setWeight(unit.previousStep(_weightNow, widget.step)),
               more: () => _setWeight(unit.nextStep(_weightNow, widget.step)),
@@ -637,11 +659,21 @@ class _SetFieldsState extends State<_SetFields> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const SizedBox(width: 40),
+              if (!isTimed) const SizedBox(width: 40),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec')),
+                  child: isTimed
+                      ? ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(180)),
+                          child: _stepper(
+                            _field(_seconds, 'Sec', error: widget.error),
+                            name: 'time',
+                            less: () => _setSeconds(seconds - 5),
+                            more: () => _setSeconds(seconds + 5),
+                          ),
+                        )
+                      : SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec')),
                 ),
               ),
               if (widget.onPlates case final onPlates?)

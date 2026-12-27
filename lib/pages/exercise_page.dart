@@ -172,13 +172,18 @@ class _ExercisePageState extends State<ExercisePage> {
     );
   }
 
+  ExerciseKind get _kind => _library?.kindOf(_name) ?? ExerciseKind.weight;
+
   Widget _buildProgress() {
-    final measures = Measure.forSets(_sessions.expand((session) => session.sets));
+    final info = _library?.find(_name), movesBody = _kind.movesBody;
+    // what was really moved, with the body
+    final sessions = info == null ? _sessions : [for (final session in _sessions) session.withLoads(info)];
+    final measures = Measure.forSets(sessions.expand((session) => session.sets), kind: _kind);
     // the chosen one may be gone when the user comes back
     final measure = measures.contains(_measure) ? _measure : measures.firstOrNull;
     if (measure == null) return const GlassCard(child: EmptyChart());
     final points = [
-      for (final session in _sessions.reversed)
+      for (final session in sessions.reversed)
         if (measure.of(session.sets) case final value when value > 0) (date: session.day, value: value),
     ];
     return GlassCard(
@@ -204,7 +209,7 @@ class _ExercisePageState extends State<ExercisePage> {
           TrendChart(
             points: points,
             goal: null,
-            margin: findRecord(measure, _sessions)!.value * 0.05,
+            margin: findRecord(measure, sessions)!.value * 0.05,
             axisDecimals: 0,
             format: (value) => measure.format(value, _unit),
           ),
@@ -212,7 +217,7 @@ class _ExercisePageState extends State<ExercisePage> {
           const Eyebrow('Records'),
           const SizedBox(height: 4),
           for (final measure in measures)
-            if (findRecord(measure, _sessions) case final record?)
+            if (findRecord(measure, sessions) case final record?)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: SizedBox(
@@ -236,7 +241,12 @@ class _ExercisePageState extends State<ExercisePage> {
                   ),
                 ),
               ),
-          if (measures.contains(Measure.heaviest))
+          if (movesBody && measures.contains(Measure.oneRepMax))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Includes the weight of the body.', style: TextStyle(color: context.palette.muted, fontSize: 13)),
+            ),
+          if (measures.contains(Measure.heaviest) || _sessions.any((session) => session.sets.any((set) => set.weightKg > 0)))
             TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: const Icon(Icons.tune, size: 18),
@@ -308,7 +318,7 @@ class _ExercisePageState extends State<ExercisePage> {
             ),
           ),
           const SizedBox(height: 4),
-          for (final SetEntry set in session.sets) Text(describeSet(set, _unit), style: TextStyle(color: p.ink2, height: 1.5)),
+          for (final SetEntry set in session.sets) Text(describeSet(set, _unit, _kind), style: TextStyle(color: p.ink2, height: 1.5)),
           if (session.note case final note?) NoteText(note),
         ],
       ),

@@ -40,6 +40,17 @@ void main() {
     }
   });
 
+  test('exercises without a weight of their own say what counts', () {
+    final body = builtInExercises.where((exercise) => exercise.kind.movesBody);
+    for (final exercise in body) {
+      expect(exercise.bodyWeightShare, inInclusiveRange(0.1, 1), reason: exercise.name);
+    }
+    expect(library.kindOf('pull-up'), ExerciseKind.bodyWeight);
+    expect([for (final exercise in builtInExercises) if (exercise.kind == ExerciseKind.time) exercise.name], ['Long-Lever Plank', 'Light Cardio']);
+    final others = builtInExercises.where((exercise) => exercise.equipment == Equipment.bodyWeight && exercise.kind == ExerciseKind.weight);
+    expect(others, isEmpty);
+  });
+
   test('text, muscle, equipment and favorites can be combined', () {
     final library = ExerciseLibrary(
       const [ExerciseInfo(id: 'own', name: 'Plate press', muscle: 'Chest', isCustom: true)],

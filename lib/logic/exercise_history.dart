@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 
@@ -11,7 +12,27 @@ class ExerciseSession {
   final String? note;
   final List<SetEntry> sets;
 
-  const ExerciseSession({required this.workoutId, required this.day, this.workoutName, this.note, required this.sets});
+  /// Of the user at that time, in their unit.
+  final double? bodyWeight;
+
+  const ExerciseSession({
+    required this.workoutId,
+    required this.day,
+    this.workoutName,
+    this.note,
+    this.bodyWeight,
+    required this.sets,
+  });
+
+  /// The same with what was really moved in [exercise] as the weights.
+  ExerciseSession withLoads(ExerciseInfo exercise) => ExerciseSession(
+        workoutId: workoutId,
+        day: day,
+        workoutName: workoutName,
+        note: note,
+        bodyWeight: bodyWeight,
+        sets: [for (final set in sets) set.copyWith(weightKg: exercise.loadOf(set.weightKg, bodyWeight))],
+      );
 }
 
 /// Estimates the weight for a single rep with Epley's formula. Null for sets of more than 10 reps,
@@ -53,8 +74,13 @@ enum Measure {
       };
 
   /// The ones that say something about [sets]: weights if there are any, otherwise reps and time.
-  static List<Measure> forSets(Iterable<SetEntry> sets) => [
-        for (final measure in heaviest.of(sets) > 0 ? const [heaviest, oneRepMax, volume] : const [reps, time])
+  /// With the body as the weight, the heaviest set would only say how heavy the user is.
+  static List<Measure> forSets(Iterable<SetEntry> sets, {ExerciseKind kind = ExerciseKind.weight}) => [
+        for (final measure in switch (kind) {
+          ExerciseKind.time => const [time],
+          ExerciseKind.bodyWeight || ExerciseKind.assisted => const [reps, oneRepMax, time],
+          ExerciseKind.weight => heaviest.of(sets) > 0 ? const [heaviest, oneRepMax, volume] : const [reps, time],
+        })
           if (measure.of(sets) > 0) measure,
       ];
 }
@@ -74,10 +100,22 @@ const _tolerance = 0.01;
 
 /// What [set] is better in than all sets in [history] and the ones [before] it today. Null without
 /// a history, because then everything would be a record.
-Measure? findNewRecord(SetEntry set, {required List<SetEntry> history, List<SetEntry> before = const []}) {
+Measure? findNewRecord(
+  SetEntry set, {
+  required List<SetEntry> history,
+  List<SetEntry> before = const [],
+  ExerciseKind kind = ExerciseKind.weight,
+}) {
   if (history.isEmpty) return null;
   final earlier = [...history, ...before];
-  return Measure.forSets([...earlier, set])
+  if (kind.movesBody && set.reps > 0) {
+    // less help is harder, and more reps only count if it wasn't easier than before
+    double difficulty(SetEntry set) => kind == ExerciseKind.assisted ? -set.weightKg : set.weightKg;
+    final asHard = earlier.where((other) => other.reps > 0 && difficulty(other) >= difficulty(set) - _tolerance);
+    if (asHard.isEmpty) return Measure.heaviest;
+    return asHard.every((other) => other.reps < set.reps) ? Measure.reps : null;
+  }
+  return Measure.forSets([...earlier, set], kind: kind)
       .where((measure) => measure != Measure.volume && measure.of([set]) > measure.of(earlier) + _tolerance)
       .firstOrNull;
 }

@@ -385,6 +385,13 @@ class _Tour {
     await step('set-type', () => press(find.byTooltip('Type of set 2 of Bench')));
     await step('reps-left', () => press(find.textContaining('Reps left')));
     await cancel();
+    await step('training-time', () async {
+      await press(find.text('Add Exercise'));
+      await tester.enterText(find.byType(TextField), 'long-lever');
+      await tester.pumpAndSettle();
+      await press(find.text('Long-Lever Plank'));
+      await press(find.byTooltip('Log set 1 of Long-Lever Plank'));
+    });
     await step('training-rest', () => press(find.byTooltip('Log set 1 of Dips')));
     await keyboard();
     await step('training-end', () => scrollTo(find.text('Finish workout').last));

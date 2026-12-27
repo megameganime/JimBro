@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
 
 import '../helpers.dart';
 
@@ -65,6 +67,23 @@ void main() {
       expect(suggestSet(_target, [[aSet(0, 0, 60)]], unit: WeightUnit.kg), isNull);
       expect(suggestSet(null, [[aSet(100, 8)]], unit: WeightUnit.kg), isNull);
     });
+  });
+
+  test('less help is the next step', () {
+    const target = RepTarget(minSets: 3, maxSets: 3, minReps: 6, maxReps: 8);
+    (double, int) suggest(List<List<SetEntry>> earlier) {
+      final set = suggestSet(target, earlier, unit: WeightUnit.kg, kind: ExerciseKind.assisted)!;
+      return (set.weightKg, set.reps);
+    }
+
+    expect(suggest([[aSet(30, 8), aSet(30, 8)]]), (27.5, 6));
+    expect(suggest([[aSet(40, 8), aSet(30, 7)]]), (30, 8), reason: 'the set with the least help counts');
+    expect(suggest([[aSet(30, 4)], [aSet(30, 5)]]), (32.5, 6));
+    expect(suggest([[aSet(0, 8)]]), (0, 9));
+    final training = ExerciseTraining(anExercise('Dips', []),
+        kind: ExerciseKind.assisted, lastTime: anExercise('Dips', [aSet(50, 8), aSet(30, 8)]))
+      ..fill(aSet(27.5, 6));
+    expect([for (final set in training.sets) set.weightKg], [50, 27.5]);
   });
 
   test('only the heaviest sets that are still to do are filled in', () {
