@@ -6830,6 +6830,254 @@ class PlannedWorkoutsCompanion extends UpdateCompanion<PlannedWorkoutRow> {
   }
 }
 
+class $PreviousDataTable extends PreviousData
+    with TableInfo<$PreviousDataTable, PreviousDataRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PreviousDataTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> savedAt = GeneratedColumn<DateTime>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, savedAt, content];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'previous_data';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PreviousDataRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedAtMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PreviousDataRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PreviousDataRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}saved_at'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+    );
+  }
+
+  @override
+  $PreviousDataTable createAlias(String alias) {
+    return $PreviousDataTable(attachedDatabase, alias);
+  }
+}
+
+class PreviousDataRow extends DataClass implements Insertable<PreviousDataRow> {
+  final int id;
+  final DateTime savedAt;
+  final String content;
+  const PreviousDataRow({
+    required this.id,
+    required this.savedAt,
+    required this.content,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['saved_at'] = Variable<DateTime>(savedAt);
+    map['content'] = Variable<String>(content);
+    return map;
+  }
+
+  PreviousDataCompanion toCompanion(bool nullToAbsent) {
+    return PreviousDataCompanion(
+      id: Value(id),
+      savedAt: Value(savedAt),
+      content: Value(content),
+    );
+  }
+
+  factory PreviousDataRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PreviousDataRow(
+      id: serializer.fromJson<int>(json['id']),
+      savedAt: serializer.fromJson<DateTime>(json['savedAt']),
+      content: serializer.fromJson<String>(json['content']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'savedAt': serializer.toJson<DateTime>(savedAt),
+      'content': serializer.toJson<String>(content),
+    };
+  }
+
+  PreviousDataRow copyWith({int? id, DateTime? savedAt, String? content}) =>
+      PreviousDataRow(
+        id: id ?? this.id,
+        savedAt: savedAt ?? this.savedAt,
+        content: content ?? this.content,
+      );
+  PreviousDataRow copyWithCompanion(PreviousDataCompanion data) {
+    return PreviousDataRow(
+      id: data.id.present ? data.id.value : this.id,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+      content: data.content.present ? data.content.value : this.content,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreviousDataRow(')
+          ..write('id: $id, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('content: $content')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, savedAt, content);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PreviousDataRow &&
+          other.id == this.id &&
+          other.savedAt == this.savedAt &&
+          other.content == this.content);
+}
+
+class PreviousDataCompanion extends UpdateCompanion<PreviousDataRow> {
+  final Value<int> id;
+  final Value<DateTime> savedAt;
+  final Value<String> content;
+  const PreviousDataCompanion({
+    this.id = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.content = const Value.absent(),
+  });
+  PreviousDataCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime savedAt,
+    required String content,
+  }) : savedAt = Value(savedAt),
+       content = Value(content);
+  static Insertable<PreviousDataRow> custom({
+    Expression<int>? id,
+    Expression<DateTime>? savedAt,
+    Expression<String>? content,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (savedAt != null) 'saved_at': savedAt,
+      if (content != null) 'content': content,
+    });
+  }
+
+  PreviousDataCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? savedAt,
+    Value<String>? content,
+  }) {
+    return PreviousDataCompanion(
+      id: id ?? this.id,
+      savedAt: savedAt ?? this.savedAt,
+      content: content ?? this.content,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<DateTime>(savedAt.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreviousDataCompanion(')
+          ..write('id: $id, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('content: $content')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6861,6 +7109,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PlannedWorkoutsTable plannedWorkouts = $PlannedWorkoutsTable(
     this,
   );
+  late final $PreviousDataTable previousData = $PreviousDataTable(this);
   late final Index workoutsByDay = Index(
     'workouts_by_day',
     'CREATE INDEX workouts_by_day ON workouts (day)',
@@ -6895,6 +7144,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     healthActivities,
     exerciseOptions,
     plannedWorkouts,
+    previousData,
     workoutsByDay,
     workoutsByTemplate,
     activitiesByDay,
@@ -11573,6 +11823,171 @@ typedef $$PlannedWorkoutsTableProcessedTableManager =
       PlannedWorkoutRow,
       PrefetchHooks Function()
     >;
+typedef $$PreviousDataTableCreateCompanionBuilder =
+    PreviousDataCompanion Function({
+      Value<int> id,
+      required DateTime savedAt,
+      required String content,
+    });
+typedef $$PreviousDataTableUpdateCompanionBuilder =
+    PreviousDataCompanion Function({
+      Value<int> id,
+      Value<DateTime> savedAt,
+      Value<String> content,
+    });
+
+class $$PreviousDataTableFilterComposer
+    extends Composer<_$AppDatabase, $PreviousDataTable> {
+  $$PreviousDataTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PreviousDataTableOrderingComposer
+    extends Composer<_$AppDatabase, $PreviousDataTable> {
+  $$PreviousDataTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PreviousDataTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PreviousDataTable> {
+  $$PreviousDataTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+}
+
+class $$PreviousDataTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PreviousDataTable,
+          PreviousDataRow,
+          $$PreviousDataTableFilterComposer,
+          $$PreviousDataTableOrderingComposer,
+          $$PreviousDataTableAnnotationComposer,
+          $$PreviousDataTableCreateCompanionBuilder,
+          $$PreviousDataTableUpdateCompanionBuilder,
+          (
+            PreviousDataRow,
+            BaseReferences<_$AppDatabase, $PreviousDataTable, PreviousDataRow>,
+          ),
+          PreviousDataRow,
+          PrefetchHooks Function()
+        > {
+  $$PreviousDataTableTableManager(_$AppDatabase db, $PreviousDataTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PreviousDataTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PreviousDataTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PreviousDataTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> savedAt = const Value.absent(),
+                Value<String> content = const Value.absent(),
+              }) => PreviousDataCompanion(
+                id: id,
+                savedAt: savedAt,
+                content: content,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime savedAt,
+                required String content,
+              }) => PreviousDataCompanion.insert(
+                id: id,
+                savedAt: savedAt,
+                content: content,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PreviousDataTable, PreviousDataRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PreviousDataTable,
+                    PreviousDataRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PreviousDataTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PreviousDataTable,
+      PreviousDataRow,
+      $$PreviousDataTableFilterComposer,
+      $$PreviousDataTableOrderingComposer,
+      $$PreviousDataTableAnnotationComposer,
+      $$PreviousDataTableCreateCompanionBuilder,
+      $$PreviousDataTableUpdateCompanionBuilder,
+      (
+        PreviousDataRow,
+        BaseReferences<_$AppDatabase, $PreviousDataTable, PreviousDataRow>,
+      ),
+      PreviousDataRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11611,4 +12026,6 @@ class $AppDatabaseManager {
       $$ExerciseOptionsTableTableManager(_db, _db.exerciseOptions);
   $$PlannedWorkoutsTableTableManager get plannedWorkouts =>
       $$PlannedWorkoutsTableTableManager(_db, _db.plannedWorkouts);
+  $$PreviousDataTableTableManager get previousData =>
+      $$PreviousDataTableTableManager(_db, _db.previousData);
 }

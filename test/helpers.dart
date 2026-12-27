@@ -18,6 +18,7 @@ import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/services/update_installer.dart';
@@ -103,6 +104,24 @@ class FakeInstaller extends UpdateInstaller {
   Future<void> cleanUp() async {}
 }
 
+/// Remembers the files that were saved, and opens [toOpen].
+class FakeFiles implements Files {
+  final saved = <String, Uint8List>{};
+  Uint8List? toOpen;
+
+  /// Whether the user cancels.
+  bool cancels = false;
+
+  @override
+  Future<bool> save(String name, Uint8List bytes, {required String mimeType}) async {
+    if (!cancels) saved[name] = bytes;
+    return !cancels;
+  }
+
+  @override
+  Future<Uint8List?> open() async => cancels ? null : toOpen;
+}
+
 /// Lets the app find [version] on GitHub, or the answer [status] without a version.
 FakeInstaller publish(String? version, {int status = 404, String notes = '- Something new'}) {
   final installer = FakeInstaller();
@@ -130,6 +149,7 @@ FakeNotifications useEmptyApp() {
   Reminders.instance = Reminders(notifications);
   HealthSync.instance = HealthSync(FakeHealthApps());
   publish(null);
+  Files.instance = FakeFiles();
   return notifications;
 }
 

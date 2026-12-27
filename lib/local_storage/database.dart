@@ -174,6 +174,17 @@ class PlannedWorkouts extends Table {
   Set<Column> get primaryKey => {rotation, position};
 }
 
+/// Everything that was in the app before a backup was restored, at most one row.
+@DataClassName('PreviousDataRow')
+class PreviousData extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  DateTimeColumn get savedAt => dateTime()();
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// What the user changed for an exercise, by its name in lower case.
 @DataClassName('ExerciseOptionsRow')
 class ExerciseOptions extends Table {
@@ -274,6 +285,7 @@ class TrainingWeek extends Table {
   HealthActivities,
   ExerciseOptions,
   PlannedWorkouts,
+  PreviousData,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -361,6 +373,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(workouts, workouts.lastSetAt);
             await m.createTable(exerciseOptions);
             await m.createTable(plannedWorkouts);
+            await m.createTable(previousData);
             await m.addColumn(settings, settings.planRotates);
             await m.addColumn(settings, settings.trainingReminderMinutes);
           }

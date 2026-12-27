@@ -52,6 +52,7 @@ dependencies:
   crypto: ^3.0.8
   web: ^1.1.1
   wakelock_plus: ^1.8.2
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

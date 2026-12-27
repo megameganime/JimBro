@@ -7,6 +7,7 @@ import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
+import 'package:jim_bro/widgets/backup_tiles.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/health_tiles.dart';
 import 'package:jim_bro/widgets/reminder_tiles.dart';
@@ -72,6 +73,15 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  /// Shows the settings of a backup that was restored.
+  Future<void> _reload() async {
+    await Provider.of<ThemeProvider>(context, listen: false).load();
+    await Reminders.instance.update();
+    if (!mounted) return;
+    setState(() => _clears++);
+    await _load();
+  }
+
   Future<void> _confirmAndClearPrefs() async {
     final confirm = await showGlassDialog<bool>(
       context: context,
@@ -90,10 +100,7 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _processing = true);
     try {
       await StorageService.clearAll();
-      await Reminders.instance.update();
-      if (!mounted) return;
-      setState(() => _clears++);
-      await _load();
+      await _reload();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('App data cleared.')),
@@ -173,6 +180,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: _processing ? null : _confirmAndClearPrefs,
                 ),
               ])),
+              const SizedBox(height: 20),
+              _buildGroup('Backup', BackupTiles(key: ValueKey('backup $_clears'), onRestored: _reload)),
               const SizedBox(height: 20),
               _buildGroup('App', const TileList([UpdateTile()])),
               if (_processing) ...[

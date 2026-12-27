@@ -1,14 +1,20 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/notifications.dart';
+import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
 
@@ -220,5 +226,63 @@ void main() {
     expect(await StorageService.getWeightGoal(), isNull);
     expect(isOn(tester, 'Daily weigh-in'), isFalse);
     expect(notifications.planned, isEmpty);
+  });
+
+  group('a backup', () {
+    FakeFiles files() => Files.instance as FakeFiles;
+
+    testWidgets('can be saved, restored and undone', (tester) async {
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(1), 80));
+      await StorageService.setUnit(WeightUnit.lb);
+      await StorageService.setDarkMode(false);
+      await open(tester);
+      await tap(tester, find.text('Export backup'));
+      final MapEntry(key: name, value: bytes) = files().saved.entries.single;
+      expect(name, 'jimbro-${StorageService.dayKey(DateTime.now())}.json');
+      expect(find.textContaining("isn't encrypted"), findsOneWidget);
+
+      await StorageService.clearAll();
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(0), 70));
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      expect(find.text('Undo restore'), findsNothing);
+      files().toOpen = bytes;
+      await tap(tester, find.text('Restore backup'));
+      expect(find.textContaining('0 workouts and 1 weight, and the last entry is from ${Formats.date(daysAgo(1))}'), findsOneWidget);
+      await tap(tester, find.text('Cancel'));
+      expect((await StorageService.getWeights()).single.weight, 70);
+      await tap(tester, find.text('Restore backup'));
+      await tap(tester, find.text('Restore'));
+      expect((await StorageService.getWeights()).single.weight, 80);
+      expect(find.text('Backup restored.'), findsOneWidget);
+      expect(isOn(tester, 'Use pounds (lb)'), isTrue);
+      expect(Theme.of(tester.element(find.text('Dark theme'))).brightness, Brightness.light);
+
+      await tap(tester, find.text('Undo restore'));
+      expect((await StorageService.getWeights()).single.weight, 70);
+      expect(find.text('Undo restore'), findsNothing);
+      expect(isOn(tester, 'Dark theme'), isTrue);
+    });
+
+    testWidgets('from another app is refused, and cancelling does nothing', (tester) async {
+      await open(tester);
+      files().toOpen = Uint8List.fromList([0xFF, 0xD8, 1, 2]);
+      await tap(tester, find.text('Restore backup'));
+      expect(find.text("This file isn't a JimBro backup."), findsOneWidget);
+      files().cancels = true;
+      await tap(tester, find.text('Export backup'));
+      await tap(tester, find.text('Restore backup'));
+      expect(files().saved, isEmpty);
+      expect(find.text('Restore backup?'), findsNothing);
+    });
+
+    testWidgets('can be made for spreadsheets', (tester) async {
+      await logWorkout(daysAgo(0), [anExercise('Bench', [aSet(100, 8)])]);
+      await open(tester);
+      await tap(tester, find.text('Export for spreadsheets'));
+      await tap(tester, find.text('Workouts').last);
+      final day = StorageService.dayKey(DateTime.now());
+      expect(utf8.decode(files().saved['jimbro-workouts-$day.csv']!), contains('Bench,1,8,100.0,'));
+    });
   });
 }

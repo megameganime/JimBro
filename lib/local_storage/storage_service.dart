@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/exercise_library.dart' show builtInTemplates;
+import 'package:jim_bro/local_storage/backup.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
@@ -416,6 +417,58 @@ class StorageService {
   static Future<void> clearAll() async {
     await _db.clearAll();
     await (await SharedPreferences.getInstance()).clear();
+  }
+
+  // ----- Backup -----
+  static Future<String> exportBackup() => Backup.write(_db);
+
+  /// Throws a [BackupException] when [content] isn't a backup the app can restore.
+  static Backup readBackup(String content) => Backup.read(content, _db);
+
+  static Future<void> restoreBackup(Backup backup) => backup.restore(_db, now: DateTime.now(), tryOut: () async {
+        // what the pages show
+        await getCaloriePlan();
+        await getPlanOfTheDay();
+        await getReminders();
+        await getHomeOrder();
+        await _load(await _db.select(_db.workouts).get());
+      });
+
+  /// When a backup was restored, or null when that can't be undone.
+  static Future<DateTime?> getRestoreDate() => Backup.undoableSince(_db);
+
+  static Future<void> undoRestore() => Backup.undo(_db);
+
+  /// Every logged set for a spreadsheet, oldest first, below a row with titles.
+  static Future<List<List<Object?>>> getWorkoutTable() async {
+    final unit = await getUnit();
+    final rows = await (_db.select(_db.workouts)
+          ..orderBy([(w) => OrderingTerm.asc(w.day), (w) => OrderingTerm.asc(w.rowId)]))
+        .get();
+    return [
+      ['Date', 'Workout', 'Exercise', 'Set', 'Reps', 'Weight (${unit.label})', 'Seconds'],
+      for (final workout in await _load(rows))
+        for (final exercise in workout.exercises)
+          for (final (i, set) in exercise.sets.indexed)
+            [
+              dayKey(workout.date),
+              workout.name,
+              exercise.name,
+              i + 1,
+              set.reps,
+              set.weightKg.toStringAsFixed(1),
+              set.durationSeconds,
+            ],
+    ];
+  }
+
+  /// Every logged weight for a spreadsheet, oldest first, below a row with titles.
+  static Future<List<List<Object?>>> getWeightTable() async {
+    final unit = await getUnit();
+    return [
+      ['Date', 'Weight (${unit.label})'],
+      for (final entry in await getWeights()) [dayKey(entry.date), unit.fromKg(entry.weight).toStringAsFixed(1)],
+    ];
   }
 
   // ----- Body weight -----

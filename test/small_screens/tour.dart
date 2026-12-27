@@ -10,6 +10,7 @@ import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/plan_page.dart';
+import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
@@ -482,5 +483,13 @@ class _Tour {
       await press(find.byTooltip('Settings'));
       await step('settings-${name.toLowerCase().replaceAll(' ', '-')}', () => scrollTo(find.text(healthApps.name)));
     }
+    await scrollTo(find.text('Export backup'));
+    await step('backup-saved', () => press(find.text('Export backup')));
+    (Files.instance as FakeFiles).toOpen = (Files.instance as FakeFiles).saved.values.single;
+    await step('restore-backup', () => press(find.text('Restore backup')));
+    await press(find.text('Restore'));
+    await step('backup-restored', () => scrollTo(find.text('Export backup')));
+    await step('export-table', () => press(find.text('Export for spreadsheets')));
+    await press(find.text('Weights').last);
   }
 }

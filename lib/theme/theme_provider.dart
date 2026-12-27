@@ -6,10 +6,10 @@ class ThemeProvider with ChangeNotifier {
   ThemeData _themeData = darkMode;
 
   ThemeProvider() {
-    _getStoredTheme();
+    load();
   }
 
-  Future<void> _getStoredTheme() async {
+  Future<void> load() async {
     _themeData = await StorageService.getDarkMode() ? darkMode : lightMode;
     notifyListeners();
   }
