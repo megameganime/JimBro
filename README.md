@@ -114,7 +114,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 Don't use `flutter install` for that, because it removes the old app first, with everything in it.
 
-You can also copy the APK to the phone and open it there. Google Play Protect then recommends a scan, once for every new APK on every phone, because the app isn't from Google Play. No permission, app ID or signing key changes that.
+You can also copy the APK to the phone and open it there. Google Play Protect may then recommend a scan, because it doesn't know the app yet. It asks less about apps that many people have installed with the same signing key, so keep one key for all versions.
 
 Android only installs an update that is signed with the same key as the app on the phone. By default, that's the debug key of the computer that builds it. To use another one, create `android/key.properties`, which git ignores:
 
