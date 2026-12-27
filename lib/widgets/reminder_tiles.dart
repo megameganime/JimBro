@@ -21,6 +21,7 @@ CardAction reminderAction(
     ReminderKind.weighIn => reminders.weighIn != null,
     ReminderKind.meal => reminders.meals,
     ReminderKind.burn => reminders.burn != null,
+    ReminderKind.training => reminders.training != null,
   };
   return CardAction(
     icon: isOn ? Icons.notifications_active : Icons.notifications_none,
@@ -28,6 +29,7 @@ CardAction reminderAction(
       ReminderKind.weighIn => 'Weigh-in reminder',
       ReminderKind.meal => 'Meal reminders',
       ReminderKind.burn => 'Reminder to burn calories',
+      ReminderKind.training => 'Training reminder',
     },
     isOn: isOn,
     onTap: () async {
@@ -53,6 +55,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
   bool _remindersOnTime = true;
   List<MealTime> _meals = MealTime.recommended;
   bool _canBurn = true;
+  bool _hasPlan = false;
 
   // notices when something was allowed in the system settings
   late final AppLifecycleListener _lifecycle;
@@ -60,6 +63,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
   // minutes after midnight
   static const _defaultWeighIn = 8 * 60;
   static const _defaultBurn = 10 * 60;
+  static const _defaultTraining = 17 * 60;
 
   @override
   void initState() {
@@ -78,17 +82,18 @@ class _ReminderTilesState extends State<ReminderTiles> {
     final reminders = await StorageService.getReminders();
     final onTime = await Reminders.instance.areOnTime();
     final plan = await StorageService.getCaloriePlan();
+    final trainingPlan = await StorageService.getTrainingPlan();
     if (!mounted) return;
     setState(() {
       _reminders = reminders;
       _remindersOnTime = onTime;
       _meals = plan.meals;
       _canBurn = plan.canBurn;
+      _hasPlan = !trainingPlan.isEmpty;
     });
   }
 
-  Future<void> _setReminders({required int? weighIn, required bool meals, required int? burn}) async {
-    final reminders = ReminderSettings(weighIn: weighIn, meals: meals, burn: burn);
+  Future<void> _setReminders(ReminderSettings reminders) async {
     final allowed = await Reminders.instance.save(reminders);
     if (!mounted) return;
     setState(() {
@@ -103,14 +108,17 @@ class _ReminderTilesState extends State<ReminderTiles> {
     if (mounted) setState(() => _remindersOnTime = onTime);
   }
 
-  Future<void> _setWeighIn(int? minutes) =>
-      _setReminders(weighIn: minutes, meals: _reminders.meals, burn: _reminders.burn);
+  Future<void> _setWeighIn(int? minutes) => _setReminders(
+      ReminderSettings(weighIn: minutes, meals: _reminders.meals, burn: _reminders.burn, training: _reminders.training));
 
-  Future<void> _setMealReminders(bool on) =>
-      _setReminders(weighIn: _reminders.weighIn, meals: on, burn: _reminders.burn);
+  Future<void> _setMealReminders(bool on) => _setReminders(
+      ReminderSettings(weighIn: _reminders.weighIn, meals: on, burn: _reminders.burn, training: _reminders.training));
 
-  Future<void> _setBurn(int? minutes) =>
-      _setReminders(weighIn: _reminders.weighIn, meals: _reminders.meals, burn: minutes);
+  Future<void> _setBurn(int? minutes) => _setReminders(
+      ReminderSettings(weighIn: _reminders.weighIn, meals: _reminders.meals, burn: minutes, training: _reminders.training));
+
+  Future<void> _setTraining(int? minutes) => _setReminders(
+      ReminderSettings(weighIn: _reminders.weighIn, meals: _reminders.meals, burn: _reminders.burn, training: minutes));
 
   /// Saves the meal schedule. An empty one stands for the recommended times.
   Future<void> _setMeals(List<MealTime> meals) async {
@@ -145,7 +153,7 @@ class _ReminderTilesState extends State<ReminderTiles> {
 
   @override
   Widget build(BuildContext context) {
-    final weighIn = _reminders.weighIn, burn = _reminders.burn;
+    final weighIn = _reminders.weighIn, burn = _reminders.burn, training = _reminders.training;
     return TileList([
       if (_remindersBlocked)
         ListTile(
@@ -215,6 +223,16 @@ class _ReminderTilesState extends State<ReminderTiles> {
             title: const Text('Use recommended times'),
             onTap: () => _setMeals(const []),
           ),
+      ],
+      if (_shows(ReminderKind.training) && _hasPlan) ...[
+        SwitchListTile(
+          value: training != null,
+          onChanged: (on) => _setTraining(on ? _defaultTraining : null),
+          title: const Text('Training'),
+          subtitle: const Text('On the days of your training plan'),
+          secondary: const Icon(Icons.fitness_center),
+        ),
+        if (training != null) _buildTime('Training time', training, _setTraining),
       ],
       // not for people who shouldn't make up for eating more
       if (_shows(ReminderKind.burn) && _canBurn) ...[

@@ -1,12 +1,14 @@
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/dishes.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/meal.dart';
 
 /// What a reminder is about. Phones let the user mute each of these in their settings.
 enum ReminderKind {
   weighIn('weigh_in', 'Weigh-in'),
   meal('meals', 'Meals'),
+  training('training', 'Training'),
   burn('burn_calories', 'Burn calories');
 
   const ReminderKind(this.id, this.label);
@@ -31,10 +33,11 @@ class ReminderSettings {
   final int? weighIn;
   final bool meals;
   final int? burn;
+  final int? training;
 
-  const ReminderSettings({this.weighIn, this.meals = false, this.burn});
+  const ReminderSettings({this.weighIn, this.meals = false, this.burn, this.training});
 
-  bool get isEmpty => weighIn == null && !meals && burn == null;
+  bool get isEmpty => weighIn == null && !meals && burn == null && training == null;
 }
 
 /// All reminders for today and the [days] after it, sorted by time.
@@ -46,6 +49,7 @@ List<PlannedReminder> planReminders({
   required ReminderSettings settings,
   required CaloriePlan plan,
   required bool weighedToday,
+  PlanOfTheDay? training,
   required int days,
   bool weekly = false,
 }) {
@@ -64,6 +68,11 @@ List<PlannedReminder> planReminders({
   for (var day = 0; day <= days; day++) {
     if (settings.weighIn case final minutes? when day > 0 || !weighedToday) {
       add(ReminderKind.weighIn, day, minutes, 'Good morning!', 'Time for your weigh-in.');
+    }
+    if ((settings.training, training) case (final minutes?, final training?) when day > 0 || !training.isDone) {
+      if (training.after(day) case final template?) {
+        add(ReminderKind.training, day, minutes, 'Time to train', template.name);
+      }
     }
     if (settings.meals) {
       for (final meal in plan.meals) {
@@ -91,8 +100,12 @@ List<PlannedReminder> planReminders({
       );
     }
   }
-  return reminders..sort((a, b) => a.time.compareTo(b.time));
+  reminders.sort((a, b) => a.time.compareTo(b.time));
+  return weekly ? reminders.take(_maxPlanned).toList() : reminders;
 }
+
+/// iOS doesn't plan more notifications ahead.
+const _maxPlanned = 64;
 
 DateTime _at(DateTime now, int daysAhead, int minutes) =>
     DateTime(now.year, now.month, now.day + daysAhead, minutes ~/ 60, minutes % 60);

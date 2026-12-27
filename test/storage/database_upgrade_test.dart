@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
@@ -116,6 +117,9 @@ void main() {
       expect([workout.trainedSeconds, workout.lastSetAt], [null, null]);
       expect(await StorageService.getRest('Bench'), const Duration(minutes: 2));
       await StorageService.saveRest('Bench', const Duration(minutes: 3));
+      expect((await StorageService.getTrainingPlan()).isEmpty, isTrue);
+      await StorageService.saveTrainingPlan(TrainingPlan(rotates: true, rotation: [template]));
+      expect((await StorageService.getPlanOfTheDay()).template?.name, 'Push');
       expect(await StorageService.getRest('bench'), const Duration(minutes: 3));
       expect(await StorageService.getCustomExercises(), hasLength(version == 1 ? 0 : 1));
       expect(await StorageService.getAiFeatures(), isTrue);

@@ -121,6 +121,17 @@ class WorkoutInstance {
         lastSetAt: lastSetAt ?? this.lastSetAt,
       );
 
+  /// Today's workout from [template], without any sets yet.
+  factory WorkoutInstance.fromTemplate(WorkoutTemplate template) => WorkoutInstance.create(
+        templateId: template.id,
+        name: template.name,
+        date: DateTime.now(),
+        exercises: [
+          for (final (i, name) in template.exerciseNames.indexed)
+            Exercise(id: template.exerciseIds[i], name: name, sets: [], target: template.exerciseTargets[i]),
+        ],
+      );
+
   factory WorkoutInstance.create({String? templateId, String? name, required DateTime date, required List<Exercise> exercises}) {
     return WorkoutInstance(
       id: _newId(),

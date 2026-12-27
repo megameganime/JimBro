@@ -71,6 +71,7 @@ class Reminders {
         settings: settings,
         plan: plan,
         weighedToday: weighedToday,
+        training: settings.training == null ? null : await StorageService.getPlanOfTheDay(),
         days: switch (scheduling) { Scheduling.weekly => 7, Scheduling.single => 30, Scheduling.none => 1 },
         weekly: scheduling == Scheduling.weekly,
       );

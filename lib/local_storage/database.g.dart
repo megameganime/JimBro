@@ -172,6 +172,32 @@ class $SettingsTable extends Settings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _planRotatesMeta = const VerificationMeta(
+    'planRotates',
+  );
+  @override
+  late final GeneratedColumn<bool> planRotates = GeneratedColumn<bool>(
+    'plan_rotates',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("plan_rotates" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _trainingReminderMinutesMeta =
+      const VerificationMeta('trainingReminderMinutes');
+  @override
+  late final GeneratedColumn<int> trainingReminderMinutes =
+      GeneratedColumn<int>(
+        'training_reminder_minutes',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -187,6 +213,8 @@ class $SettingsTable extends Settings
     burnGoal,
     burnGoalWeekly,
     homeOrder,
+    planRotates,
+    trainingReminderMinutes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -293,6 +321,24 @@ class $SettingsTable extends Settings
         homeOrder.isAcceptableOrUnknown(data['home_order']!, _homeOrderMeta),
       );
     }
+    if (data.containsKey('plan_rotates')) {
+      context.handle(
+        _planRotatesMeta,
+        planRotates.isAcceptableOrUnknown(
+          data['plan_rotates']!,
+          _planRotatesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('training_reminder_minutes')) {
+      context.handle(
+        _trainingReminderMinutesMeta,
+        trainingReminderMinutes.isAcceptableOrUnknown(
+          data['training_reminder_minutes']!,
+          _trainingReminderMinutesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -354,6 +400,14 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}home_order'],
       ),
+      planRotates: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}plan_rotates'],
+      )!,
+      trainingReminderMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}training_reminder_minutes'],
+      ),
     );
   }
 
@@ -377,6 +431,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int? burnGoal;
   final bool burnGoalWeekly;
   final String? homeOrder;
+  final bool planRotates;
+  final int? trainingReminderMinutes;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -391,6 +447,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.burnGoal,
     required this.burnGoalWeekly,
     this.homeOrder,
+    required this.planRotates,
+    this.trainingReminderMinutes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -419,6 +477,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     map['burn_goal_weekly'] = Variable<bool>(burnGoalWeekly);
     if (!nullToAbsent || homeOrder != null) {
       map['home_order'] = Variable<String>(homeOrder);
+    }
+    map['plan_rotates'] = Variable<bool>(planRotates);
+    if (!nullToAbsent || trainingReminderMinutes != null) {
+      map['training_reminder_minutes'] = Variable<int>(trainingReminderMinutes);
     }
     return map;
   }
@@ -450,6 +512,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       homeOrder: homeOrder == null && nullToAbsent
           ? const Value.absent()
           : Value(homeOrder),
+      planRotates: Value(planRotates),
+      trainingReminderMinutes: trainingReminderMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trainingReminderMinutes),
     );
   }
 
@@ -474,6 +540,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       burnGoal: serializer.fromJson<int?>(json['burnGoal']),
       burnGoalWeekly: serializer.fromJson<bool>(json['burnGoalWeekly']),
       homeOrder: serializer.fromJson<String?>(json['homeOrder']),
+      planRotates: serializer.fromJson<bool>(json['planRotates']),
+      trainingReminderMinutes: serializer.fromJson<int?>(
+        json['trainingReminderMinutes'],
+      ),
     );
   }
   @override
@@ -493,6 +563,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'burnGoal': serializer.toJson<int?>(burnGoal),
       'burnGoalWeekly': serializer.toJson<bool>(burnGoalWeekly),
       'homeOrder': serializer.toJson<String?>(homeOrder),
+      'planRotates': serializer.toJson<bool>(planRotates),
+      'trainingReminderMinutes': serializer.toJson<int?>(
+        trainingReminderMinutes,
+      ),
     };
   }
 
@@ -510,6 +584,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<int?> burnGoal = const Value.absent(),
     bool? burnGoalWeekly,
     Value<String?> homeOrder = const Value.absent(),
+    bool? planRotates,
+    Value<int?> trainingReminderMinutes = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -528,6 +604,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     burnGoal: burnGoal.present ? burnGoal.value : this.burnGoal,
     burnGoalWeekly: burnGoalWeekly ?? this.burnGoalWeekly,
     homeOrder: homeOrder.present ? homeOrder.value : this.homeOrder,
+    planRotates: planRotates ?? this.planRotates,
+    trainingReminderMinutes: trainingReminderMinutes.present
+        ? trainingReminderMinutes.value
+        : this.trainingReminderMinutes,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -560,6 +640,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? data.burnGoalWeekly.value
           : this.burnGoalWeekly,
       homeOrder: data.homeOrder.present ? data.homeOrder.value : this.homeOrder,
+      planRotates: data.planRotates.present
+          ? data.planRotates.value
+          : this.planRotates,
+      trainingReminderMinutes: data.trainingReminderMinutes.present
+          ? data.trainingReminderMinutes.value
+          : this.trainingReminderMinutes,
     );
   }
 
@@ -578,7 +664,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('healthApps: $healthApps, ')
           ..write('burnGoal: $burnGoal, ')
           ..write('burnGoalWeekly: $burnGoalWeekly, ')
-          ..write('homeOrder: $homeOrder')
+          ..write('homeOrder: $homeOrder, ')
+          ..write('planRotates: $planRotates, ')
+          ..write('trainingReminderMinutes: $trainingReminderMinutes')
           ..write(')'))
         .toString();
   }
@@ -598,6 +686,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     burnGoal,
     burnGoalWeekly,
     homeOrder,
+    planRotates,
+    trainingReminderMinutes,
   );
   @override
   bool operator ==(Object other) =>
@@ -615,7 +705,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.healthApps == this.healthApps &&
           other.burnGoal == this.burnGoal &&
           other.burnGoalWeekly == this.burnGoalWeekly &&
-          other.homeOrder == this.homeOrder);
+          other.homeOrder == this.homeOrder &&
+          other.planRotates == this.planRotates &&
+          other.trainingReminderMinutes == this.trainingReminderMinutes);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -632,6 +724,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int?> burnGoal;
   final Value<bool> burnGoalWeekly;
   final Value<String?> homeOrder;
+  final Value<bool> planRotates;
+  final Value<int?> trainingReminderMinutes;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -646,6 +740,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.burnGoal = const Value.absent(),
     this.burnGoalWeekly = const Value.absent(),
     this.homeOrder = const Value.absent(),
+    this.planRotates = const Value.absent(),
+    this.trainingReminderMinutes = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -661,6 +757,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.burnGoal = const Value.absent(),
     this.burnGoalWeekly = const Value.absent(),
     this.homeOrder = const Value.absent(),
+    this.planRotates = const Value.absent(),
+    this.trainingReminderMinutes = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -676,6 +774,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<int>? burnGoal,
     Expression<bool>? burnGoalWeekly,
     Expression<String>? homeOrder,
+    Expression<bool>? planRotates,
+    Expression<int>? trainingReminderMinutes,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -692,6 +792,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (burnGoal != null) 'burn_goal': burnGoal,
       if (burnGoalWeekly != null) 'burn_goal_weekly': burnGoalWeekly,
       if (homeOrder != null) 'home_order': homeOrder,
+      if (planRotates != null) 'plan_rotates': planRotates,
+      if (trainingReminderMinutes != null)
+        'training_reminder_minutes': trainingReminderMinutes,
     });
   }
 
@@ -709,6 +812,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<int?>? burnGoal,
     Value<bool>? burnGoalWeekly,
     Value<String?>? homeOrder,
+    Value<bool>? planRotates,
+    Value<int?>? trainingReminderMinutes,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -724,6 +829,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       burnGoal: burnGoal ?? this.burnGoal,
       burnGoalWeekly: burnGoalWeekly ?? this.burnGoalWeekly,
       homeOrder: homeOrder ?? this.homeOrder,
+      planRotates: planRotates ?? this.planRotates,
+      trainingReminderMinutes:
+          trainingReminderMinutes ?? this.trainingReminderMinutes,
     );
   }
 
@@ -769,6 +877,14 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (homeOrder.present) {
       map['home_order'] = Variable<String>(homeOrder.value);
     }
+    if (planRotates.present) {
+      map['plan_rotates'] = Variable<bool>(planRotates.value);
+    }
+    if (trainingReminderMinutes.present) {
+      map['training_reminder_minutes'] = Variable<int>(
+        trainingReminderMinutes.value,
+      );
+    }
     return map;
   }
 
@@ -787,7 +903,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('healthApps: $healthApps, ')
           ..write('burnGoal: $burnGoal, ')
           ..write('burnGoalWeekly: $burnGoalWeekly, ')
-          ..write('homeOrder: $homeOrder')
+          ..write('homeOrder: $homeOrder, ')
+          ..write('planRotates: $planRotates, ')
+          ..write('trainingReminderMinutes: $trainingReminderMinutes')
           ..write(')'))
         .toString();
   }
@@ -6437,6 +6555,281 @@ class ExerciseOptionsCompanion extends UpdateCompanion<ExerciseOptionsRow> {
   }
 }
 
+class $PlannedWorkoutsTable extends PlannedWorkouts
+    with TableInfo<$PlannedWorkoutsTable, PlannedWorkoutRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlannedWorkoutsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _rotationMeta = const VerificationMeta(
+    'rotation',
+  );
+  @override
+  late final GeneratedColumn<bool> rotation = GeneratedColumn<bool>(
+    'rotation',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("rotation" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [rotation, position, templateId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'planned_workouts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlannedWorkoutRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('rotation')) {
+      context.handle(
+        _rotationMeta,
+        rotation.isAcceptableOrUnknown(data['rotation']!, _rotationMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rotationMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {rotation, position};
+  @override
+  PlannedWorkoutRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlannedWorkoutRow(
+      rotation: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}rotation'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+    );
+  }
+
+  @override
+  $PlannedWorkoutsTable createAlias(String alias) {
+    return $PlannedWorkoutsTable(attachedDatabase, alias);
+  }
+}
+
+class PlannedWorkoutRow extends DataClass
+    implements Insertable<PlannedWorkoutRow> {
+  final bool rotation;
+  final int position;
+  final String templateId;
+  const PlannedWorkoutRow({
+    required this.rotation,
+    required this.position,
+    required this.templateId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['rotation'] = Variable<bool>(rotation);
+    map['position'] = Variable<int>(position);
+    map['template_id'] = Variable<String>(templateId);
+    return map;
+  }
+
+  PlannedWorkoutsCompanion toCompanion(bool nullToAbsent) {
+    return PlannedWorkoutsCompanion(
+      rotation: Value(rotation),
+      position: Value(position),
+      templateId: Value(templateId),
+    );
+  }
+
+  factory PlannedWorkoutRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlannedWorkoutRow(
+      rotation: serializer.fromJson<bool>(json['rotation']),
+      position: serializer.fromJson<int>(json['position']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'rotation': serializer.toJson<bool>(rotation),
+      'position': serializer.toJson<int>(position),
+      'templateId': serializer.toJson<String>(templateId),
+    };
+  }
+
+  PlannedWorkoutRow copyWith({
+    bool? rotation,
+    int? position,
+    String? templateId,
+  }) => PlannedWorkoutRow(
+    rotation: rotation ?? this.rotation,
+    position: position ?? this.position,
+    templateId: templateId ?? this.templateId,
+  );
+  PlannedWorkoutRow copyWithCompanion(PlannedWorkoutsCompanion data) {
+    return PlannedWorkoutRow(
+      rotation: data.rotation.present ? data.rotation.value : this.rotation,
+      position: data.position.present ? data.position.value : this.position,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlannedWorkoutRow(')
+          ..write('rotation: $rotation, ')
+          ..write('position: $position, ')
+          ..write('templateId: $templateId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(rotation, position, templateId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlannedWorkoutRow &&
+          other.rotation == this.rotation &&
+          other.position == this.position &&
+          other.templateId == this.templateId);
+}
+
+class PlannedWorkoutsCompanion extends UpdateCompanion<PlannedWorkoutRow> {
+  final Value<bool> rotation;
+  final Value<int> position;
+  final Value<String> templateId;
+  final Value<int> rowid;
+  const PlannedWorkoutsCompanion({
+    this.rotation = const Value.absent(),
+    this.position = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlannedWorkoutsCompanion.insert({
+    required bool rotation,
+    required int position,
+    required String templateId,
+    this.rowid = const Value.absent(),
+  }) : rotation = Value(rotation),
+       position = Value(position),
+       templateId = Value(templateId);
+  static Insertable<PlannedWorkoutRow> custom({
+    Expression<bool>? rotation,
+    Expression<int>? position,
+    Expression<String>? templateId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (rotation != null) 'rotation': rotation,
+      if (position != null) 'position': position,
+      if (templateId != null) 'template_id': templateId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlannedWorkoutsCompanion copyWith({
+    Value<bool>? rotation,
+    Value<int>? position,
+    Value<String>? templateId,
+    Value<int>? rowid,
+  }) {
+    return PlannedWorkoutsCompanion(
+      rotation: rotation ?? this.rotation,
+      position: position ?? this.position,
+      templateId: templateId ?? this.templateId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (rotation.present) {
+      map['rotation'] = Variable<bool>(rotation.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlannedWorkoutsCompanion(')
+          ..write('rotation: $rotation, ')
+          ..write('position: $position, ')
+          ..write('templateId: $templateId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6463,6 +6856,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $ExerciseOptionsTable exerciseOptions = $ExerciseOptionsTable(
+    this,
+  );
+  late final $PlannedWorkoutsTable plannedWorkouts = $PlannedWorkoutsTable(
     this,
   );
   late final Index workoutsByDay = Index(
@@ -6498,6 +6894,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     steps,
     healthActivities,
     exerciseOptions,
+    plannedWorkouts,
     workoutsByDay,
     workoutsByTemplate,
     activitiesByDay,
@@ -6550,6 +6947,8 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int?> burnGoal,
       Value<bool> burnGoalWeekly,
       Value<String?> homeOrder,
+      Value<bool> planRotates,
+      Value<int?> trainingReminderMinutes,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -6566,6 +6965,8 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int?> burnGoal,
       Value<bool> burnGoalWeekly,
       Value<String?> homeOrder,
+      Value<bool> planRotates,
+      Value<int?> trainingReminderMinutes,
     });
 
 class $$SettingsTableFilterComposer
@@ -6639,6 +7040,16 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get homeOrder => $composableBuilder(
     column: $table.homeOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get planRotates => $composableBuilder(
+    column: $table.planRotates,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get trainingReminderMinutes => $composableBuilder(
+    column: $table.trainingReminderMinutes,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6716,6 +7127,16 @@ class $$SettingsTableOrderingComposer
     column: $table.homeOrder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get planRotates => $composableBuilder(
+    column: $table.planRotates,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get trainingReminderMinutes => $composableBuilder(
+    column: $table.trainingReminderMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -6781,6 +7202,16 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<String> get homeOrder =>
       $composableBuilder(column: $table.homeOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get planRotates => $composableBuilder(
+    column: $table.planRotates,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get trainingReminderMinutes => $composableBuilder(
+    column: $table.trainingReminderMinutes,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsTableTableManager
@@ -6827,6 +7258,8 @@ class $$SettingsTableTableManager
                 Value<int?> burnGoal = const Value.absent(),
                 Value<bool> burnGoalWeekly = const Value.absent(),
                 Value<String?> homeOrder = const Value.absent(),
+                Value<bool> planRotates = const Value.absent(),
+                Value<int?> trainingReminderMinutes = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -6841,6 +7274,8 @@ class $$SettingsTableTableManager
                 burnGoal: burnGoal,
                 burnGoalWeekly: burnGoalWeekly,
                 homeOrder: homeOrder,
+                planRotates: planRotates,
+                trainingReminderMinutes: trainingReminderMinutes,
               ),
           createCompanionCallback:
               ({
@@ -6857,6 +7292,8 @@ class $$SettingsTableTableManager
                 Value<int?> burnGoal = const Value.absent(),
                 Value<bool> burnGoalWeekly = const Value.absent(),
                 Value<String?> homeOrder = const Value.absent(),
+                Value<bool> planRotates = const Value.absent(),
+                Value<int?> trainingReminderMinutes = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -6871,6 +7308,8 @@ class $$SettingsTableTableManager
                 burnGoal: burnGoal,
                 burnGoalWeekly: burnGoalWeekly,
                 homeOrder: homeOrder,
+                planRotates: planRotates,
+                trainingReminderMinutes: trainingReminderMinutes,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10955,6 +11394,185 @@ typedef $$ExerciseOptionsTableProcessedTableManager =
       ExerciseOptionsRow,
       PrefetchHooks Function()
     >;
+typedef $$PlannedWorkoutsTableCreateCompanionBuilder =
+    PlannedWorkoutsCompanion Function({
+      required bool rotation,
+      required int position,
+      required String templateId,
+      Value<int> rowid,
+    });
+typedef $$PlannedWorkoutsTableUpdateCompanionBuilder =
+    PlannedWorkoutsCompanion Function({
+      Value<bool> rotation,
+      Value<int> position,
+      Value<String> templateId,
+      Value<int> rowid,
+    });
+
+class $$PlannedWorkoutsTableFilterComposer
+    extends Composer<_$AppDatabase, $PlannedWorkoutsTable> {
+  $$PlannedWorkoutsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<bool> get rotation => $composableBuilder(
+    column: $table.rotation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlannedWorkoutsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlannedWorkoutsTable> {
+  $$PlannedWorkoutsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<bool> get rotation => $composableBuilder(
+    column: $table.rotation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlannedWorkoutsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlannedWorkoutsTable> {
+  $$PlannedWorkoutsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<bool> get rotation =>
+      $composableBuilder(column: $table.rotation, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get templateId => $composableBuilder(
+    column: $table.templateId,
+    builder: (column) => column,
+  );
+}
+
+class $$PlannedWorkoutsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlannedWorkoutsTable,
+          PlannedWorkoutRow,
+          $$PlannedWorkoutsTableFilterComposer,
+          $$PlannedWorkoutsTableOrderingComposer,
+          $$PlannedWorkoutsTableAnnotationComposer,
+          $$PlannedWorkoutsTableCreateCompanionBuilder,
+          $$PlannedWorkoutsTableUpdateCompanionBuilder,
+          (
+            PlannedWorkoutRow,
+            BaseReferences<
+              _$AppDatabase,
+              $PlannedWorkoutsTable,
+              PlannedWorkoutRow
+            >,
+          ),
+          PlannedWorkoutRow,
+          PrefetchHooks Function()
+        > {
+  $$PlannedWorkoutsTableTableManager(
+    _$AppDatabase db,
+    $PlannedWorkoutsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlannedWorkoutsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlannedWorkoutsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlannedWorkoutsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<bool> rotation = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlannedWorkoutsCompanion(
+                rotation: rotation,
+                position: position,
+                templateId: templateId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required bool rotation,
+                required int position,
+                required String templateId,
+                Value<int> rowid = const Value.absent(),
+              }) => PlannedWorkoutsCompanion.insert(
+                rotation: rotation,
+                position: position,
+                templateId: templateId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlannedWorkoutsTable, PlannedWorkoutRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PlannedWorkoutsTable,
+                    PlannedWorkoutRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlannedWorkoutsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlannedWorkoutsTable,
+      PlannedWorkoutRow,
+      $$PlannedWorkoutsTableFilterComposer,
+      $$PlannedWorkoutsTableOrderingComposer,
+      $$PlannedWorkoutsTableAnnotationComposer,
+      $$PlannedWorkoutsTableCreateCompanionBuilder,
+      $$PlannedWorkoutsTableUpdateCompanionBuilder,
+      (
+        PlannedWorkoutRow,
+        BaseReferences<_$AppDatabase, $PlannedWorkoutsTable, PlannedWorkoutRow>,
+      ),
+      PlannedWorkoutRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10991,4 +11609,6 @@ class $AppDatabaseManager {
       $$HealthActivitiesTableTableManager(_db, _db.healthActivities);
   $$ExerciseOptionsTableTableManager get exerciseOptions =>
       $$ExerciseOptionsTableTableManager(_db, _db.exerciseOptions);
+  $$PlannedWorkoutsTableTableManager get plannedWorkouts =>
+      $$PlannedWorkoutsTableTableManager(_db, _db.plannedWorkouts);
 }

@@ -1,6 +1,8 @@
+import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/services/health_apps.dart';
@@ -11,6 +13,7 @@ import 'package:jim_bro/widgets/burned_card.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
+import 'package:jim_bro/widgets/plan_card.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightChart, WeightChartState;
 import 'package:flutter/material.dart';
@@ -26,6 +29,8 @@ class HomePageState extends State<HomePage> with RouteAware {
   String _recommendation = '';
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
   CaloriePlan? _plan;
+  PlanOfTheDay? _planOfTheDay;
+  ExerciseLibrary _library = ExerciseLibrary();
   ReminderSettings _reminders = const ReminderSettings();
   bool? _healthApps; // whether other apps are read, or null where there are none
   List<HomeCard> _order = HomeCard.values;
@@ -44,12 +49,16 @@ class HomePageState extends State<HomePage> with RouteAware {
     final hasHealthApps = await HealthSync.instance.apps.access() != HealthAccess.unsupported;
     final healthApps = hasHealthApps ? await StorageService.getHealthApps() : null;
     final order = await StorageService.getHomeOrder();
+    final planOfTheDay = await StorageService.getPlanOfTheDay();
+    final library = ExerciseLibrary(await StorageService.getCustomExercises());
     if (!mounted) return;
     setState(() {
       _plan = plan;
       _reminders = reminders;
       _healthApps = healthApps;
       _order = order;
+      _planOfTheDay = planOfTheDay;
+      _library = library;
     });
     await _loadRecommendation();
   }
@@ -246,7 +255,7 @@ class HomePageState extends State<HomePage> with RouteAware {
         HomeCard.eaten => CaloriesChart(plan: plan, reminders: _reminders, onChanged: _load),
         // pass the GlobalKey so we can call refresh() from didPopNext
         HomeCard.weight => WeightChart(key: _weightChartKey, reminders: _reminders, onChanged: _load),
-        HomeCard.plan => _buildPlanOfTheDay(),
+        HomeCard.plan => PlanCard(plan: _planOfTheDay!, library: _library, reminders: _reminders, onChanged: _load),
         HomeCard.recommendation => _buildRecommendations(),
       };
 
@@ -259,62 +268,6 @@ class HomePageState extends State<HomePage> with RouteAware {
     if (order == null) return;
     await StorageService.saveHomeOrder([for (final index in order) _order[index]]);
     await _load();
-  }
-
-  Widget _buildPlanOfTheDay() {
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Eyebrow('Plan of the day'),
-          const SizedBox(height: 2),
-          const GradientText('Chest', fontSize: 34),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildWorkoutIcon(Icons.fitness_center, 'Bench Press', const Color(0xFF7A5CFF)),
-              _buildWorkoutIcon(Icons.trending_up, 'Incline Press', const Color(0xFFFF2E7E)),
-              _buildWorkoutIcon(Icons.accessibility_new, 'Push-ups', const Color(0xFFFF8A3D)),
-              _buildWorkoutIcon(Icons.sports_gymnastics, 'Dips', const Color(0xFF00C2A8)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWorkoutIcon(IconData icon, String label, Color tone) {
-    // lighten or darken the tone so the icon stands out on its tinted tile
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconColor = Color.lerp(tone, isDark ? Colors.white : Colors.black, isDark ? 0.35 : 0.2)!;
-    return Expanded(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: tone.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: tone.withValues(alpha: 0.35)),
-                ),
-                child: Icon(icon, color: iconColor, size: 30),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: context.palette.ink2),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildRecommendations() {

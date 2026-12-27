@@ -3,9 +3,12 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/workout_models.dart';
 
 final _wednesday = DateTime(2026, 12, 23, 12);
 
@@ -19,6 +22,7 @@ List<PlannedReminder> _planned(
   bool weighedToday = false,
   int days = 7,
   bool weekly = true,
+  PlanOfTheDay? training,
 }) =>
     planReminders(
       settings: settings,
@@ -33,6 +37,7 @@ List<PlannedReminder> _planned(
         now: now ?? _wednesday,
       ),
       weighedToday: weighedToday,
+      training: training,
       days: days,
       weekly: weekly,
     );
@@ -158,6 +163,55 @@ void main() {
     });
 
     test('does not come without going over the goal', () => expect(_planned(burn, eaten: {23: 1900}), isEmpty));
+  });
+
+  group('training', () {
+    const evening = ReminderSettings(training: 17 * 60);
+    final push = WorkoutTemplate(id: 'push', name: 'Push', exerciseNames: []);
+    final pull = WorkoutTemplate(id: 'pull', name: 'Pull', exerciseNames: []);
+    WorkoutInstance done(WorkoutTemplate template) =>
+        WorkoutInstance(id: 'w', templateId: template.id, date: _wednesday, exercises: [], finished: true);
+
+    test('comes on the planned weekdays, every week', () {
+      final plan = TrainingPlan(week: [push, null, pull, null, null, null, null]);
+      final reminders = _planned(evening, training: PlanOfTheDay(plan, _wednesday));
+      expect([for (final reminder in reminders) '${reminder.time.day} ${reminder.body}'], ['23 Pull', '28 Push', '30 Pull']);
+      expect(_shownOnPhone(reminders, days: 14).map((time) => time.day), [23, 28, 30, 4]);
+      final after = _planned(evening, training: PlanOfTheDay(plan, _wednesday, workouts: [done(pull)]));
+      expect(after.map((reminder) => reminder.time.day), [28, 30]);
+    });
+
+    test('names the next workout when they take turns', () {
+      final plan = TrainingPlan(rotates: true, rotation: [push, pull]);
+      expect({for (final reminder in _planned(evening, training: PlanOfTheDay(plan, _wednesday))) reminder.body}, {'Push'});
+      final after = _planned(evening, training: PlanOfTheDay(plan, _wednesday, done: ['push'], workouts: [done(push)]));
+      expect([after.first.time.day, after.first.body], [24, 'Pull']);
+    });
+
+    test('does not come without a plan', () {
+      expect(_planned(evening), isEmpty);
+      expect(_planned(evening, training: PlanOfTheDay(const TrainingPlan(), _wednesday)), isEmpty);
+    });
+
+    test('stays within what iOS allows', () {
+      final plan = CaloriePlan(
+        analysis: BodyAnalysis(profile: const BodyProfile(), weightKg: 80, now: DateTime(2026, 12, 23, 1)),
+        goal: 2000,
+        entries: [CalorieEntry(DateTime(2026, 12, 22), 2400)],
+        meals: [for (var hour = 8; hour < 8 + MealTime.maxPerDay; hour++) MealTime(MealKind.snack, hour * 60)],
+        now: DateTime(2026, 12, 23, 1),
+      );
+      final reminders = planReminders(
+        settings: const ReminderSettings(weighIn: 420, meals: true, burn: 600, training: 1020),
+        plan: plan,
+        training: PlanOfTheDay(TrainingPlan(rotates: true, rotation: [push]), plan.now),
+        weighedToday: false,
+        days: 7,
+        weekly: true,
+      );
+      expect(reminders, hasLength(64));
+      expect(reminders.where((reminder) => reminder.kind == ReminderKind.training && reminder.time.day < 30), hasLength(7));
+    });
   });
 
   test('all reminders are sorted by time', () {

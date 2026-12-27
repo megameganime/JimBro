@@ -30,6 +30,10 @@ class Settings extends Table {
   BoolColumn get burnGoalWeekly => boolean().withDefault(const Constant(false))();
   // names of the cards on the home page, or null for the default order
   TextColumn get homeOrder => text().nullable()();
+  // whether the planned workouts take turns instead of having a weekday
+  BoolColumn get planRotates => boolean().withDefault(const Constant(false))();
+  // minutes after midnight, or null when the reminder to train is off
+  IntColumn get trainingReminderMinutes => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -157,6 +161,19 @@ class WorkoutExercises extends Table {
       ];
 }
 
+/// The training plan: a template per weekday, and the ones that take turns.
+@DataClassName('PlannedWorkoutRow')
+class PlannedWorkouts extends Table {
+  BoolColumn get rotation => boolean()();
+  // 0 is Monday, or the first one of the rotation
+  IntColumn get position => integer()();
+  // not a foreign key: the built-in templates aren't in the database
+  TextColumn get templateId => text()();
+
+  @override
+  Set<Column> get primaryKey => {rotation, position};
+}
+
 /// What the user changed for an exercise, by its name in lower case.
 @DataClassName('ExerciseOptionsRow')
 class ExerciseOptions extends Table {
@@ -256,6 +273,7 @@ class TrainingWeek extends Table {
   Steps,
   HealthActivities,
   ExerciseOptions,
+  PlannedWorkouts,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -342,6 +360,9 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(workouts, workouts.trainedSeconds);
             await m.addColumn(workouts, workouts.lastSetAt);
             await m.createTable(exerciseOptions);
+            await m.createTable(plannedWorkouts);
+            await m.addColumn(settings, settings.planRotates);
+            await m.addColumn(settings, settings.trainingReminderMinutes);
           }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),

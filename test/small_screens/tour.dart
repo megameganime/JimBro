@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/pages/plan_page.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/notifications.dart';
 import 'package:jim_bro/services/reminders.dart';
@@ -210,6 +212,7 @@ class _Tour {
     await step('home-end', () => scroll(5000));
     await step('home-order', () => press(find.text('Change order')));
     await cancel();
+    await _plan();
 
     await step('meals', () async {
       await tester.pumpAndSettle();
@@ -249,6 +252,32 @@ class _Tour {
     await tester.pump(const Duration(seconds: 10)); // until the message is gone
     await back();
     await step('home-over', () => scroll(-3000));
+  }
+
+  Future<void> _plan() async {
+    final today = weekdays[DateTime.now().weekday - 1];
+    Finder dropdown(String label) => find.widgetWithText(DropdownButtonFormField<String?>, label);
+
+    await step('plan', () => press(find.text('Plan your training')));
+    await step('plan-templates', () => press(dropdown(today)));
+    await press(find.text('Upper body strength and conditioning').last);
+    await step('plan-turns', () async {
+      await press(find.text('In turns'));
+      for (final name in ['Push', 'Upper body strength and conditioning']) {
+        await press(find.text('Add workout'));
+        await press(find.text(name).last);
+      }
+    });
+    await press(find.text('By day'));
+    await back();
+    await step('home-plan', () => scrollTo(find.byTooltip('Change the plan')));
+    await step('home-training-reminder', () => press(find.byTooltip('Training reminder')));
+    await press(find.text('Done'));
+    await StorageService.saveTrainingPlan(TrainingPlan(
+        week: List.filled(7, null)..[DateTime.now().weekday % 7] = (await StorageService.getAllTemplates())[1]));
+    await press(find.byTooltip('Change the plan'));
+    await back();
+    await step('home-rest-day', () => scrollTo(find.byTooltip('Change the plan')));
   }
 
   Future<void> _workouts() async {

@@ -18,6 +18,7 @@ import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/score_badge.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
+import 'package:jim_bro/widgets/template_items.dart';
 import 'package:jim_bro/widgets/workout_calendar.dart';
 
 /// Preferred width of the workout and exercise dialogs; narrower screens use what they have.
@@ -51,7 +52,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
   Future<void> _loadAll() async {
     final unit = await StorageService.getUnit();
-    final templates = await _loadTemplates();
+    final templates = await StorageService.getAllTemplates();
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     final usedNames = await StorageService.getUsedExerciseNames();
@@ -82,9 +83,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     });
   }
 
-  Future<List<WorkoutTemplate>> _loadTemplates() async =>
-      [...await StorageService.getWorkoutTemplates(), ...builtInTemplates];
-
   /// What to suggest for exercise names, the user's most used ones first.
   Iterable<String> get _nameOptions => _usedNames.followedBy(_library.exercises.map((exercise) => exercise.name));
 
@@ -97,18 +95,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     await Navigator.of(context).pushNamed('/exercises');
     await _reloadLibrary();
   }
-
-  List<DropdownMenuItem<String?>> _templateItems() => [
-        const DropdownMenuItem(value: null, child: Text('None / New')),
-        for (final template in _templates)
-          DropdownMenuItem(
-            value: template.id,
-            child: Text(
-              template.isBuiltIn ? 'Built-in: ${template.name}' : template.name,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-      ];
 
   /// Button above the exercises in the workout dialogs.
   Widget _changeOrderButton(
@@ -254,7 +240,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         child: DropdownButtonFormField<String?>(
                           isExpanded: true, // long names are cut off instead of overflowing
                           initialValue: selectedTemplateId,
-                          items: _templateItems(),
+                          items: templateItems(_templates, none: 'None / New'),
                           onChanged: (v) => setDialogState(() {
                             selectedTemplateId = v;
                             loadedTemplate = null;
@@ -287,7 +273,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                                 false;
                             if (!shouldDelete || selectedTemplateId == null) return;
                             await StorageService.deleteWorkoutTemplate(selectedTemplateId!);
-                            final templates = await _loadTemplates();
+                            final templates = await StorageService.getAllTemplates();
                             if (!ctx.mounted) return;
                             setDialogState(() {
                               _templates = templates;
@@ -427,7 +413,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   isExpanded: true, // long names are cut off instead of overflowing
                   // the template may have been deleted since
                   initialValue: _templates.any((template) => template.id == selectedTemplateId) ? selectedTemplateId : null,
-                  items: _templateItems(),
+                  items: templateItems(_templates, none: 'None / New'),
                   onChanged: (v) => setDialogState(() {
                     selectedTemplateId = v;
                     previousExercises = [];

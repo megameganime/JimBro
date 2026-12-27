@@ -1,15 +1,18 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/formats.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/health_sync.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_chart.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
@@ -27,6 +30,7 @@ class StatsPage extends StatefulWidget {
 class _StatsPageState extends State<StatsPage> {
   CaloriePlan? _plan;
   WeightUnit _unit = WeightUnit.kg;
+  TrainingPlan _trainingPlan = const TrainingPlan();
 
   @override
   void initState() {
@@ -44,8 +48,10 @@ class _StatsPageState extends State<StatsPage> {
   Future<void> _load() async {
     final unit = await StorageService.getUnit();
     final plan = await StorageService.getCaloriePlan();
+    final trainingPlan = await StorageService.getTrainingPlan();
     if (!mounted) return;
     setState(() {
+      _trainingPlan = trainingPlan;
       _unit = unit;
       _plan = plan;
     });
@@ -65,6 +71,27 @@ class _StatsPageState extends State<StatsPage> {
       await StorageService.saveTraining(entry);
       await _load();
     });
+  }
+
+  /// How often the training plan says to lift weights each week, when that isn't filled in yet.
+  TrainingEntry? _findPlanned(CaloriePlan plan) {
+    if (_trainingPlan.rotates || _trainingPlan.isEmpty) return null;
+    final times = _trainingPlan.week.nonNulls.length;
+    final entered = plan.analysis.trainingWeek.where((entry) => entry.activity == weightLifting);
+    // someone who entered more than one knows better
+    if (entered.length > 1 || entered.firstOrNull?.timesPerWeek == times) return null;
+    final workouts = [
+      for (final entry in plan.activities)
+        if (entry.activity == weightLifting) entry.minutes,
+    ];
+    final latest = workouts.skip(max(0, workouts.length - 10));
+    return TrainingEntry(
+      id: entered.firstOrNull?.id,
+      activity: weightLifting,
+      effort: entered.firstOrNull?.effort ?? weightLifting.usual!,
+      timesPerWeek: times,
+      minutes: entered.firstOrNull?.minutes ?? (latest.isEmpty ? 60 : (latest.reduce((a, b) => a + b) / latest.length).round().clamp(10, 180)),
+    );
   }
 
   Future<void> _openActivity() async {
@@ -98,7 +125,7 @@ class _StatsPageState extends State<StatsPage> {
                 if (!analysis.isTooYoung) ...[
                   _buildBmi(analysis),
                   _buildComposition(analysis),
-                  _buildCalories(analysis),
+                  _buildCalories(plan),
                 ],
                 _buildProgress(analysis),
               ])
@@ -261,15 +288,31 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _buildCalories(BodyAnalysis analysis) {
-    final profile = analysis.profile;
+  Widget _buildCalories(CaloriePlan plan) {
+    final analysis = plan.analysis, profile = analysis.profile, planned = _findPlanned(plan);
     final keep = analysis.maintenanceCalories, lose = analysis.lossCalories, gain = analysis.gainCalories;
     return _StatsCard(
       title: 'Calories per day',
-      action: OutlinedButton.icon(
-        icon: const Icon(Icons.add, size: 18),
-        label: const Text('Add training'),
-        onPressed: () => _editTraining(analysis),
+      action: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add training'),
+            onPressed: () => _editTraining(analysis),
+          ),
+          if (planned != null)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.edit_calendar, size: 18),
+              label: const Text('Use training plan'),
+              onPressed: () async {
+                await StorageService.saveTraining(planned);
+                await Reminders.instance.update();
+                await _load();
+              },
+            ),
+        ],
       ),
       missing: [
         if (analysis.weightKg == null) 'weight',

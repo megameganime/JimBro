@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:jim_bro/data/activities.dart';
+import 'package:jim_bro/data/exercise_library.dart' show builtInTemplates;
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
@@ -10,6 +11,7 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/health_data.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
@@ -77,13 +79,14 @@ class StorageService {
   /// Which reminders are on, and when they come.
   static Future<ReminderSettings> getReminders() async {
     final row = await _db.select(_db.settings).getSingle();
-    return ReminderSettings(weighIn: row.reminderMinutes, meals: row.mealReminders, burn: row.burnReminderMinutes);
+    return ReminderSettings(weighIn: row.reminderMinutes, meals: row.mealReminders, burn: row.burnReminderMinutes, training: row.trainingReminderMinutes);
   }
 
   static Future<void> saveReminders(ReminderSettings reminders) => _db.update(_db.settings).write(SettingsCompanion(
         reminderMinutes: Value(reminders.weighIn),
         mealReminders: Value(reminders.meals),
         burnReminderMinutes: Value(reminders.burn),
+        trainingReminderMinutes: Value(reminders.training),
       ));
 
   /// The meals of a day by time: the user's own schedule, or the recommended one.
@@ -468,8 +471,63 @@ class StorageService {
     }).toList();
   }
 
-  static Future<void> deleteWorkoutTemplate(String id) =>
-      (_db.delete(_db.templates)..where((t) => t.id.equals(id))).go();
+  static Future<void> deleteWorkoutTemplate(String id) => _db.transaction(() async {
+        await (_db.delete(_db.templates)..where((t) => t.id.equals(id))).go();
+        await (_db.delete(_db.plannedWorkouts)..where((p) => p.templateId.equals(id))).go();
+      });
+
+  /// The user's own templates, followed by the built-in ones.
+  static Future<List<WorkoutTemplate>> getAllTemplates() async => [...await getWorkoutTemplates(), ...builtInTemplates];
+
+  static Future<TrainingPlan> getTrainingPlan() async {
+    final templates = {for (final template in await getAllTemplates()) template.id: template};
+    final rows = await (_db.select(_db.plannedWorkouts)..orderBy([(p) => OrderingTerm.asc(p.position)])).get();
+    final week = List<WorkoutTemplate?>.filled(7, null), rotation = <WorkoutTemplate>[];
+    for (final row in rows) {
+      final template = templates[row.templateId];
+      if (template == null) continue;
+      row.rotation ? rotation.add(template) : week[row.position] = template;
+    }
+    return TrainingPlan(
+      rotates: (await _db.select(_db.settings).getSingle()).planRotates,
+      week: week,
+      rotation: rotation,
+    );
+  }
+
+  static Future<void> saveTrainingPlan(TrainingPlan plan) => _db.transaction(() async {
+        await _db.update(_db.settings).write(SettingsCompanion(planRotates: Value(plan.rotates)));
+        await _db.delete(_db.plannedWorkouts).go();
+        for (final (rotation, templates) in [(false, plan.week), (true, plan.rotation)]) {
+          for (final (i, template) in templates.indexed) {
+            if (template == null) continue;
+            await _db.into(_db.plannedWorkouts).insert(
+                PlannedWorkoutsCompanion.insert(rotation: rotation, position: i, templateId: template.id));
+          }
+        }
+      });
+
+  /// What the training plan says about the day of [now], which is today unless a test changes it.
+  static Future<PlanOfTheDay> getPlanOfTheDay({DateTime? now}) async {
+    final plan = await getTrainingPlan(), today = now ?? DateTime.now(), day = dayKey(today);
+    final sets = _db.select(_db.workoutSets).join([
+      innerJoin(_db.workoutExercises, _db.workoutExercises.id.equalsExp(_db.workoutSets.workoutExerciseId)),
+    ])
+      ..where(_db.workoutExercises.workoutId.equalsExp(_db.workouts.id));
+    // earlier workouts only count with sets, but today's may just have been started
+    final done = _db.select(_db.workouts)
+      ..where((w) =>
+          w.templateId.isIn(plan.rotation.map((template) => template.id)) &
+          (w.day.equals(day) | (w.day.isSmallerThanValue(day) & existsQuery(sets))))
+      ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)])
+      ..limit(max(1, plan.rotation.length));
+    return PlanOfTheDay(
+      plan,
+      today,
+      done: [for (final workout in await done.get()) workout.templateId!],
+      workouts: await getWorkoutInstancesForDate(today),
+    );
+  }
 
   /// Writes [template] to [db]. Call inside a transaction.
   static Future<void> writeTemplate(AppDatabase db, WorkoutTemplate template) async {
