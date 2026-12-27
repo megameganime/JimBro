@@ -6,7 +6,7 @@ GitHub shows the text of a version on its release page, and the app shows it bef
 
 ### ✨ New Features
 - Log sets one by one on a page made for training, with what you did last time already filled in
-- A rest timer starts after every set, with a sound or notification when it's over, and its length can be set for each exercise
+- A rest timer starts after every set, with a sound or notification when it's over. Its length can be set for each exercise
 - Plan your training by weekday or in turns. The plan of the day shows it on the home page, and a reminder can tell you about it
 - Tap an exercise to see everything you did with it, its progress in a chart and your records
 - Get weight and reps suggested for the next workout, for exercises that have a target

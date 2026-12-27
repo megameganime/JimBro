@@ -145,6 +145,25 @@ class Notifications {
   );
   Timer? _restTimer;
 
+  /// Shows the time left until [end], also when Android would announce the end too late.
+  Future<void> _showCountdown(DateTime end, {required String next}) => _plugin.show(
+        id: _restId + 1,
+        title: 'Rest',
+        body: next,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'rest_countdown',
+            'Rest countdown',
+            importance: Importance.low,
+            priority: Priority.low,
+            when: end.millisecondsSinceEpoch,
+            usesChronometer: true,
+            chronometerCountDown: true,
+            timeoutAfter: end.difference(DateTime.now()).inMilliseconds,
+          ),
+        ),
+      );
+
   /// Tells the user at [end] that the rest between two sets is over.
   Future<void> planRest(DateTime end, {required String next}) async {
     const title = 'Rest is over';
@@ -172,6 +191,7 @@ class Notifications {
         androidScheduleMode:
             await areOnTime() ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
       );
+      if (_android != null) await _showCountdown(end, next: next);
     } catch (error) {
       debugPrint('Rest timer not planned: $error');
     }
@@ -180,7 +200,9 @@ class Notifications {
   Future<void> cancelRest() async {
     _restTimer?.cancel();
     try {
-      if (await _init()) await _plugin.cancel(id: _restId);
+      if (!await _init()) return;
+      await _plugin.cancel(id: _restId);
+      if (_android != null) await _plugin.cancel(id: _restId + 1);
     } catch (error) {
       debugPrint('Rest timer not cancelled: $error');
     }

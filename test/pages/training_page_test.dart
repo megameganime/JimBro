@@ -179,6 +179,24 @@ void main() {
     });
   });
 
+  testWidgets('the rest timer can be allowed to be on time', (tester) async {
+    notifications.onTime = false;
+    await start(tester);
+    await tap(tester, find.byTooltip('Log set 1 of Bench'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Tell me on time'));
+    expect(notifications.onTime, isTrue);
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byTooltip('Tell me on time'), findsNothing);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the suggested set is filled in with one tap', (tester) async {
     Exercise bench(List<SetEntry> sets) => Exercise(id: 'curl', name: 'Curl', sets: sets, target: '3 sets of 6–8 reps');
     await logWorkout(daysAgo(7), [bench([aSet(10, 12), aSet(20, 8), aSet(20, 8)])], template: 'arms', id: 'arms1');

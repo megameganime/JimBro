@@ -328,6 +328,7 @@ class _Tour {
     await step('workout-as-template', () => tester.tap(find.text('Save as template').last));
     await keyboard();
     await cancel();
+    (Reminders.instance.notifications as FakeNotifications).onTime = false;
     await step('training', () => press(find.text('Continue')));
     await step('training-new-set', () => press(find.text('Add Set').last));
     await step('training-rest', () => press(find.byTooltip('Log set 1 of Dips')));

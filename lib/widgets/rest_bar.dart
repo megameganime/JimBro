@@ -42,6 +42,7 @@ class _RestBarState extends State<RestBar> {
   late final Timer _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
   late final _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
   bool _isHidden = false;
+  bool _isOnTime = true;
 
   Duration get _left => widget.end.difference(RestBar.clock());
 
@@ -50,6 +51,12 @@ class _RestBarState extends State<RestBar> {
     super.initState();
     _timer;
     _lifecycle;
+    _checkOnTime();
+  }
+
+  Future<void> _checkOnTime() async {
+    final isOnTime = await Reminders.instance.areOnTime();
+    if (mounted) setState(() => _isOnTime = isOnTime);
   }
 
   @override
@@ -69,6 +76,7 @@ class _RestBarState extends State<RestBar> {
   void _onShow() {
     _isHidden = false;
     Reminders.instance.notifications.cancelRest();
+    _checkOnTime();
     _tick();
   }
 
@@ -136,6 +144,12 @@ class _RestBarState extends State<RestBar> {
                   _buildButton('−30 s', () => _change(-RestBar.step)),
                   _buildButton('+30 s', () => _change(RestBar.step)),
                   _buildButton('Skip', widget.onDone),
+                  if (!_isOnTime)
+                    IconButton(
+                      tooltip: 'Tell me on time',
+                      icon: const Icon(Icons.alarm_on),
+                      onPressed: Reminders.instance.requestOnTime,
+                    ),
                 ],
               ),
             ],
