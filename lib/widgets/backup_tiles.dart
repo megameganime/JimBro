@@ -8,6 +8,7 @@ import 'package:jim_bro/logic/csv.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/menu.dart';
 
 /// Saves everything in one file and brings it back, on any device.
 class BackupTiles extends StatefulWidget {
@@ -133,15 +134,26 @@ class _BackupTilesState extends State<BackupTiles> {
           subtitle: Text('Back to the data from before ${Formats.date(restoredAt)}'),
           onTap: _isBusy ? null : () => _run(_undo),
         ),
-      PopupMenuButton<Future<String?> Function()>(
-        tooltip: '',
-        enabled: !_isBusy,
-        onSelected: _run,
-        itemBuilder: (context) => [
-          PopupMenuItem(value: () => _exportTable('workouts', StorageService.getWorkoutTable), child: const Text('Workouts')),
-          PopupMenuItem(value: () => _exportTable('weights', StorageService.getWeightTable), child: const Text('Weights')),
-        ],
-        child: const ListTile(leading: Icon(Icons.table_chart), title: Text('Export for spreadsheets')),
+      Builder(
+        builder: (context) => ListTile(
+          leading: const Icon(Icons.table_chart),
+          title: const Text('Export for spreadsheets'),
+          onTap: _isBusy
+              ? null
+              : () async {
+                  final export = await openMenu(context, [
+                    PopupMenuItem(
+                      value: () => _exportTable('workouts', StorageService.getWorkoutTable),
+                      child: const Text('Workouts'),
+                    ),
+                    PopupMenuItem(
+                      value: () => _exportTable('weights', StorageService.getWeightTable),
+                      child: const Text('Weights'),
+                    ),
+                  ]);
+                  if (export != null) await _run(export);
+                },
+        ),
       ),
     ]);
   }

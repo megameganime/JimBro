@@ -638,6 +638,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   children: [
                     Flexible(
                       child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
                         onTap: () => _openExercise(ex),
                         child: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),

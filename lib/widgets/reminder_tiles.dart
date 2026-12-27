@@ -8,6 +8,7 @@ import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/menu.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
 /// Bell of a card that opens the settings of the reminder that belongs to it.
@@ -209,13 +210,17 @@ class _ReminderTilesState extends State<ReminderTiles> {
             onTap: () => _moveMeal(i),
           ),
         if (_meals.length < MealTime.maxPerDay)
-          PopupMenuButton<MealKind>(
-            tooltip: '',
-            onSelected: _addMeal,
-            itemBuilder: (context) => [
-              for (final kind in MealKind.values) PopupMenuItem(value: kind, child: Text(kind.label)),
-            ],
-            child: const ListTile(leading: Icon(Icons.add), title: Text('Add meal')),
+          Builder(
+            builder: (context) => ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('Add meal'),
+              onTap: () async {
+                final kind = await openMenu(context, [
+                  for (final kind in MealKind.values) PopupMenuItem(value: kind, child: Text(kind.label)),
+                ]);
+                if (kind != null) await _addMeal(kind);
+              },
+            ),
           ),
         if (!listEquals(_meals, MealTime.recommended))
           ListTile(

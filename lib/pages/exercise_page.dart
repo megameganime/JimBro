@@ -217,7 +217,7 @@ class _ExercisePageState extends State<ExercisePage> {
               ),
           if (measures.contains(Measure.heaviest))
             TextButton.icon(
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
               icon: const Icon(Icons.tune, size: 18),
               label: Text('Weight step: ${_unit.format(_step ?? _unit.step)}'),
               onPressed: _editStep,

@@ -417,6 +417,7 @@ class _StatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: onEdit,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),

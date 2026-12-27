@@ -149,6 +149,7 @@ class _ActivityPageState extends State<ActivityPage> {
             )
           else
             InkWell(
+              borderRadius: BorderRadius.circular(12),
               onTap: () => _edit(plan, entry),
               child: _ActivityRow(
                 entry.activity,

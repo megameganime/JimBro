@@ -4,6 +4,7 @@ import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/menu.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/template_items.dart';
 
@@ -20,7 +21,6 @@ class PlanPage extends StatefulWidget {
 class _PlanPageState extends State<PlanPage> {
   List<WorkoutTemplate> _templates = [];
   TrainingPlan? _plan;
-  final _addMenu = GlobalKey<PopupMenuButtonState<String>>();
 
   @override
   void initState() {
@@ -132,17 +132,16 @@ class _PlanPageState extends State<PlanPage> {
         Wrap(
           alignment: WrapAlignment.center,
           children: [
-            PopupMenuButton<String>(
-              key: _addMenu,
-              tooltip: '',
-              onSelected: (id) => _change(plan.copyWith(rotation: [...plan.rotation, _find(id)!])),
-              itemBuilder: (context) => [
-                for (final template in _templates) PopupMenuItem(value: template.id, child: Text(template.name)),
-              ],
-              child: TextButton.icon(
+            Builder(
+              builder: (context) => TextButton.icon(
                 icon: const Icon(Icons.add),
                 label: const Text('Add workout'),
-                onPressed: () => _addMenu.currentState!.showButtonMenu(),
+                onPressed: () async {
+                  final id = await openMenu(context, [
+                    for (final template in _templates) PopupMenuItem(value: template.id, child: Text(template.name)),
+                  ]);
+                  if (id != null) await _change(plan.copyWith(rotation: [...plan.rotation, _find(id)!]));
+                },
               ),
             ),
             if (plan.rotation.length > 1)

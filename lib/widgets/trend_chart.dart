@@ -228,31 +228,34 @@ class TrendValue extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              excludeFromSemantics: true, // the same as the button of the card
-              onTap: onTap,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GradientText(value, fontSize: 52),
-                  if (onUnit == null)
-                    Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: label)
-                  else
-                    Tooltip(
-                      message: unitTooltip ?? '',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: onUnit,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
-                          child: Row(children: [label, const Icon(Icons.swap_vert, size: 18, color: color)]),
-                        ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  excludeFromSemantics: true, // the same as the button of the card
+                  onTap: onTap,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GradientText(value, fontSize: 52),
+                      if (onUnit == null) Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: label),
+                    ],
+                  ),
+                ),
+                if (onUnit != null)
+                  Tooltip(
+                    message: unitTooltip ?? '',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: onUnit,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
+                        child: Row(children: [label, const Icon(Icons.swap_vert, size: 18, color: color)]),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),

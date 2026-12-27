@@ -167,6 +167,7 @@ ThemeData _buildTheme(AppPalette p, Brightness brightness) {
     extensions: [p],
     dividerTheme: DividerThemeData(color: p.track, thickness: 1, space: 1),
     iconTheme: IconThemeData(color: p.ink2),
+    listTileTheme: ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
     cardTheme: CardThemeData(
       color: p.soft,
       elevation: 0,

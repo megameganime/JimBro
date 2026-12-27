@@ -313,6 +313,7 @@ class _TrainingPageState extends State<TrainingPage> {
             children: [
               Flexible(
                 child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () => _openExercise(exercise.name),
                   child: Text(
                     exercise.name,

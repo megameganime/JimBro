@@ -131,8 +131,40 @@ class _Tour {
     _step = name;
     await action?.call();
     await tester.pumpAndSettle();
+    _checkHighlights();
     await screenshot(tester, '$id/$name');
   }
+
+  /// What lights up when it's pointed at has to look alike everywhere: rounded, and only once.
+  void _checkHighlights() {
+    bool isOn(InkResponse ink) => ink.onTap != null || ink.onTapDown != null;
+    for (final element in find.byType(InkResponse, skipOffstage: false).evaluate().followedBy(find.byType(InkWell).evaluate())) {
+      final ink = element.widget as InkResponse;
+      if (!isOn(ink)) continue;
+      final size = element.size!;
+      var isRounded = !ink.containedInkWell || ink.borderRadius != null || ink.customBorder != null;
+      element.visitAncestorElements((ancestor) {
+        final widget = ancestor.widget;
+        // the corners of menus and pills are cut off
+        if (widget is Material && widget.clipBehavior != Clip.none || widget is PopupMenuItem || widget is ClipRRect) {
+          isRounded = true;
+        }
+        if (widget is InkResponse && isOn(widget)) {
+          final around = ancestor.size!;
+          if (around.width - size.width < 32 && around.height - size.height < 32) {
+            _problems.add('$_step: two highlights for ${_textIn(element)}');
+          }
+        }
+        return widget is! Scaffold && widget is! Dialog;
+      });
+      if (!isRounded) _problems.add('$_step: square highlight for ${_textIn(element)}');
+    }
+  }
+
+  static String _textIn(Element element) => [
+        for (final text in find.descendant(of: find.byElementPredicate((e) => e == element), matching: find.byType(Text)).evaluate())
+          (text.widget as Text).data,
+      ].join(' ');
 
   /// Opens the keyboard, looks at the screen and closes it again.
   Future<void> keyboard() async {

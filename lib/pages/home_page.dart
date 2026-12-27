@@ -285,6 +285,7 @@ class HomePageState extends State<HomePage> with RouteAware {
             ),
           for (final suggestion in _suggestions)
             InkWell(
+              borderRadius: BorderRadius.circular(12),
               onTap: () => openExercise(context, suggestion.exercise),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
