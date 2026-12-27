@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
+import 'package:jim_bro/widgets/glass.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,7 @@ class MyApp extends StatelessWidget {
       title: 'JimBro',
       theme: Provider.of<ThemeProvider>(context).changeThemeDataTo,
       home: const HomePage(),
+      scrollBehavior: const GlassScrollBehavior(),
       navigatorObservers: [routeObserver], // register observer
       routes: {
       '/settings': (ctx) => SettingsPage(),

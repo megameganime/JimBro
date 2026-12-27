@@ -131,6 +131,20 @@ class GlassBar extends StatelessWidget {
   }
 }
 
+/// Lets pages bounce at their ends on Android too. Its usual stretching draws the page in a layer of
+/// its own, where the glass can't blur the background.
+class GlassScrollBehavior extends MaterialScrollBehavior {
+  const GlassScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => getPlatform(context) == TargetPlatform.android
+      ? const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics())
+      : super.getScrollPhysics(context);
+}
+
 /// Frosted glass panel.
 class GlassCard extends StatelessWidget {
   final Widget child;
