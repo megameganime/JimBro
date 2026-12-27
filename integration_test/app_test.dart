@@ -126,7 +126,8 @@ void main() {
     await waitUntil(tester, () => find.text('177.5').evaluate().isNotEmpty && find.text('$eaten').evaluate().isNotEmpty);
     expect(find.text('$eaten'), findsWidgets);
     expect(await StorageService.getMealTimes(), hasLength(3));
-    expect(find.text('177.5'), findsOneWidget, reason: '80.5 kg in pounds');
+    // the chart can have the same number on its axis
+    expect(find.text('177.5'), findsWidgets, reason: '80.5 kg in pounds');
     expect(find.text('Goal 165.3 lb'), findsOneWidget);
     expect(find.text('Goal 2400 kcal'), findsOneWidget);
     expect(find.text('302'), findsOneWidget, reason: 'burned today');
