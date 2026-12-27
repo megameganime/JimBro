@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/pages/activity_page.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/pages/food_choices_page.dart';
 import 'package:jim_bro/pages/food_page.dart';
 import 'package:jim_bro/pages/home_page.dart';
 import 'package:jim_bro/pages/meals_page.dart';
@@ -59,6 +60,7 @@ class MyApp extends StatelessWidget {
       '/stats': (ctx) => const StatsPage(),
       '/meals': (ctx) => const MealsPage(),
       '/food': (ctx) => const FoodPage(),
+      '/food-choices': (ctx) => const FoodChoicesPage(),
       '/activity': (ctx) => const ActivityPage(),
       '/plan': (ctx) => const PlanPage(),
       },

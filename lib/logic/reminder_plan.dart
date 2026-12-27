@@ -120,7 +120,7 @@ String? _describeMeal(CaloriePlan plan, MealTime meal, int daysAhead) {
     if (kcal == null) return null;
   }
   if (kcal == null) return 'Set a calorie goal to see how much to eat.';
-  final dish = suggestDishes(meal.kind, kcal, _at(plan.now, daysAhead, 0), count: 1).firstOrNull;
+  final dish = suggestDishes(meal.kind, kcal, _at(plan.now, daysAhead, 0), count: 1, choices: plan.choices).firstOrNull;
   return 'About $kcal kcal${dish == null ? '' : ', for example ${_inSentence(dish.name)}'}.';
 }
 

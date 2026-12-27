@@ -75,24 +75,16 @@ class _FoodPageState extends State<FoodPage> {
   }
 
   Future<void> _logAgain(List<FoodEntry> foods) async {
-    final messenger = ScaffoldMessenger.of(context), now = TimeOfDay.now();
+    final now = TimeOfDay.now();
     final ids = await StorageService.saveFoods([
       for (final food in foods) food.again(day: DateTime.now(), minutes: now.hour * 60 + now.minute),
     ]);
     await _reload();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Logged ${_sum(foods)} kcal for today'),
-        persist: false,
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await StorageService.deleteFoods(ids);
-            await _reload();
-          },
-        ),
-      ));
+    if (!mounted) return;
+    showUndo(context, 'Logged ${_sum(foods)} kcal for today', () async {
+      await StorageService.deleteFoods(ids);
+      await _reload();
+    });
   }
 
   static int _sum(List<FoodEntry> foods) => foods.fold(0, (sum, food) => sum + food.kcal);

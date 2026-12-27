@@ -5,10 +5,12 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/meal_choices.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/calorie_goal_dialog.dart';
+import 'package:jim_bro/widgets/dish_form.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
@@ -47,7 +49,7 @@ class _MealsPageState extends State<MealsPage> {
   }
 
   Future<void> _logDish(Dish dish, MealKind meal) async {
-    final messenger = ScaffoldMessenger.of(context), now = DateTime.now();
+    final now = DateTime.now();
     final foods = [
       for (final portion in dish.portions)
         FoodEntry(
@@ -62,19 +64,30 @@ class _MealsPageState extends State<MealsPage> {
     ];
     final ids = await StorageService.saveFoods(foods);
     await _reload();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Logged ${foods.fold(0, (sum, food) => sum + food.kcal)} kcal'),
-        persist: false,
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await StorageService.deleteFoods(ids);
-            await _reload();
-          },
-        ),
-      ));
+    if (!mounted) return;
+    showUndo(context, 'Logged ${foods.fold(0, (sum, food) => sum + food.kcal)} kcal', () async {
+      await StorageService.deleteFoods(ids);
+      await _reload();
+    });
+  }
+
+  Future<void> _hideDish(String name) async {
+    await StorageService.hideDish(name);
+    await _reload();
+    if (!mounted) return;
+    showUndo(context, '$name won’t be suggested again', () async {
+      await StorageService.showDish(name);
+      await _reload();
+    });
+  }
+
+  Future<void> _editDish(OwnDish own, MealChoices choices) async {
+    if (await showDishForm(context, choices, own: own)) await _load();
+  }
+
+  Future<void> _openChoices() async {
+    await Navigator.of(context).pushNamed('/food-choices');
+    if (mounted) await _load();
   }
 
   Future<void> _setGoal(CaloriePlan plan) async {
@@ -90,7 +103,11 @@ class _MealsPageState extends State<MealsPage> {
   Widget build(BuildContext context) {
     final plan = _plan;
     return GlassScaffold(
-      appBar: glassAppBar(context, title: const Text('What to eat')),
+      appBar: glassAppBar(
+        context,
+        title: const Text('What to eat'),
+        actions: [IconButton(tooltip: 'Food choices', icon: const Icon(Icons.tune), onPressed: _openChoices)],
+      ),
       body: Builder(
         builder: (context) => ListView(
           padding: glassPagePadding(context, maxWidth: 720),
@@ -174,14 +191,19 @@ class _MealsPageState extends State<MealsPage> {
   String _formatTime(int minutes) => TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
 
   Widget _buildDishes(CaloriePlan plan, MealTime meal, int kcal) {
-    final p = context.palette;
+    final p = context.palette, choices = plan.choices;
+    final suggested = suggestDishes(meal.kind, kcal, plan.now, choices: choices);
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionTitle('About $kcal kcal', eyebrow: meal.kind.label),
           const SizedBox(height: 4),
-          for (final (i, dish) in suggestDishes(meal.kind, kcal, plan.now).indexed) ...[
+          if (suggested.isEmpty) ...[
+            const SizedBox(height: 4),
+            Text('No dish fits your choices.', style: TextStyle(color: p.ink2)),
+          ],
+          for (final (i, dish) in suggested.indexed) ...[
             if (i > 0) const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -200,10 +222,26 @@ class _MealsPageState extends State<MealsPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    tooltip: 'Log ${dish.name}',
-                    onPressed: () => _logDish(dish, meal.kind),
+                  Column(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        tooltip: 'Log ${dish.name}',
+                        onPressed: () => _logDish(dish, meal.kind),
+                      ),
+                      if (choices.own.where((own) => own.dish.name == dish.name).firstOrNull case final own?)
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          tooltip: 'Edit ${dish.name}',
+                          onPressed: () => _editDish(own, choices),
+                        )
+                      else
+                        IconButton(
+                          icon: const Icon(Icons.not_interested),
+                          tooltip: 'Don’t suggest ${dish.name} again',
+                          onPressed: () => _hideDish(dish.name),
+                        ),
+                    ],
                   ),
                 ],
               ),

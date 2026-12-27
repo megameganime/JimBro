@@ -6,6 +6,7 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/meal_choices.dart';
 
 /// When too much was eaten.
 enum BurnPeriod {
@@ -47,6 +48,7 @@ class CaloriePlan {
 
   /// The meals of a day, by time.
   final List<MealTime> meals;
+  final MealChoices choices;
   final DateTime now;
 
   CaloriePlan({
@@ -58,6 +60,7 @@ class CaloriePlan {
     this.entries = const [],
     this.activities = const [],
     this.meals = MealTime.recommended,
+    this.choices = const MealChoices(),
     required this.now,
   });
 
@@ -73,6 +76,7 @@ class CaloriePlan {
         entries: entries,
         activities: activities,
         meals: meals,
+        choices: choices,
         now: now ?? this.now,
       );
 

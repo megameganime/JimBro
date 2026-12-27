@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
+import 'package:jim_bro/data/foods.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -282,12 +284,36 @@ class _Tour {
     await cancel();
     await _plan();
 
+    // the bread counts as one of the meals, depending on the time of the test
+    await StorageService.deleteFoods([for (final food in await StorageService.getFoods()) if (food.id != null && DateUtils.isSameDay(food.day, daysAgo(0))) food.id!]);
+    await StorageService.saveMealTimes([const MealTime(MealKind.lunch, 23 * 60 + 58), const MealTime(MealKind.dinner, 23 * 60 + 59)]);
     await step('meals', () async {
       await tester.pumpAndSettle();
       await press(find.text('What to eat'));
     });
     await step('meals-end', () => scroll(3000));
+    await press(find.byIcon(Icons.not_interested).last);
+    await StorageService.saveOwnDish((
+      id: null,
+      meals: {...MealKind.values},
+      dish: const Dish('Scrambled eggs like my grandmother makes them', [Portion(Foods.scrambledEggs, 200), Portion(Foods.bread, 64)]),
+    ));
+    await step('food-choices', () => press(find.byTooltip('Food choices')));
+    await press(find.widgetWithText(FilterChip, 'Vegan'));
+    await step('food-choices-end', () => scroll(3000));
+    await step('edit-dish', () => press(find.text('Scrambled eggs like my grandmother makes them')));
+    await step('edit-dish-mistakes', () async {
+      await tester.enterText(field('Name'), 'popcorn');
+      await tester.enterText(field('Amount in oz').evaluate().isEmpty ? field('Amount in g') : field('Amount in oz'), 'x');
+      await press(find.text('Save'));
+    });
+    await keyboard();
+    await cancel();
     await back();
+    await step('meals-vegan');
+    await back();
+    await StorageService.saveLeftOut({});
+    await StorageService.saveMealTimes(const []);
     await StorageService.saveCalories(CalorieEntry(daysAgo(0), 5000));
     await StorageService.saveCalories(CalorieEntry(daysAgo(1), 4000));
     await step('activity', () async {

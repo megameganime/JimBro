@@ -286,10 +286,13 @@ Future<void> showSettingsDialog(BuildContext context, {required String title, re
     );
 
 /// Says that [name] was deleted and offers to bring it back, until the page of [context] closes.
-void offerUndo(BuildContext context, String name, Future<void> Function() undo) {
+void offerUndo(BuildContext context, String name, Future<void> Function() undo) => showUndo(context, 'Deleted $name', undo);
+
+/// Says what was done and offers to [undo] it, until the page of [context] closes.
+void showUndo(BuildContext context, String text, Future<void> Function() undo) {
   final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
   final message = messenger.showSnackBar(SnackBar(
-    content: Text('Deleted $name'),
+    content: Text(text),
     persist: false,
     action: SnackBarAction(label: 'Undo', onPressed: undo),
   ));

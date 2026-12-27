@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show listEquals, mergeSort;
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/exercise_library.dart';
+import 'package:jim_bro/data/foods.dart';
 import 'package:jim_bro/local_storage/backup.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
@@ -22,10 +23,12 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/meal_choices.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -226,6 +229,53 @@ class StorageService {
 
   static Future<void> saveProteinGoal(int? grams) =>
       _db.update(_db.settings).write(SettingsCompanion(proteinGoal: Value(grams)));
+
+  /// What the user wants to get suggested, and what not.
+  static Future<MealChoices> getMealChoices() async {
+    final marks = FoodMark.values.asNameMap(), kinds = MealKind.values.asNameMap();
+    final foods = await (_db.select(_db.ownDishFoods)..orderBy([(f) => OrderingTerm.asc(f.position)])).get();
+    return MealChoices(
+      leftOut: {...?(await _db.select(_db.settings).getSingle()).leftOut?.split(',').map((name) => marks[name]).nonNulls},
+      hidden: {for (final row in await _db.select(_db.hiddenDishes).get()) row.name},
+      own: [
+        for (final row in await _db.select(_db.ownDishes).get())
+          (
+            id: row.id,
+            meals: {...row.meals.split(',').map((name) => kinds[name]).nonNulls},
+            dish: Dish(row.name, [
+              for (final food in foods)
+                // a food the app doesn't know could contain anything
+                if (food.dishId == row.id) Portion(Foods.find(food.food) ?? Food(food.food, 0, 0), food.grams),
+            ]),
+          ),
+      ],
+    );
+  }
+
+  static Future<void> saveLeftOut(Set<FoodMark> marks) => _db
+      .update(_db.settings)
+      .write(SettingsCompanion(leftOut: Value(textOrNull(marks.map((mark) => mark.name).join(',')))));
+
+  static Future<void> hideDish(String name) =>
+      _db.into(_db.hiddenDishes).insertOnConflictUpdate(HiddenDishesCompanion.insert(name: name));
+
+  static Future<void> showDish(String name) => (_db.delete(_db.hiddenDishes)..where((d) => d.name.equals(name))).go();
+
+  /// Saves [own], replacing the one with the same id.
+  static Future<void> saveOwnDish(OwnDish own) => _db.transaction(() async {
+        if (own.id case final id?) await deleteOwnDish(id);
+        final row = await _db.into(_db.ownDishes).insertReturning(OwnDishesCompanion.insert(
+              id: Value.absentIfNull(own.id),
+              name: own.dish.name,
+              meals: own.meals.map((kind) => kind.name).join(','),
+            ));
+        for (final (i, portion) in own.dish.portions.indexed) {
+          await _db.into(_db.ownDishFoods).insert(
+              OwnDishFoodsCompanion.insert(dishId: row.id, position: i, food: portion.food.name, grams: portion.grams));
+        }
+      });
+
+  static Future<void> deleteOwnDish(int id) => (_db.delete(_db.ownDishes)..where((d) => d.id.equals(id))).go();
 
   // ----- Activity -----
   /// Saves what the user did, replacing the entry with the same id, or what another app measured.
@@ -532,6 +582,7 @@ class StorageService {
       goal: await getCalorieGoal(),
       burnGoal: await getBurnGoal(),
       ownProteinGoal: await getProteinGoal(),
+      choices: await getMealChoices(),
       foods: foods,
       entries: _sumUp(foods),
       activities: await _getActivities(analysis.burnRate),

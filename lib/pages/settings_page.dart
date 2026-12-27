@@ -175,6 +175,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: _openWeightEdit,
                 ),
                 ListTile(
+                  leading: const Icon(Icons.restaurant),
+                  title: const Text('Food choices'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).pushNamed('/food-choices'),
+                ),
+                ListTile(
                   leading: Icon(Icons.delete_forever, color: context.palette.red),
                   title: Text('Clear app data', style: TextStyle(color: context.palette.red)),
                   onTap: _processing ? null : _confirmAndClearPrefs,

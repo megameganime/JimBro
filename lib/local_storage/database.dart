@@ -48,6 +48,8 @@ class Settings extends Table {
   IntColumn get muscleSetsMax => integer().nullable()();
   // grams per day, or null for the recommended ones
   IntColumn get proteinGoal => integer().nullable()();
+  // what shouldn't be in suggested dishes, separated by commas
+  TextColumn get leftOut => text().nullable()();
   // whether logged weights and calories say how much to eat, instead of a formula
   BoolColumn get measuredNeeds => boolean().withDefault(const Constant(false))();
 
@@ -78,6 +80,36 @@ class FoodEntries extends Table {
   RealColumn get grams => real().nullable()();
   IntColumn get kcal => integer()();
   RealColumn get protein => real().nullable()();
+}
+
+/// Dishes that shouldn't be suggested anymore.
+@DataClassName('HiddenDishRow')
+class HiddenDishes extends Table {
+  TextColumn get name => text()();
+
+  @override
+  Set<Column> get primaryKey => {name};
+}
+
+/// Dishes the user added.
+@DataClassName('OwnDishRow')
+class OwnDishes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  // the kinds, separated by commas
+  TextColumn get meals => text()();
+}
+
+@DataClassName('OwnDishFoodRow')
+class OwnDishFoods extends Table {
+  IntColumn get dishId => integer().references(OwnDishes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  // the name of a food in the app
+  TextColumn get food => text()();
+  RealColumn get grams => real()();
+
+  @override
+  Set<Column> get primaryKey => {dishId, position};
 }
 
 /// Calories of days that were logged as a single number, before there were [FoodEntries]. Both are
@@ -359,6 +391,9 @@ class WeeksOff extends Table {
   CustomExercises,
   Calories,
   FoodEntries,
+  HiddenDishes,
+  OwnDishes,
+  OwnDishFoods,
   Profiles,
   MealTimes,
   Activities,
@@ -467,6 +502,9 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(favoriteExercises);
             await m.createTable(trainingGoals);
             await m.createTable(foodEntries);
+            await m.createTable(hiddenDishes);
+            await m.createTable(ownDishes);
+            await m.createTable(ownDishFoods);
             await m.createTable(weeksOff);
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
@@ -475,6 +513,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.muscleSetsMax);
             await m.addColumn(settings, settings.measuredNeeds);
             await m.addColumn(settings, settings.proteinGoal);
+            await m.addColumn(settings, settings.leftOut);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);
               await m.addColumn(customExercises, customExercises.kind);
