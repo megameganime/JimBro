@@ -27,7 +27,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - name: Compare the tag with pubspec.yaml
-        run: grep -qE "^version: ${GITHUB_REF_NAME#v}\+[0-9]+\s*$" pubspec.yaml
+        run: |
+          grep -qE "^version: ${GITHUB_REF_NAME#v}\+[0-9]+\s*$" pubspec.yaml
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
