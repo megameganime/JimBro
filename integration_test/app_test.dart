@@ -30,6 +30,12 @@ void main() {
   Future<void> openDatabase() async => AppDatabase.instance = AppDatabase.named('jim_bro_integration_test');
 
   testWidgets('everything that was logged is still there after a restart', (tester) async {
+    // what is logged today has to be from today until the end
+    final now = DateTime.now(), midnight = DateTime(now.year, now.month, now.day + 1);
+    if (midnight.difference(now) case final left when left < const Duration(minutes: 5)) {
+      await Future<void>.delayed(left + const Duration(seconds: 1));
+    }
+
     SharedPreferences.setMockInitialValues({});
     Reminders.instance = Reminders(FakeNotifications());
     HealthSync.instance = HealthSync(FakeHealthApps());
@@ -75,6 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(template.last);
     await tester.pumpAndSettle();
+    await waitUntil(tester, () => isThere(find.text('Change order'))); // once the exercises are there
     await tap(tester, find.text('Add Workout'));
     await waitUntil(tester, () => find.byType(Dialog).evaluate().isEmpty);
     await tester.pageBack();
@@ -99,6 +106,7 @@ void main() {
     expect(find.text('Goal 165.3 lb'), findsOneWidget);
     expect(find.text('Goal 2400 + 302 burned'), findsOneWidget);
     final workout = (await StorageService.getWorkoutInstancesForDate(DateTime.now())).single;
+    expect(workout.exercises, isNotEmpty);
     await tap(tester, find.text('Workouts'));
     final card = find.text('${workout.exercises.length} exercise(s)');
     await waitUntil(tester, () => card.evaluate().isNotEmpty);

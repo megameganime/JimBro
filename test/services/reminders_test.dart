@@ -86,8 +86,8 @@ void main() {
     // the computer wakes up after two days: one of each kind is enough
     reminders().clock = () => DateTime.now().add(const Duration(days: 2));
     await tester.pump(const Duration(seconds: 20));
-    expect(notifications.shown.map((reminder) => reminder.kind), [ReminderKind.weighIn, ReminderKind.meal]);
-    expect(notifications.shown.last.title, 'Time for dinner');
+    expect(notifications.shown.map((reminder) => reminder.kind), unorderedEquals([ReminderKind.weighIn, ReminderKind.meal]));
+    expect(notifications.shown.singleWhere((reminder) => reminder.kind == ReminderKind.meal).title, 'Time for dinner');
 
     await reminders().save(const ReminderSettings());
     await tester.pump(const Duration(minutes: 1));

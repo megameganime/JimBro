@@ -88,9 +88,20 @@ Future<void> waitUntil(WidgetTester tester, bool Function() isTrue) async {
   await tester.pumpAndSettle();
 }
 
+/// Whether [finder] finds anything. `first`, `last` and `at` throw as long as there is nothing to pick from.
+bool isThere(Finder finder) {
+  try {
+    return finder.evaluate().isNotEmpty;
+  } on StateError {
+    return false;
+  } on RangeError {
+    return false;
+  }
+}
+
 /// Taps [finder], waiting for it and scrolling to it first if needed.
 Future<void> tap(WidgetTester tester, Finder finder) async {
-  if (finder.evaluate().isEmpty) await waitUntil(tester, () => finder.evaluate().isNotEmpty);
+  if (!isThere(finder)) await waitUntil(tester, () => isThere(finder));
   expect(finder, findsOneWidget);
   if (finder.hitTestable().evaluate().isEmpty) {
     await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
@@ -103,7 +114,7 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 Finder field(String label) => find.widgetWithText(TextField, label);
 
 Future<void> type(WidgetTester tester, Finder finder, String text) async {
-  if (finder.evaluate().isEmpty) await waitUntil(tester, () => finder.evaluate().isNotEmpty);
+  if (!isThere(finder)) await waitUntil(tester, () => isThere(finder));
   await tester.enterText(finder, text);
   await tester.pumpAndSettle();
 }
