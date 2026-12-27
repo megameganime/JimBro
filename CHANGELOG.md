@@ -2,6 +2,11 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.2.1
+
+### ✨ New Features
+- When you open the app, it looks for a new version once a day and asks if you want to update
+
 ## 1.2.0
 
 ### ✨ New Features

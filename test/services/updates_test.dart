@@ -2,15 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:jim_bro/local_storage/database.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/services/update_installer_io.dart';
 import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/version.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +54,32 @@ void main() {
   test('the version is the same as in pubspec.yaml', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(RegExp(r'^version: (.*)\+\d+\s*$', multiLine: true).firstMatch(pubspec)![1], appVersion);
+  });
+
+  test('looking by itself takes one request a day, and one an hour without an answer', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    SharedPreferences.setMockInitialValues({});
+    AppDatabase.instance = AppDatabase(NativeDatabase.memory());
+    addTearDown(() => AppDatabase.instance.close());
+    var requests = 0, status = 500;
+    Updates start() => updates((_) async {
+          requests++;
+          return http.Response(jsonEncode(release('0.0.1')), status);
+        });
+    var app = start();
+    for (var i = 0; i < 3; i++) {
+      expect(await app.checkDaily(), isNull);
+    }
+    expect(requests, 1);
+    status = 200;
+    for (var i = 0; i < 3; i++) {
+      app = start();
+      expect(await app.checkDaily(), isNull);
+    }
+    expect(requests, 2);
+    await StorageService.saveUpdateCheck(DateTime.now().subtract(const Duration(days: 1)));
+    await start().checkDaily();
+    expect(requests, 3);
   });
 
   group('checking', () {

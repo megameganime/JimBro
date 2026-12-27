@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/services/update_installer.dart';
 import 'package:jim_bro/version.dart';
@@ -33,7 +34,7 @@ enum UpdateWay {
   website,
 }
 
-/// Finds newer versions of the app and installs them. It only goes online when the user asks for it.
+/// Finds newer versions of the app and installs them.
 class Updates {
   /// The updates used by the whole app.
   static Updates instance = Updates(UpdateInstaller.forThisDevice());
@@ -64,6 +65,24 @@ class Updates {
   Future<AppRelease?> check() async {
     final newest = kIsWeb ? await _onWebsite() : await _onGitHub();
     return newest != null && newest.version > installed ? newest : null;
+  }
+
+  DateTime? _lastTry;
+
+  /// A newer version that can be installed on this device, or null. Looks for one at most once a
+  /// day. When that doesn't work, it says nothing and tries again after an hour at the earliest.
+  Future<AppRelease?> checkDaily() async {
+    final now = DateTime.now();
+    if (_lastTry case final last? when now.difference(last).abs() < const Duration(hours: 1)) return null;
+    if (await StorageService.wasUpdateChecked()) return null;
+    _lastTry = now;
+    try {
+      final release = await check();
+      await StorageService.saveUpdateCheck();
+      return release == null || wayOf(release) == UpdateWay.website ? null : release;
+    } on UpdateException {
+      return null;
+    }
   }
 
   Future<AppRelease?> _onGitHub() async {

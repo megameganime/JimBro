@@ -299,6 +299,14 @@ class StorageService {
     ];
   }
 
+  // ----- Updates -----
+  /// Whether the app already looked for a newer version of itself today.
+  static Future<bool> wasUpdateChecked() async =>
+      (await _db.select(_db.settings).getSingle()).updateCheckDay == dayKey(DateTime.now());
+
+  static Future<void> saveUpdateCheck([DateTime? day]) =>
+      _db.update(_db.settings).write(SettingsCompanion(updateCheckDay: Value(dayKey(day ?? DateTime.now()))));
+
   // ----- Data from other apps -----
   /// Whether the user wants steps and activities from other apps to count.
   static Future<bool> getHealthApps() async => (await _db.select(_db.settings).getSingle()).healthApps;

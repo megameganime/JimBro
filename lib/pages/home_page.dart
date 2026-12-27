@@ -4,12 +4,14 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/main.dart';
+import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
+import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/burned_card.dart';
@@ -19,6 +21,7 @@ import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
 import 'package:jim_bro/widgets/plan_card.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
+import 'package:jim_bro/widgets/update_tile.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightChart, WeightChartState;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -40,11 +43,34 @@ class HomePageState extends State<HomePage> with RouteAware {
   bool? _healthApps; // whether other apps are read, or null where there are none
   List<HomeCard> _order = HomeCard.values;
 
+  late final AppLifecycleListener _lifecycle;
+  bool _isOfferingUpdate = false;
+  AppRelease? _update; // found while another page was open
+
   @override
   void initState() {
     super.initState();
     _load();
     HealthSync.instance.addListener(_load);
+    // phones keep an app open for days, so coming back to it counts too
+    _lifecycle = AppLifecycleListener(onResume: _offerUpdate);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerUpdate());
+  }
+
+  /// Asks the user once a day to install a newer version, but never on top of something else.
+  Future<void> _offerUpdate() async {
+    bool isInFront() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+    if (_isOfferingUpdate || !isInFront()) return;
+    _isOfferingUpdate = true;
+    try {
+      final release = _update ?? await Updates.instance.checkDaily();
+      _update = release;
+      if (release == null || !mounted || !isInFront()) return;
+      _update = null;
+      await showUpdate(context, release);
+    } finally {
+      _isOfferingUpdate = false;
+    }
   }
 
   /// Everything the cards show, except for the weights.
@@ -80,6 +106,7 @@ class HomePageState extends State<HomePage> with RouteAware {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     HealthSync.instance.removeListener(_load);
     routeObserver.unsubscribe(this);
     super.dispose();
@@ -91,6 +118,7 @@ class HomePageState extends State<HomePage> with RouteAware {
     // refresh charts when returning to Home
     _weightChartKey.currentState?.refresh();
     _load();
+    _offerUpdate();
   }
 
   // Called when this route has been pushed and is now top

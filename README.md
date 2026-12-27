@@ -136,14 +136,14 @@ keyPassword=...
 
 ## Updating
 
-"Check for updates" in the settings looks for a newer [release](https://github.com/megameganime/JimBro/releases). The app only goes online for that when you tap it.
+When you open the app, it looks for a newer [release](https://github.com/megameganime/JimBro/releases) once a day and asks whether you want to update. "Check for updates" in the settings does that right away. Only the version is looked up, and nothing about you is sent.
 
 | Platform | What happens |
 |---|---|
 | Android | The app downloads the APK and opens Android's installer. The first time, Android asks you to allow installs from JimBro |
 | Windows, Linux (x64) | The app downloads the new version, replaces its own files and starts again |
 | Web | The page loads again with the newest files |
-| iOS | The website opens, because an app can't install its own update there |
+| iOS | "Check for updates" opens the website, because an app can't install its own update there. The app doesn't ask by itself |
 
 Your data stays where it is.
 

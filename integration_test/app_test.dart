@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/services/update_installer.dart';
+import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +43,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     Reminders.instance = Reminders(FakeNotifications());
     HealthSync.instance = HealthSync(FakeHealthApps());
+    // nothing newer, whatever is published
+    Updates.instance = Updates(UpdateInstaller.forThisDevice(), connect: () => MockClient((_) async => http.Response('', 404)));
     await openDatabase();
     await StorageService.clearAll();
     await start(tester);

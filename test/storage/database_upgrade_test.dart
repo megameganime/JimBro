@@ -71,6 +71,15 @@ List<String> _oldDatabase(int version) {
     ],
     if (version >= 8) 'ALTER TABLE "settings" ADD COLUMN "home_order" TEXT NULL',
     if (version >= 9) 'ALTER TABLE "workouts" ADD COLUMN "name" TEXT NULL',
+    if (version >= 10) ...[
+      'ALTER TABLE "workouts" ADD COLUMN "trained_seconds" INTEGER NULL',
+      'ALTER TABLE "workouts" ADD COLUMN "last_set_at" TEXT NULL',
+      'CREATE TABLE "exercise_options" ("name" TEXT NOT NULL, "rest_seconds" INTEGER NULL, "weight_step_kg" REAL NULL, PRIMARY KEY ("name"))',
+      'CREATE TABLE "planned_workouts" ("rotation" INTEGER NOT NULL CHECK ("rotation" IN (0, 1)), "position" INTEGER NOT NULL, "template_id" TEXT NOT NULL, PRIMARY KEY ("rotation", "position"))',
+      'CREATE TABLE "previous_data" ("id" INTEGER NOT NULL DEFAULT 1, "saved_at" TEXT NOT NULL, "content" TEXT NOT NULL, PRIMARY KEY ("id"))',
+      'ALTER TABLE "settings" ADD COLUMN "plan_rotates" INTEGER NOT NULL DEFAULT 0 CHECK ("plan_rotates" IN (0, 1))',
+      'ALTER TABLE "settings" ADD COLUMN "training_reminder_minutes" INTEGER NULL',
+    ],
     'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
     if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
     if (version >= 4) 'UPDATE settings SET burn_reminder_minutes = 600, meal_reminders = 1',
@@ -95,7 +104,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -114,6 +123,9 @@ void main() {
       expect(workout.exercises.single.sets.single.weightKg, 82.5);
 
       // everything added since then works on the old data
+      expect(await StorageService.wasUpdateChecked(), isFalse);
+      await StorageService.saveUpdateCheck();
+      expect(await StorageService.wasUpdateChecked(), isTrue);
       expect([workout.trainedSeconds, workout.lastSetAt], [null, null]);
       expect(await StorageService.getRest('Bench'), const Duration(minutes: 2));
       await StorageService.saveRest('Bench', const Duration(minutes: 3));

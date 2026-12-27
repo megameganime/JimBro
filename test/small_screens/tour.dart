@@ -514,7 +514,7 @@ class _Tour {
     await step('update-loading', () => tester.pumpAndSettle());
     update.progress.addError(const UpdateException('JimBro isn\'t allowed to change the folder it is in.', needsWebsite: true));
     await step('update-failed', () => waitUntil(tester, () => isThere(find.text('Open website'))));
-    await cancel();
+    await press(find.text('Later'));
     await scroll(-6000);
     await scrollTo(find.text('Edit weight details'));
     await step('weights', () => press(find.text('Edit weight details')));
@@ -541,6 +541,7 @@ class _Tour {
       await press(find.byTooltip('Settings'));
       await step('settings-health-${state.name}', () => scrollTo(find.text(healthApps.name)));
     }
+    publish(null);
     await StorageService.clearAll();
     await StorageService.setHealthApps(true);
     for (final name in ['Health Connect', 'Apple Health']) {

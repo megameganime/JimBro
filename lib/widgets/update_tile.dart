@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme.dart';
@@ -29,6 +30,7 @@ class _UpdateTileState extends State<UpdateTile> {
     String? error;
     try {
       release = await Updates.instance.check();
+      await StorageService.saveUpdateCheck(); // so the home page doesn't ask again today
     } on UpdateException catch (exception) {
       error = exception.message;
     }
@@ -38,13 +40,7 @@ class _UpdateTileState extends State<UpdateTile> {
       _isNewest = release == null && error == null;
       _error = error;
     });
-    if (release case final release?) {
-      await showGlassDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => _UpdateDialog(release),
-      );
-    }
+    if (release != null) await showUpdate(context, release);
   }
 
   @override
@@ -63,6 +59,13 @@ class _UpdateTileState extends State<UpdateTile> {
     );
   }
 }
+
+/// Shows what is new in [release] and lets the user install it.
+Future<void> showUpdate(BuildContext context, AppRelease release) => showGlassDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _UpdateDialog(release),
+    );
 
 class _UpdateDialog extends StatefulWidget {
   final AppRelease release;
@@ -113,7 +116,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       UpdateWay.website => 'Open website',
     };
     return GlassDialog(
-      title: Text('Version ${release.version}'),
+      title: Text('New version ${release.version}'),
       // the notes can be long, so they make room for what matters now
       content: progress != null
           ? GradientBar(value: progress, semanticLabel: 'Downloaded')
@@ -122,7 +125,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               : _Notes(release.notes),
       actions: [
         // once everything is downloaded, the files are being replaced
-        TextButton(onPressed: progress == 1 ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(
+          onPressed: progress == 1 ? null : () => Navigator.of(context).pop(),
+          child: Text(progress == null ? 'Later' : 'Cancel'),
+        ),
         ElevatedButton(
           onPressed: progress != null
               ? null

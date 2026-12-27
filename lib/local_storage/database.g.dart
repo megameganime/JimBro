@@ -198,6 +198,17 @@ class $SettingsTable extends Settings
         type: DriftSqlType.int,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _updateCheckDayMeta = const VerificationMeta(
+    'updateCheckDay',
+  );
+  @override
+  late final GeneratedColumn<String> updateCheckDay = GeneratedColumn<String>(
+    'update_check_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -215,6 +226,7 @@ class $SettingsTable extends Settings
     homeOrder,
     planRotates,
     trainingReminderMinutes,
+    updateCheckDay,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -339,6 +351,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('update_check_day')) {
+      context.handle(
+        _updateCheckDayMeta,
+        updateCheckDay.isAcceptableOrUnknown(
+          data['update_check_day']!,
+          _updateCheckDayMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -408,6 +429,10 @@ class $SettingsTable extends Settings
         DriftSqlType.int,
         data['${effectivePrefix}training_reminder_minutes'],
       ),
+      updateCheckDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}update_check_day'],
+      ),
     );
   }
 
@@ -433,6 +458,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final String? homeOrder;
   final bool planRotates;
   final int? trainingReminderMinutes;
+  final String? updateCheckDay;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -449,6 +475,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.homeOrder,
     required this.planRotates,
     this.trainingReminderMinutes,
+    this.updateCheckDay,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -481,6 +508,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     map['plan_rotates'] = Variable<bool>(planRotates);
     if (!nullToAbsent || trainingReminderMinutes != null) {
       map['training_reminder_minutes'] = Variable<int>(trainingReminderMinutes);
+    }
+    if (!nullToAbsent || updateCheckDay != null) {
+      map['update_check_day'] = Variable<String>(updateCheckDay);
     }
     return map;
   }
@@ -516,6 +546,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       trainingReminderMinutes: trainingReminderMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(trainingReminderMinutes),
+      updateCheckDay: updateCheckDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updateCheckDay),
     );
   }
 
@@ -544,6 +577,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       trainingReminderMinutes: serializer.fromJson<int?>(
         json['trainingReminderMinutes'],
       ),
+      updateCheckDay: serializer.fromJson<String?>(json['updateCheckDay']),
     );
   }
   @override
@@ -567,6 +601,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'trainingReminderMinutes': serializer.toJson<int?>(
         trainingReminderMinutes,
       ),
+      'updateCheckDay': serializer.toJson<String?>(updateCheckDay),
     };
   }
 
@@ -586,6 +621,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<String?> homeOrder = const Value.absent(),
     bool? planRotates,
     Value<int?> trainingReminderMinutes = const Value.absent(),
+    Value<String?> updateCheckDay = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -608,6 +644,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     trainingReminderMinutes: trainingReminderMinutes.present
         ? trainingReminderMinutes.value
         : this.trainingReminderMinutes,
+    updateCheckDay: updateCheckDay.present
+        ? updateCheckDay.value
+        : this.updateCheckDay,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -646,6 +685,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       trainingReminderMinutes: data.trainingReminderMinutes.present
           ? data.trainingReminderMinutes.value
           : this.trainingReminderMinutes,
+      updateCheckDay: data.updateCheckDay.present
+          ? data.updateCheckDay.value
+          : this.updateCheckDay,
     );
   }
 
@@ -666,7 +708,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('burnGoalWeekly: $burnGoalWeekly, ')
           ..write('homeOrder: $homeOrder, ')
           ..write('planRotates: $planRotates, ')
-          ..write('trainingReminderMinutes: $trainingReminderMinutes')
+          ..write('trainingReminderMinutes: $trainingReminderMinutes, ')
+          ..write('updateCheckDay: $updateCheckDay')
           ..write(')'))
         .toString();
   }
@@ -688,6 +731,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     homeOrder,
     planRotates,
     trainingReminderMinutes,
+    updateCheckDay,
   );
   @override
   bool operator ==(Object other) =>
@@ -707,7 +751,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.burnGoalWeekly == this.burnGoalWeekly &&
           other.homeOrder == this.homeOrder &&
           other.planRotates == this.planRotates &&
-          other.trainingReminderMinutes == this.trainingReminderMinutes);
+          other.trainingReminderMinutes == this.trainingReminderMinutes &&
+          other.updateCheckDay == this.updateCheckDay);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -726,6 +771,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<String?> homeOrder;
   final Value<bool> planRotates;
   final Value<int?> trainingReminderMinutes;
+  final Value<String?> updateCheckDay;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -742,6 +788,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.homeOrder = const Value.absent(),
     this.planRotates = const Value.absent(),
     this.trainingReminderMinutes = const Value.absent(),
+    this.updateCheckDay = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -759,6 +806,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.homeOrder = const Value.absent(),
     this.planRotates = const Value.absent(),
     this.trainingReminderMinutes = const Value.absent(),
+    this.updateCheckDay = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -776,6 +824,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<String>? homeOrder,
     Expression<bool>? planRotates,
     Expression<int>? trainingReminderMinutes,
+    Expression<String>? updateCheckDay,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -795,6 +844,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (planRotates != null) 'plan_rotates': planRotates,
       if (trainingReminderMinutes != null)
         'training_reminder_minutes': trainingReminderMinutes,
+      if (updateCheckDay != null) 'update_check_day': updateCheckDay,
     });
   }
 
@@ -814,6 +864,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<String?>? homeOrder,
     Value<bool>? planRotates,
     Value<int?>? trainingReminderMinutes,
+    Value<String?>? updateCheckDay,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -832,6 +883,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       planRotates: planRotates ?? this.planRotates,
       trainingReminderMinutes:
           trainingReminderMinutes ?? this.trainingReminderMinutes,
+      updateCheckDay: updateCheckDay ?? this.updateCheckDay,
     );
   }
 
@@ -885,6 +937,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
         trainingReminderMinutes.value,
       );
     }
+    if (updateCheckDay.present) {
+      map['update_check_day'] = Variable<String>(updateCheckDay.value);
+    }
     return map;
   }
 
@@ -905,7 +960,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('burnGoalWeekly: $burnGoalWeekly, ')
           ..write('homeOrder: $homeOrder, ')
           ..write('planRotates: $planRotates, ')
-          ..write('trainingReminderMinutes: $trainingReminderMinutes')
+          ..write('trainingReminderMinutes: $trainingReminderMinutes, ')
+          ..write('updateCheckDay: $updateCheckDay')
           ..write(')'))
         .toString();
   }
@@ -7254,6 +7310,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<String?> homeOrder,
       Value<bool> planRotates,
       Value<int?> trainingReminderMinutes,
+      Value<String?> updateCheckDay,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -7272,6 +7329,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<String?> homeOrder,
       Value<bool> planRotates,
       Value<int?> trainingReminderMinutes,
+      Value<String?> updateCheckDay,
     });
 
 class $$SettingsTableFilterComposer
@@ -7355,6 +7413,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<int> get trainingReminderMinutes => $composableBuilder(
     column: $table.trainingReminderMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updateCheckDay => $composableBuilder(
+    column: $table.updateCheckDay,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7442,6 +7505,11 @@ class $$SettingsTableOrderingComposer
     column: $table.trainingReminderMinutes,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get updateCheckDay => $composableBuilder(
+    column: $table.updateCheckDay,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -7517,6 +7585,11 @@ class $$SettingsTableAnnotationComposer
     column: $table.trainingReminderMinutes,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get updateCheckDay => $composableBuilder(
+    column: $table.updateCheckDay,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsTableTableManager
@@ -7565,6 +7638,7 @@ class $$SettingsTableTableManager
                 Value<String?> homeOrder = const Value.absent(),
                 Value<bool> planRotates = const Value.absent(),
                 Value<int?> trainingReminderMinutes = const Value.absent(),
+                Value<String?> updateCheckDay = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -7581,6 +7655,7 @@ class $$SettingsTableTableManager
                 homeOrder: homeOrder,
                 planRotates: planRotates,
                 trainingReminderMinutes: trainingReminderMinutes,
+                updateCheckDay: updateCheckDay,
               ),
           createCompanionCallback:
               ({
@@ -7599,6 +7674,7 @@ class $$SettingsTableTableManager
                 Value<String?> homeOrder = const Value.absent(),
                 Value<bool> planRotates = const Value.absent(),
                 Value<int?> trainingReminderMinutes = const Value.absent(),
+                Value<String?> updateCheckDay = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -7615,6 +7691,7 @@ class $$SettingsTableTableManager
                 homeOrder: homeOrder,
                 planRotates: planRotates,
                 trainingReminderMinutes: trainingReminderMinutes,
+                updateCheckDay: updateCheckDay,
               ),
           withReferenceMapper: (p0) => p0
               .map(

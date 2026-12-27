@@ -34,6 +34,8 @@ class Settings extends Table {
   BoolColumn get planRotates => boolean().withDefault(const Constant(false))();
   // minutes after midnight, or null when the reminder to train is off
   IntColumn get trainingReminderMinutes => integer().nullable()();
+  // the last day the app looked for a newer version of itself
+  TextColumn get updateCheckDay => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -304,7 +306,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   // keeps sub-second precision
   @override
@@ -379,6 +381,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.planRotates);
             await m.addColumn(settings, settings.trainingReminderMinutes);
           }
+          if (from < 11) await m.addColumn(settings, settings.updateCheckDay);
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),
         beforeOpen: (details) => _enforceForeignKeys(),
