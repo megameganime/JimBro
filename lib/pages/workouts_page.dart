@@ -413,7 +413,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   isExpanded: true, // long names are cut off instead of overflowing
-                  initialValue: selectedTemplateId,
+                  // the template may have been deleted since
+                  initialValue: _templates.any((template) => template.id == selectedTemplateId) ? selectedTemplateId : null,
                   items: _templateItems(),
                   onChanged: (v) => setDialogState(() {
                     selectedTemplateId = v;

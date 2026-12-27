@@ -174,6 +174,15 @@ void main() {
       expect(find.text('Save Template'), findsNothing);
     });
 
+    testWidgets('can be deleted without breaking the workouts made from them', (tester) async {
+      await logWorkout(daysAgo(0), [anExercise('Bench', [aSet(60, 8)])], template: 'deleted');
+      await open(tester);
+      await tap(tester, find.text('1 exercise(s)'));
+      await tap(tester, find.text('Edit'));
+      await tap(tester, find.text('Save Changes'));
+      expect((await today()).single.exercises.single.sets.single.reps, 8);
+    });
+
     testWidgets('keep their history when updated, and a new one can be saved instead', (tester) async {
       await logLastWeek();
       await open(tester);
