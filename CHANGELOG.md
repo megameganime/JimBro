@@ -2,6 +2,23 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.1.3
+
+### ✨ New Features
+- Repeat a workout with one tap, or save it as a template (⋮ on the workout)
+- Undo what you deleted: workouts, exercises, activities and weekly training
+- Give every workout its own name, which stays when its template changes
+
+### 🚀 Improvements
+- Dates and decimals look the way they do in your region
+- What you did last time also shows up for workouts without a template
+
+### 🧩 Fixes
+- Fixed steps from other apps not showing up in the calories you burned before you reached 5,000 or more
+
+### 🔧 Under the hood
+- Updated Kotlin, which builds the Android app
+
 ## 1.1.2
 
 ### ✨ New Features
