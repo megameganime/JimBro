@@ -38,6 +38,14 @@ void main() {
     expect(find.text('$eaten'), findsOneWidget, reason: 'the home page shows it too');
   });
 
+  testWidgets('says when a meal is too big for one dish', (tester) async {
+    await StorageService.saveCalorieGoal(9000);
+    await startApp(tester);
+    await tap(tester, find.text('What to eat'));
+    expect(find.text('No single dish has that many calories.'), findsOneWidget);
+    expect(find.text('No dish fits your choices.'), findsNothing);
+  });
+
   testWidgets('without a goal it asks for one and recommends one', (tester) async {
     await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), 80));
     await startApp(tester);

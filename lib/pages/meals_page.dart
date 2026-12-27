@@ -201,7 +201,10 @@ class _MealsPageState extends State<MealsPage> {
           const SizedBox(height: 4),
           if (suggested.isEmpty) ...[
             const SizedBox(height: 4),
-            Text('No dish fits your choices.', style: TextStyle(color: p.ink2)),
+            Text(
+              dishes[meal.kind]!.any(choices.suits) ? 'No single dish has that many calories.' : 'No dish fits your choices.',
+              style: TextStyle(color: p.ink2),
+            ),
           ],
           for (final (i, dish) in suggested.indexed) ...[
             if (i > 0) const Divider(height: 1),
