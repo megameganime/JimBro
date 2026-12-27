@@ -105,6 +105,7 @@ class _MealsPageState extends State<MealsPage> {
   List<Widget> _buildPlan(CaloriePlan plan) {
     final left = plan.left!, budget = plan.budget!;
     final goal = '${plan.goal == null ? 'Recommended' : 'Goal'} ${plan.target}';
+    final burned = plan.burnedToday, extra = plan.extraBurnedToday;
     final meals = plan.mealsLeft;
     final selected = meals.where((entry) => entry.meal == _selected).firstOrNull ?? meals.firstOrNull;
     return [
@@ -121,7 +122,7 @@ class _MealsPageState extends State<MealsPage> {
                 semanticLabel: 'Calories eaten today compared to the goal',
                 start: 'Eaten ${plan.eatenToday} kcal',
                 state: '${(plan.eatenToday / budget * 100).round()}%',
-                end: plan.burnedToday == 0 ? '$goal kcal' : '$goal + ${plan.burnedToday} burned',
+                end: extra == 0 ? '$goal kcal' : '$goal + $extra ${extra < burned ? 'of $burned ' : ''}burned',
               ),
             ],
           ),

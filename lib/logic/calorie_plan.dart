@@ -68,11 +68,12 @@ class CaloriePlan {
   /// Calories to eat on a day without activity: the goal, or what is recommended without one.
   late final int? target = goal ?? analysis.recommendedCalories;
 
-  /// Calories to eat today: the target and what was burned on top.
-  late final int? budget = target == null ? null : target! + burnedToday;
+  /// Calories to eat today: the target and what was burned on top of daily life.
+  late final int? budget = target == null ? null : target! + extraBurnedToday;
 
   late final int eatenToday = eatenOn(now);
   late final int burnedToday = burnedOn(now);
+  late final int extraBurnedToday = extraBurnedOn(now);
 
   /// From Monday up to today.
   late final int burnedThisWeek = [
@@ -84,16 +85,19 @@ class CaloriePlan {
 
   int eatenOn(DateTime day) => entries.where((entry) => _isSameDay(entry.date, day)).firstOrNull?.kcal ?? 0;
 
-  int burnedOn(DateTime day) => activities
-      .where((activity) => _isSameDay(activity.day, day))
-      .fold(0, (sum, activity) => sum + activity.countedKcal);
+  int burnedOn(DateTime day) => _activitiesOn(day).fold(0, (sum, activity) => sum + activity.countedKcal);
+
+  /// Without the steps of a usual day, which the [target] already includes.
+  int extraBurnedOn(DateTime day) => _activitiesOn(day).fold(0, (sum, activity) => sum + activity.extraKcal);
+
+  Iterable<ActivityEntry> _activitiesOn(DateTime day) => activities.where((activity) => _isSameDay(activity.day, day));
 
   /// False for people who are still growing or underweight. They shouldn't make up for
   /// eating more.
   late final bool canBurn = !analysis.isMinor && analysis.bmiCategory != 'Underweight';
 
   /// Calories eaten above the goal on [day] that weren't burned that day.
-  int overOn(DateTime day) => goal == null || !canBurn ? 0 : _worthIt(eatenOn(day) - goal! - burnedOn(day));
+  int overOn(DateTime day) => goal == null || !canBurn ? 0 : _worthIt(eatenOn(day) - goal! - extraBurnedOn(day));
 
   /// Calories eaten above the goal and not burned in the week of [day], from Monday up to that day.
   /// Days below the goal make up for others if food was logged, except for today, which isn't over.
@@ -105,7 +109,7 @@ class CaloriePlan {
       final date = DateTime(day.year, day.month, day.day - day.weekday + weekday);
       final eaten = eatenOn(date);
       final balance = eaten == 0 ? 0 : eaten - goal;
-      over += (_isSameDay(date, now) ? max(0, balance) : balance) - burnedOn(date);
+      over += (_isSameDay(date, now) ? max(0, balance) : balance) - extraBurnedOn(date);
     }
     return _worthIt(over);
   }
@@ -117,7 +121,7 @@ class CaloriePlan {
     if (goal == null || !canBurn) return const <({BurnPeriod period, int kcal})>[];
     final yesterday = DateTime(now.year, now.month, now.day - 1);
     final overToday = max(0, eatenToday - goal);
-    final spare = max(0, burnedToday - overToday);
+    final spare = max(0, extraBurnedToday - overToday);
     final periods = [
       (period: BurnPeriod.today, kcal: overOn(now)),
       (period: BurnPeriod.yesterday, kcal: _worthIt(overOn(yesterday) - spare)),

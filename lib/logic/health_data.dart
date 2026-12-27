@@ -110,8 +110,8 @@ ActivityEntry _mergeWorkout(ActivityEntry workout, ActivityEntry? measured, Burn
 const _stepsPerMinute = 100;
 const _normalPace = Effort(3, 'Normal pace');
 
-/// Adds the [steps] of the day. Walks that another app recorded are part of them, so together they
-/// only count for what is more than on a usual day. Steps of other activities are left out.
+/// Adds the [steps] of the day. Walks that another app recorded are part of them. Steps of other
+/// activities are left out.
 List<ActivityEntry> _countSteps(List<ActivityEntry> entries, int? steps, DateTime day, BurnRate burnRate) {
   if (steps == null) return entries;
   int stepsOf(ActivityEntry entry) => entry.steps ?? entry.minutes * entry.activity.stepsPerMinute;
@@ -119,20 +119,21 @@ List<ActivityEntry> _countSteps(List<ActivityEntry> entries, int? steps, DateTim
 
   final walks = entries.where(isWalk), others = entries.where((entry) => !isWalk(entry));
   final walked = walks.fold(0, (sum, walk) => sum + stepsOf(walk));
-  final rest = max(0, steps - walked - others.fold(0, (sum, entry) => sum + stepsOf(entry)));
+  final int rest = max(0, steps - walked - others.fold(0, (sum, entry) => sum + stepsOf(entry)));
   final usual = (burnRate.profile.dailyLife ?? DailyLife.someWalking).usualSteps;
 
-  final extraWalked = max(0, walked - max(0, usual - rest)), extraRest = max(0, rest - usual);
-  final walksKcal = walked == 0 ? 0.0 : walks.fold(0, (sum, walk) => sum + (walk.kcal ?? 0)) * extraWalked / walked;
-  final restKcal = burnRate.kcal(_normalPace, extraRest / _stepsPerMinute, day);
+  final int extraWalked = max(0, walked - max(0, usual - rest)), extraRest = max(0, rest - usual);
+  final walksKcal = walks.fold(0, (sum, walk) => sum + (walk.kcal ?? 0));
+  double? kcalOf(int steps) => burnRate.kcal(_normalPace, steps / _stepsPerMinute, day);
+  final restKcal = kcalOf(rest);
   return [
     StepsEntry(
       day: day,
       total: steps,
-      usual: usual,
-      minutes: (extraRest / _stepsPerMinute).round(),
+      minutes: (rest / _stepsPerMinute).round(),
       // null when only the weight is missing to know them
-      kcal: extraWalked + extraRest == 0 ? 0 : restKcal == null ? null : (walksKcal + restKcal).round(),
+      kcal: walked + rest == 0 ? 0 : restKcal == null ? null : (walksKcal + restKcal).round(),
+      extraKcal: ((walked == 0 ? 0 : walksKcal * extraWalked / walked) + (kcalOf(extraRest) ?? 0)).round(),
     ),
     for (final entry in entries)
       if (isWalk(entry))

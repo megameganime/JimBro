@@ -56,7 +56,7 @@ class _CaloriesChartState extends State<CaloriesChart> {
             ],
           ),
           if (goal != null) _buildProgress(eaten: today, goal: goal),
-          if (goal == null || today < goal + plan.burnedToday) ...[
+          if (goal == null || today < goal + plan.extraBurnedToday) ...[
             const SizedBox(height: 12),
             // the home page reads everything again when the user comes back
             OutlinedButton.icon(

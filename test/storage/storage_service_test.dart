@@ -280,8 +280,9 @@ void main() {
       );
       final all = await activities();
       expect(all.map((entry) => entry.name), ['Walking', 'Swimming', 'Cycling', 'Running', 'Golf', 'Walking']);
-      expect(all.map((entry) => entry.kcal), [53, 320, 400, 300, null, 0],
-          reason: '2000 more steps than usual, and swimming without the 80 kcal of an hour at rest');
+      expect(all.map((entry) => entry.kcal), [253, 320, 400, 300, null, 11],
+          reason: '95 minutes of steps, and swimming without the 80 kcal of an hour at rest');
+      expect(all.first.extraKcal, 53, reason: '2000 more steps than usual');
       expect([all[1].app, all[1].isMeasured, all[4].isMeasured], ['Samsung Health', true, false]);
       expect(StorageService.dayKey((await StorageService.getLastHealthDay())!), StorageService.dayKey(daysAgo(0)));
     });

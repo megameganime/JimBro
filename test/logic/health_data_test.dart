@@ -142,11 +142,13 @@ void main() {
   group('steps', () {
     StepsEntry steps(List<ActivityEntry> entries) => entries.first as StepsEntry;
 
-    test('only count above those of a usual day', () {
+    test('all burn calories, but only those above a usual day are extra', () {
+      final few = steps(merge(steps: 1047));
+      expect([few.total, few.minutes, few.kcal, few.extraKcal], [1047, 10, 28, 0]);
       final more = steps(merge(steps: 8000, burnRate: rate(dailyLife: DailyLife.sitting)));
-      expect([more.total, more.usual, more.minutes, more.kcal], [8000, 5000, 30, 80]);
+      expect([more.total, more.minutes, more.kcal, more.extraKcal], [8000, 80, 213, 80]);
       for (final (dailyLife, kcal) in [(null, 13), (DailyLife.someWalking, 13), (DailyLife.standing, 0), (DailyLife.physicalWork, 0)]) {
-        expect(steps(merge(steps: 8000, burnRate: rate(dailyLife: dailyLife))).kcal, kcal, reason: '$dailyLife');
+        expect(steps(merge(steps: 8000, burnRate: rate(dailyLife: dailyLife))).extraKcal, kcal, reason: '$dailyLife');
       }
     });
 
@@ -156,15 +158,18 @@ void main() {
         measured: [measured(walking, kcal: 300, steps: 6600)],
         burnRate: rate(dailyLife: DailyLife.sitting),
       );
-      expect(steps(entries).kcal, 264, reason: '800 of the 6600 steps are still part of a usual day');
+      expect(steps(entries).kcal, 412, reason: '300 for the walk and 112 for the other 4200 steps');
+      expect(steps(entries).extraKcal, 264, reason: '800 of the 6600 steps are still part of a usual day');
       final walk = entries.last;
       expect([walk.isInSteps, walk.kcal, walk.countedKcal], [true, 300, 0]);
-      expect(entries.fold(0, (sum, entry) => sum + entry.countedKcal), 264);
+      expect(entries.fold(0, (sum, entry) => sum + entry.countedKcal), 412);
+      expect(entries.fold(0, (sum, entry) => sum + entry.extraKcal), 264);
     });
 
     test('are estimated for walks without them', () {
       final entries = merge(steps: 9000, measured: [measured(walking, minutes: 60, kcal: 300)], burnRate: rate(dailyLife: DailyLife.sitting));
-      expect(steps(entries).kcal, 200, reason: '4000 of about 6000 steps are more than usual');
+      expect(steps(entries).kcal, 380);
+      expect(steps(entries).extraKcal, 200, reason: '4000 of about 6000 steps are more than usual');
     });
 
     test('of other activities are left out, because those count themselves', () {
@@ -173,10 +178,11 @@ void main() {
         measured: [measured(running, minutes: 30, kcal: 300, steps: 4900)],
         burnRate: rate(dailyLife: DailyLife.sitting),
       );
-      expect(entries.map((entry) => entry.countedKcal), [27, 300]);
+      expect(entries.map((entry) => entry.countedKcal), [160, 300]);
+      expect(entries.map((entry) => entry.extraKcal), [27, 300]);
       // about 160 a minute when they are unknown
-      expect(steps(merge(steps: 10900, logged: [logged(running)], burnRate: rate(dailyLife: DailyLife.sitting))).minutes, 11);
-      expect(steps(merge(steps: 10900, logged: [logged(cycling)], burnRate: rate(dailyLife: DailyLife.sitting))).minutes, 59);
+      expect(steps(merge(steps: 10900, logged: [logged(running)], burnRate: rate(dailyLife: DailyLife.sitting))).minutes, 61);
+      expect(steps(merge(steps: 10900, logged: [logged(cycling)], burnRate: rate(dailyLife: DailyLife.sitting))).minutes, 109);
       expect(steps(merge(steps: 2000, logged: [logged(running)])).kcal, 0);
     });
 
@@ -187,12 +193,13 @@ void main() {
         measured: [measured(walking, minutes: 55, steps: 6000)],
         burnRate: rate(dailyLife: DailyLife.sitting),
       );
-      expect(entries.map((entry) => (entry.isInSteps, entry.countedKcal)), [(false, 0), (false, 250)]);
+      expect(entries.map((entry) => (entry.isInSteps, entry.countedKcal)), [(false, 133), (false, 250)]);
+      expect(entries.map((entry) => entry.extraKcal), [0, 250]);
     });
 
-    test('need the weight, unless there are too few', () {
+    test('need the weight', () {
       expect(steps(merge(steps: 12000, burnRate: rate(weightKg: null))).kcal, isNull);
-      expect(steps(merge(steps: 3000, burnRate: rate(weightKg: null))).kcal, 0);
+      expect(steps(merge(steps: 0, burnRate: rate(weightKg: null))).kcal, 0);
     });
 
     test('may be missing, then walks count themselves', () {

@@ -103,6 +103,25 @@ void main() {
       healthApps.state = HealthAccess.allowed;
     });
 
+    testWidgets('all steps count as burned, but only those above a usual day can be eaten', (tester) async {
+      await StorageService.saveCalorieGoal(2000);
+      healthApps.counted = {dayBefore(0): 1047};
+      await HealthSync.instance.update();
+      await startApp(tester);
+      expect(find.text('28'), findsOneWidget, reason: 'on the home page');
+      await tap(tester, find.text('What to eat'));
+      expect(find.text('Goal 2000 kcal'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      healthApps.counted = {dayBefore(0): 8000};
+      await HealthSync.instance.update();
+      await startApp(tester);
+      expect(find.text('213'), findsOneWidget);
+      await tap(tester, find.text('What to eat'));
+      expect(find.text('Goal 2000 + 80 of 213 burned'), findsOneWidget);
+    });
+
     testWidgets('steps and activities are there without counting anything twice', (tester) async {
       healthApps
         ..counted = {dayBefore(0): 9000, dayBefore(1): 3000, dayBefore(2): 10800}
@@ -116,15 +135,14 @@ void main() {
       await tap(tester, find.text('Activity'));
 
       expect(find.text('9000 steps'), findsOneWidget);
-      expect(find.text('5000 are part of a usual day'), findsOneWidget);
-      expect(find.text('27 kcal'), findsOneWidget, reason: '1000 steps more than usual, without those of the run');
-      expect(find.text('277'), findsOneWidget, reason: 'burned today');
+      expect(find.text('160 kcal'), findsOneWidget, reason: '6000 steps, without those of the run');
+      expect(find.text('410'), findsOneWidget, reason: 'burned today');
       expect(find.text('Samsung Health, 30 min'), findsOneWidget);
       expect(find.text('Your workout, Samsung Health, 1 h 2 min'), findsOneWidget);
       expect(find.text('327 kcal'), findsOneWidget);
       expect(find.text('3000 steps'), findsOneWidget);
       expect(find.text('10800 steps'), findsOneWidget);
-      expect(find.text('264 kcal'), findsOneWidget);
+      expect(find.text('412 kcal'), findsOneWidget);
       expect(find.text('In your steps'), findsOneWidget);
     });
 
@@ -157,13 +175,13 @@ void main() {
     testWidgets('new steps appear on the home page too', (tester) async {
       await StorageService.saveCalorieGoal(2000);
       await startApp(tester);
-      expect(find.text('80'), findsNothing);
+      expect(find.text('213'), findsNothing);
       healthApps.counted = {dayBefore(0): 8000};
       await HealthSync.instance.update();
       await tester.pumpAndSettle();
-      expect(find.text('80'), findsOneWidget);
+      expect(find.text('213'), findsOneWidget);
       await tap(tester, find.text('Stats'));
-      expect(find.textContaining('80 kcal'), findsWidgets);
+      expect(find.textContaining('213 kcal'), findsWidgets);
     });
   });
 

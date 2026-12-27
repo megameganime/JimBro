@@ -53,21 +53,25 @@ class ActivityEntry {
 
   /// Calories to add up for the day.
   int get countedKcal => isInSteps ? 0 : kcal ?? 0;
+
+  /// The part of [countedKcal] that daily life doesn't include yet, so it can be eaten on top.
+  int get extraKcal => countedKcal;
 }
 
-/// All steps of a day. The calories are only for those that a usual day doesn't include.
+/// All steps of a day.
 class StepsEntry extends ActivityEntry {
   final int total;
 
-  /// Steps of a usual day. They are part of what the body uses anyway.
-  final int usual;
+  /// Only for the steps that a usual day doesn't include.
+  @override
+  final int extraKcal;
 
   const StepsEntry({
     required super.day,
     required this.total,
-    required this.usual,
     required super.minutes,
     required super.kcal,
+    required this.extraKcal,
   }) : super(activity: walking);
 }
 

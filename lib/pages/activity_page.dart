@@ -144,8 +144,7 @@ class _ActivityPageState extends State<ActivityPage> {
             _ActivityRow(
               entry.activity,
               name: '${entry.total} steps',
-              details: DateUtils.isSameDay(entry.day, plan.now) ? '${entry.usual} are part of a usual day' : null,
-              value: entry.kcal == 0 ? null : _describeKcal(entry),
+              value: _describeKcal(entry),
               isKnown: entry.kcal != null,
             )
           else
