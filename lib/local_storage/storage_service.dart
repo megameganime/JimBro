@@ -53,6 +53,18 @@ class StorageService {
   static Future<void> saveCalorieGoal(int kcal) =>
       _db.update(_db.settings).write(SettingsCompanion(calorieGoal: Value(kcal)));
 
+  /// How much the user wants to burn, or null without a goal.
+  static Future<BurnGoal?> getBurnGoal() async {
+    final row = await _db.select(_db.settings).getSingle(), kcal = row.burnGoal;
+    return kcal == null ? null : (kcal: kcal, weekly: row.burnGoalWeekly);
+  }
+
+  /// Removes the goal when [goal] is null.
+  static Future<void> saveBurnGoal(BurnGoal? goal) => _db.update(_db.settings).write(SettingsCompanion(
+        burnGoal: Value(goal?.kcal),
+        burnGoalWeekly: Value(goal?.weekly ?? false),
+      ));
+
   /// Which reminders are on, and when they come.
   static Future<ReminderSettings> getReminders() async {
     final row = await _db.select(_db.settings).getSingle();
@@ -370,6 +382,7 @@ class StorageService {
     return CaloriePlan(
       analysis: analysis,
       goal: await getCalorieGoal(),
+      burnGoal: await getBurnGoal(),
       entries: await getCalories(),
       activities: await _getActivities(analysis.burnRate),
       meals: await getMealTimes(),

@@ -141,6 +141,14 @@ void main() {
       }
     });
 
+    test('does not include what was burned in earlier weeks', () {
+      // Monday was the 21st
+      final burned = {20: 900, 21: 100, 22: 200, 23: 50, 24: 700};
+      expect(_plan(burned: burned).burnedThisWeek, 350);
+      expect(_plan(burned: burned, now: DateTime(2026, 12, 21, 8)).burnedThisWeek, 100);
+      expect(_plan(burned: burned, now: DateTime(2026, 12, 20, 23)).burnedThisWeek, 900);
+    });
+
     test('matters less when something was burned', () {
       expect(_plan(eaten: {23: 2600}, burned: {23: 250}).overOn(_wednesday), 350);
       expect(_plan(eaten: {23: 2600}, burned: {23: 600}).overOn(_wednesday), 0);

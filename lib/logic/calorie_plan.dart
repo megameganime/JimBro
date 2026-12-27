@@ -17,6 +17,9 @@ enum BurnPeriod {
   final String label;
 }
 
+/// How much the user wants to burn per day, or per week.
+typedef BurnGoal = ({int kcal, bool weekly});
+
 /// Compares what was eaten and burned with the goal, and divides what is left over the meals of
 /// the day.
 class CaloriePlan {
@@ -24,6 +27,9 @@ class CaloriePlan {
 
   /// Daily goal set by the user.
   final int? goal;
+
+  /// Not set by default, and separate from [goal].
+  final BurnGoal? burnGoal;
 
   /// All logged days, oldest first.
   final List<CalorieEntry> entries;
@@ -38,6 +44,7 @@ class CaloriePlan {
   CaloriePlan({
     required this.analysis,
     this.goal,
+    this.burnGoal,
     this.entries = const [],
     this.activities = const [],
     this.meals = MealTime.recommended,
@@ -45,8 +52,15 @@ class CaloriePlan {
   });
 
   /// The same plan at another time.
-  CaloriePlan at(DateTime now) =>
-      CaloriePlan(analysis: analysis, goal: goal, entries: entries, activities: activities, meals: meals, now: now);
+  CaloriePlan at(DateTime now) => CaloriePlan(
+        analysis: analysis,
+        goal: goal,
+        burnGoal: burnGoal,
+        entries: entries,
+        activities: activities,
+        meals: meals,
+        now: now,
+      );
 
   /// Going over the goal by less than this isn't worth mentioning.
   static const _margin = 50;
@@ -59,6 +73,11 @@ class CaloriePlan {
 
   late final int eatenToday = eatenOn(now);
   late final int burnedToday = burnedOn(now);
+
+  /// From Monday up to today.
+  late final int burnedThisWeek = [
+    for (var ago = 0; ago < now.weekday; ago++) burnedOn(DateTime(now.year, now.month, now.day - ago)),
+  ].fold(0, (sum, kcal) => sum + kcal);
 
   /// Calories left today, negative when more than the budget was eaten.
   late final int? left = budget == null ? null : budget! - eatenToday;

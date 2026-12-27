@@ -24,6 +24,9 @@ class Settings extends Table {
   IntColumn get burnReminderMinutes => integer().nullable()();
   // whether steps and activities are read from other apps
   BoolColumn get healthApps => boolean().withDefault(const Constant(false))();
+  // calories to burn per day, or per week, or null without a goal
+  IntColumn get burnGoal => integer().nullable()();
+  BoolColumn get burnGoalWeekly => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -250,7 +253,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   // keeps sub-second precision
   @override
@@ -302,6 +305,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(healthActivities);
             await m.addColumn(settings, settings.healthApps);
             if (from == 5) await m.addColumn(activities, activities.name);
+          }
+          if (from < 7) {
+            await m.addColumn(settings, settings.burnGoal);
+            await m.addColumn(settings, settings.burnGoalWeekly);
           }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),

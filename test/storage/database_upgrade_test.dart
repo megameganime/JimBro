@@ -57,6 +57,12 @@ List<String> _oldDatabase(int version) {
       "INSERT INTO activities (day, activity, minutes, kcal) VALUES ('2026-12-08', 'other', 90, 350)",
       "INSERT INTO training_week (activity, met, times_per_week, minutes) VALUES ('swimming', 5.8, 1, 60)",
     ],
+    if (version >= 6) ...[
+      'CREATE TABLE "steps" ("day" TEXT NOT NULL, "steps" INTEGER NOT NULL, PRIMARY KEY ("day"))',
+      'CREATE TABLE "health_activities" ("id" TEXT NOT NULL, "day" TEXT NOT NULL, "activity" TEXT NOT NULL, "name" TEXT NULL, "minutes" INTEGER NOT NULL, "kcal" INTEGER NULL, "includes_rest" INTEGER NOT NULL CHECK ("includes_rest" IN (0, 1)), "steps" INTEGER NULL, "app" TEXT NOT NULL, "hidden" INTEGER NOT NULL DEFAULT 0 CHECK ("hidden" IN (0, 1)), PRIMARY KEY ("id"))',
+      'ALTER TABLE "settings" ADD COLUMN "health_apps" INTEGER NOT NULL DEFAULT 0 CHECK ("health_apps" IN (0, 1))',
+      'ALTER TABLE "activities" ADD COLUMN "name" TEXT NULL',
+    ],
     'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
     if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
     if (version >= 4) 'UPDATE settings SET burn_reminder_minutes = 600, meal_reminders = 1',
@@ -77,7 +83,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2, 3, 4, 5]) {
+  for (final version in [1, 2, 3, 4, 5, 6]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -113,6 +119,9 @@ void main() {
       await StorageService.saveActivity(ActivityEntry(day: DateTime(2026, 12, 9), activity: running, effort: running.usual, minutes: 30));
       await StorageService.saveActivity(ActivityEntry(
           day: DateTime(2026, 12, 9), activity: otherActivity, otherName: 'Golf', minutes: 90, kcal: 300, isMeasured: true));
+      expect(await StorageService.getBurnGoal(), isNull);
+      await StorageService.saveBurnGoal((kcal: 2000, weekly: true));
+      expect(await StorageService.getBurnGoal(), (kcal: 2000, weekly: true));
       expect(await StorageService.getHealthApps(), isFalse);
       await StorageService.setHealthApps(true);
       await StorageService.saveHealthData(steps: {DateTime(2026, 12, 11): 9000}, sessions: [aSession(cycling, kcal: 200)]);
