@@ -253,6 +253,37 @@ class GlassDialog extends StatelessWidget {
   }
 }
 
+/// Settings below each other, with lines between them.
+class TileList extends StatelessWidget {
+  final List<Widget> tiles;
+
+  const TileList(this.tiles, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          for (final (i, tile) in tiles.indexed) ...[
+            if (i > 0) const Divider(indent: 16, endIndent: 16),
+            // screen readers read each setting on its own
+            Semantics(container: true, child: tile),
+          ],
+        ],
+      );
+}
+
+/// Shows a part of the settings on top of the page it belongs to.
+Future<void> showSettingsDialog(BuildContext context, {required String title, required Widget tiles}) => showGlassDialog(
+      context: context,
+      builder: (ctx) => GlassDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 440,
+          child: ListTileTheme.merge(contentPadding: EdgeInsets.zero, child: tiles),
+        ),
+        actions: [ElevatedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Done'))],
+      ),
+    );
+
 /// Row with a [day] that can be changed to any other day up to today.
 class DayTile extends StatelessWidget {
   final DateTime day;

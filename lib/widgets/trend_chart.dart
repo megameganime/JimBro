@@ -193,31 +193,92 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Big current value of a card with a [TrendChart].
+/// Big current value of a card.
 class TrendValue extends StatelessWidget {
   final String value;
   final String unit;
 
-  const TrendValue({super.key, required this.value, required this.unit});
+  /// Changes the value.
+  final VoidCallback? onTap;
+
+  /// Switches to another unit, when there is one.
+  final VoidCallback? onUnit;
+  final String? unitTooltip;
+
+  /// Buttons for the settings that belong to the card.
+  final List<CardAction> actions;
+
+  const TrendValue({
+    super.key,
+    required this.value,
+    required this.unit,
+    this.onTap,
+    this.onUnit,
+    this.unitTooltip,
+    this.actions = const [],
+  });
 
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GradientText(value, fontSize: 52),
-          const SizedBox(width: 4),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(unit, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF7A5CFF))),
+    const color = Color(0xFF7A5CFF);
+    final label = Text(unit, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color));
+    return Row(
+      children: [
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              excludeFromSemantics: true, // the same as the button of the card
+              onTap: onTap,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GradientText(value, fontSize: 52),
+                  if (onUnit == null)
+                    Padding(padding: const EdgeInsets.only(left: 4, top: 8), child: label)
+                  else
+                    Tooltip(
+                      message: unitTooltip ?? '',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: onUnit,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
+                          child: Row(children: [label, const Icon(Icons.swap_vert, size: 18, color: color)]),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+        for (final action in actions) action,
+      ],
     );
   }
+}
+
+/// Small button of a card for a setting that belongs to it, which stands out when that is on.
+class CardAction extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool isOn;
+  final VoidCallback onTap;
+
+  const CardAction({super.key, required this.icon, required this.tooltip, this.isOn = false, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        icon: Icon(icon, size: 22),
+        color: isOn ? context.palette.green : context.palette.muted,
+        tooltip: tooltip,
+        visualDensity: VisualDensity.compact,
+        onPressed: onTap,
+      );
 }
 
 /// Progress bar towards a goal with labels for its start, its state and its end.
@@ -228,6 +289,9 @@ class GoalProgress extends StatelessWidget {
   final String state;
   final String end;
 
+  /// Changes the goal.
+  final VoidCallback? onTap;
+
   const GoalProgress({
     super.key,
     required this.value,
@@ -235,12 +299,13 @@ class GoalProgress extends StatelessWidget {
     required this.start,
     required this.state,
     required this.end,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final muted = TextStyle(fontSize: 12, color: context.palette.muted);
-    return Column(
+    final progress = Column(
       children: [
         const SizedBox(height: 10),
         GradientBar(value: value, height: 18, segments: 5, semanticLabel: semanticLabel),
@@ -259,6 +324,12 @@ class GoalProgress extends StatelessWidget {
           ),
         ),
       ],
+    );
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      excludeFromSemantics: true, // the same as the goal button of the card
+      onTap: onTap,
+      child: progress,
     );
   }
 }

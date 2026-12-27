@@ -192,8 +192,24 @@ class _Tour {
     await step('log-weight', () => press(find.byTooltip('Log weight or change goal')));
     await keyboard();
     await cancel();
-    await step('home-weight', () => scroll(420));
-    await step('home-end', () => scroll(1500));
+    await step('home-eaten', () => scrollTo(find.text('Calories eaten')));
+    await step('home-weight', () => scrollTo(find.byTooltip('Log weight or change goal')));
+    await step('home-reminder', () => press(find.byTooltip('Weigh-in reminder')));
+    await press(find.text('Done'));
+    await step('home-meals', () => press(find.byTooltip('Meal reminders')));
+    await press(find.text('Done'));
+    healthApps.state = HealthAccess.denied;
+    await StorageService.setHealthApps(true);
+    await press(find.text('Stats')); // the home page reads it when coming back
+    await back();
+    await step('home-other-apps', () => press(find.byTooltip('Steps and activities from other apps')));
+    await press(find.text('Done'));
+    await step('home-burned-phone', () => scrollTo(find.text('Calories burned')));
+    healthApps.state = HealthAccess.unsupported;
+    await StorageService.setHealthApps(false);
+    await step('home-end', () => scroll(5000));
+    await step('home-order', () => press(find.text('Change order')));
+    await cancel();
 
     await step('meals', () async {
       await tester.pumpAndSettle();

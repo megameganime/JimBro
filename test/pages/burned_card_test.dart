@@ -1,8 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
+import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
@@ -82,13 +84,34 @@ void main() {
     await tap(tester, find.text('Stats'));
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Log your weight to see what you burned.'), findsOneWidget);
-
-    await tap(tester, find.text('Input Weight & Goal'));
+    await tap(tester, find.text('Log your weight to see what you burned'));
     await type(tester, field('Current Weight (kg)'), '80');
     await tap(tester, find.text('Save'));
     expect(find.textContaining('Log your weight'), findsNothing);
     expect(find.text('10'), findsOneWidget, reason: 'updated right away');
+  });
+
+  testWidgets('the card opens its own settings', (tester) async {
+    healthApps.state = HealthAccess.denied;
+    await startApp(tester);
+    await tap(tester, find.byTooltip('Reminder to burn calories'));
+    expect(find.text('Meals'), findsNothing, reason: 'only what belongs to the card');
+    await tap(tester, find.text('Burn calories'));
+    await tap(tester, find.text('Done'));
+    expect((await StorageService.getReminders()).burn, isNotNull);
+    expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Steps and activities from other apps'));
+    healthApps.state = HealthAccess.allowed;
+    await tap(tester, find.text('Health Connect'));
+    await tap(tester, find.text('Done'));
+    expect(await StorageService.getHealthApps(), isTrue);
+    expect(find.byIcon(Icons.watch), findsOneWidget);
+  });
+
+  testWidgets('other apps are not offered where there are none', (tester) async {
+    await startApp(tester);
+    expect(find.byTooltip('Steps and activities from other apps'), findsNothing);
   });
 
   testWidgets('underweight people get no goal', (tester) async {

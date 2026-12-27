@@ -2,18 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/calorie_stats.dart';
-import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/health_tiles.dart';
+import 'package:jim_bro/widgets/reminder_tiles.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
 /// Card with the calories burned so far today, compared with a goal for the day or the week.
 class BurnedCard extends StatelessWidget {
   final CaloriePlan plan;
+  final ReminderSettings reminders;
 
-  /// Called after the goal was changed.
+  /// Whether other apps are read, or null where there are none.
+  final bool? healthApps;
+
+  /// Called after the goal or a setting was changed.
   final Future<void> Function() onChanged;
+  final VoidCallback onLogWeight;
 
-  const BurnedCard({super.key, required this.plan, required this.onChanged});
+  const BurnedCard({
+    super.key,
+    required this.plan,
+    required this.reminders,
+    required this.healthApps,
+    required this.onChanged,
+    required this.onLogWeight,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +36,9 @@ class BurnedCard extends StatelessWidget {
     final goal = hasGoals ? plan.burnGoal : null;
     final needsWeight = plan.analysis.weightKg == null &&
         plan.activities.any((activity) => DateUtils.isSameDay(activity.day, plan.now) && activity.kcal == null);
+
+    // the home page reads everything again when the user comes back
+    void openActivity() => Navigator.of(context).pushNamed('/activity');
 
     return GlassCard(
       child: Column(
@@ -33,22 +50,43 @@ class BurnedCard extends StatelessWidget {
             goalTooltip: 'Goal for burning',
             onGoal: hasGoals ? () => _editGoal(context) : null,
           ),
-          TrendValue(value: '${plan.burnedToday}', unit: 'kcal today'),
-          if (needsWeight) Text('Log your weight to see what you burned.', style: TextStyle(color: context.palette.ink2)),
-          if (goal != null) _buildProgress(goal),
+          TrendValue(
+            value: '${plan.burnedToday}',
+            unit: 'kcal today',
+            onTap: openActivity,
+            actions: [
+              if (healthApps case final isOn?)
+                CardAction(
+                  icon: isOn ? Icons.watch : Icons.watch_outlined,
+                  tooltip: 'Steps and activities from other apps',
+                  isOn: isOn,
+                  onTap: () async {
+                    await showSettingsDialog(context, title: 'Other apps', tiles: const HealthTiles());
+                    await onChanged();
+                  },
+                ),
+              if (plan.canBurn) reminderAction(context, ReminderKind.burn, reminders: reminders, onChanged: onChanged),
+            ],
+          ),
+          if (needsWeight)
+            TextButton.icon(
+              icon: const Icon(Icons.monitor_weight, size: 18),
+              label: const Text('Log your weight to see what you burned'),
+              onPressed: onLogWeight,
+            ),
+          if (goal != null) _buildProgress(context, goal),
           const SizedBox(height: 12),
-          // the home page reads everything again when the user comes back
           OutlinedButton.icon(
             icon: Icon(plan.toBurn.isEmpty ? Icons.directions_run : Icons.local_fire_department, size: 18),
             label: Text(plan.toBurn.isEmpty ? 'Activity' : 'Burn it off'),
-            onPressed: () => Navigator.of(context).pushNamed('/activity'),
+            onPressed: openActivity,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildProgress(BurnGoal goal) {
+  Widget _buildProgress(BuildContext context, BurnGoal goal) {
     final burned = goal.weekly ? plan.burnedThisWeek : plan.burnedToday;
     final left = goal.kcal - burned;
     return GoalProgress(
@@ -57,6 +95,7 @@ class BurnedCard extends StatelessWidget {
       start: goal.weekly ? '$burned kcal this week' : '${(burned / goal.kcal * 100).round()}% of goal',
       state: left > 0 ? '$left kcal left' : 'Goal reached',
       end: 'Goal ${goal.kcal} kcal',
+      onTap: () => _editGoal(context),
     );
   }
 

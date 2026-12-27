@@ -2,21 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/calorie_stats.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/calorie_goal_dialog.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/reminder_tiles.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
 /// Card with the calories eaten per day or week, compared with the daily goal.
 class CaloriesChart extends StatefulWidget {
   final CaloriePlan plan;
+  final ReminderSettings reminders;
 
-  /// Called after something was logged or the goal was changed.
+  /// Called after something was logged, or the goal or a setting was changed.
   final Future<void> Function() onChanged;
 
-  const CaloriesChart({super.key, required this.plan, required this.onChanged});
+  const CaloriesChart({super.key, required this.plan, required this.reminders, required this.onChanged});
 
   @override
   State<CaloriesChart> createState() => _CaloriesChartState();
@@ -44,7 +47,14 @@ class _CaloriesChartState extends State<CaloriesChart> {
             onLog: () => _showLogDialog(plan),
             onGoal: () => _showGoalDialog(plan),
           ),
-          TrendValue(value: '$today', unit: 'kcal today'),
+          TrendValue(
+            value: '$today',
+            unit: 'kcal today',
+            onTap: () => _showLogDialog(plan),
+            actions: [
+              reminderAction(context, ReminderKind.meal, reminders: widget.reminders, onChanged: widget.onChanged),
+            ],
+          ),
           if (goal != null) _buildProgress(eaten: today, goal: goal),
           if (goal == null || today < goal + plan.burnedToday) ...[
             const SizedBox(height: 12),
@@ -87,6 +97,7 @@ class _CaloriesChartState extends State<CaloriesChart> {
       start: '${(eaten / goal * 100).round()}% of goal',
       state: left >= 0 ? '${_format(left)} left' : '${_format(-left)} over',
       end: 'Goal ${_format(goal)}',
+      onTap: () => _showGoalDialog(widget.plan),
     );
   }
 

@@ -1,14 +1,20 @@
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/main.dart';
+import 'package:jim_bro/models/home_card.dart';
+import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/burned_card.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
+import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightChart, WeightChartState;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -20,19 +26,32 @@ class HomePageState extends State<HomePage> with RouteAware {
   String _recommendation = '';
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
   CaloriePlan? _plan;
+  ReminderSettings _reminders = const ReminderSettings();
+  bool? _healthApps; // whether other apps are read, or null where there are none
+  List<HomeCard> _order = HomeCard.values;
 
   @override
   void initState() {
     super.initState();
-    _loadRecommendation();
-    _loadPlan();
-    HealthSync.instance.addListener(_loadPlan);
+    _load();
+    HealthSync.instance.addListener(_load);
   }
 
-  /// What was eaten and burned, for both cards.
-  Future<void> _loadPlan() async {
+  /// Everything the cards show, except for the weights.
+  Future<void> _load() async {
     final plan = await StorageService.getCaloriePlan();
-    if (mounted) setState(() => _plan = plan);
+    final reminders = await StorageService.getReminders();
+    final hasHealthApps = await HealthSync.instance.apps.access() != HealthAccess.unsupported;
+    final healthApps = hasHealthApps ? await StorageService.getHealthApps() : null;
+    final order = await StorageService.getHomeOrder();
+    if (!mounted) return;
+    setState(() {
+      _plan = plan;
+      _reminders = reminders;
+      _healthApps = healthApps;
+      _order = order;
+    });
+    await _loadRecommendation();
   }
 
   // Suggests a bit more weight than the heaviest set of the latest workout
@@ -57,7 +76,7 @@ class HomePageState extends State<HomePage> with RouteAware {
 
   @override
   void dispose() {
-    HealthSync.instance.removeListener(_loadPlan);
+    HealthSync.instance.removeListener(_load);
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -67,8 +86,7 @@ class HomePageState extends State<HomePage> with RouteAware {
   void didPopNext() {
     // refresh charts when returning to Home
     _weightChartKey.currentState?.refresh();
-    _loadPlan();
-    _loadRecommendation();
+    _load();
   }
 
   // Called when this route has been pushed and is now top
@@ -102,6 +120,7 @@ class HomePageState extends State<HomePage> with RouteAware {
         _buildNavButton(Icons.analytics, 'Stats', '/stats'),
         const SizedBox(width: 8),
         _buildNavButton(Icons.settings, 'Settings', '/settings'),
+        _buildThemeButton(),
         const SizedBox(width: 16),
       ],
     );
@@ -112,12 +131,22 @@ class HomePageState extends State<HomePage> with RouteAware {
       context,
       title: _buildLogo(),
       actions: [
+        _buildThemeButton(),
         IconButton(
           tooltip: 'Settings',
           icon: const Icon(Icons.settings),
           onPressed: () => Navigator.of(context).pushNamed('/settings'),
         ),
       ],
+    );
+  }
+
+  Widget _buildThemeButton() {
+    final theme = Provider.of<ThemeProvider>(context), isDark = theme.isDarkMode();
+    return IconButton(
+      tooltip: isDark ? 'Light theme' : 'Dark theme',
+      icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+      onPressed: () => theme.toggleTheme(!isDark),
     );
   }
 
@@ -188,21 +217,48 @@ class HomePageState extends State<HomePage> with RouteAware {
             if (plan == null)
               const Center(child: CircularProgressIndicator())
             else ...[
-              CaloriesChart(plan: plan, onChanged: _loadPlan),
-              const SizedBox(height: 16),
-              BurnedCard(plan: plan, onChanged: _loadPlan),
+              for (final card in _order)
+                Padding(
+                  key: ValueKey(card),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _buildCard(card, plan),
+                ),
+              TextButton.icon(
+                icon: const Icon(Icons.swap_vert),
+                label: const Text('Change order'),
+                onPressed: _changeOrder,
+              ),
             ],
-            const SizedBox(height: 16),
-            // pass the GlobalKey so we can call refresh() from didPopNext
-            WeightChart(key: _weightChartKey, onChanged: _loadPlan),
-            const SizedBox(height: 16),
-            _buildPlanOfTheDay(),
-            const SizedBox(height: 16),
-            _buildRecommendations(),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildCard(HomeCard card, CaloriePlan plan) => switch (card) {
+        HomeCard.burned => BurnedCard(
+            plan: plan,
+            reminders: _reminders,
+            healthApps: _healthApps,
+            onChanged: _load,
+            onLogWeight: () => _weightChartKey.currentState?.showLogDialog(),
+          ),
+        HomeCard.eaten => CaloriesChart(plan: plan, reminders: _reminders, onChanged: _load),
+        // pass the GlobalKey so we can call refresh() from didPopNext
+        HomeCard.weight => WeightChart(key: _weightChartKey, reminders: _reminders, onChanged: _load),
+        HomeCard.plan => _buildPlanOfTheDay(),
+        HomeCard.recommendation => _buildRecommendations(),
+      };
+
+  Future<void> _changeOrder() async {
+    final order = await showReorderDialog(
+      context,
+      title: 'Change order',
+      labels: [for (final card in _order) card.label],
+    );
+    if (order == null) return;
+    await StorageService.saveHomeOrder([for (final index in order) _order[index]]);
+    await _load();
   }
 
   Widget _buildPlanOfTheDay() {

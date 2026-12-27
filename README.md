@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="200" alt="Home page with calories eaten and burned, and weight">
+  <img src="docs/screenshots/home.png" width="200" alt="Home page with calories burned and eaten">
   <img src="docs/screenshots/workout.png" width="200" alt="Workout with scores and the sets from last time">
   <img src="docs/screenshots/library.png" width="200" alt="Exercise library">
   <img src="docs/screenshots/stats.png" width="200" alt="Body analysis">
@@ -36,6 +36,7 @@
 - BMI, body composition and expected progress, with growth charts for ages 5 to 17, and how much you need to eat with your daily life and weekly training. These are estimates, not medical advice, and every body detail is optional.
 - Suggestions for what to eat, with amounts that fit the calories left today. What you burn is added to them.
 - Ways to burn what you ate above your goal, with the time each one takes at your weight.
+- A home page with its cards in your own order. Goals, units and reminders can be changed right where they are shown.
 - Reminders to weigh yourself, to eat at recommended or your own times, and to burn calories.
 
 **Everywhere**

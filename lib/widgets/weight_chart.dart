@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/reminder_tiles.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
@@ -17,10 +19,12 @@ class WeightEntry {
 
 // WeightChart widget
 class WeightChart extends StatefulWidget {
-  /// Called after a weight or goal was saved.
-  final Future<void> Function()? onChanged;
+  final ReminderSettings reminders;
 
-  const WeightChart({super.key, this.onChanged});
+  /// Called after a weight, the goal or a setting was changed.
+  final Future<void> Function() onChanged;
+
+  const WeightChart({super.key, required this.reminders, required this.onChanged});
 
   @override
   State<WeightChart> createState() => WeightChartState();
@@ -61,6 +65,12 @@ class WeightChartState extends State<WeightChart> {
     await _load();
   }
 
+  Future<void> _setUnit(WeightUnit unit) async {
+    await StorageService.setUnit(unit);
+    if (mounted) setState(() => _unit = unit);
+    await widget.onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -79,7 +89,7 @@ class WeightChartState extends State<WeightChart> {
             title: 'Weight',
             goal: goal == null ? null : _unit.formatKg(goal),
             goalTooltip: 'Log weight or change goal',
-            onGoal: () => _showWeightGoalInputDialog(context),
+            onGoal: showLogDialog,
           ),
           if (weightData.isNotEmpty) _buildProgress(),
           const SizedBox(height: 20),
@@ -106,7 +116,21 @@ class WeightChartState extends State<WeightChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TrendValue(value: _unit.fromKg(current).toStringAsFixed(1), unit: _unit.label),
+        TrendValue(
+          value: _unit.fromKg(current).toStringAsFixed(1),
+          unit: _unit.label,
+          onTap: showLogDialog,
+          onUnit: () => _setUnit(_otherUnit),
+          unitTooltip: 'Units: ${_unit.label} (tap to switch to ${_otherUnit.label})',
+          actions: [
+            CardAction(
+              icon: Icons.history,
+              tooltip: 'Edit logged weights',
+              onTap: () => Navigator.of(context).pushNamed('/weight-edit'),
+            ),
+            reminderAction(context, ReminderKind.weighIn, reminders: widget.reminders, onChanged: widget.onChanged),
+          ],
+        ),
         if (goal != null)
           GoalProgress(
             value: progress,
@@ -114,6 +138,7 @@ class WeightChartState extends State<WeightChart> {
             start: 'Start ${_unit.formatKg(start)}',
             state: '${(progress * 100).round()}% to goal',
             end: 'Goal ${_unit.formatKg(goal)}',
+            onTap: showLogDialog,
           ),
       ],
     );
@@ -140,7 +165,7 @@ class WeightChartState extends State<WeightChart> {
             ElevatedButton.icon(
               icon: const Icon(Icons.edit),
               label: const Text('Input Weight & Goal'),
-              onPressed: () => _showWeightGoalInputDialog(context),
+              onPressed: showLogDialog,
             ),
           ],
         ),
@@ -148,7 +173,11 @@ class WeightChartState extends State<WeightChart> {
     );
   }
 
-  void _showWeightGoalInputDialog(BuildContext context) {
+  WeightUnit get _otherUnit => _unit == WeightUnit.kg ? WeightUnit.lb : WeightUnit.kg;
+
+  /// Asks for the weight of today and the goal.
+  void showLogDialog() {
+    final isFirst = weightData.isEmpty;
     final weightController = TextEditingController();
     final goalController = TextEditingController();
     final currentGoal = weightGoal;
@@ -177,7 +206,7 @@ class WeightChartState extends State<WeightChart> {
           if (goal != null) await StorageService.saveWeightGoal(_unit.toKg(goal));
           await Reminders.instance.update();
           await _load();
-          await widget.onChanged?.call();
+          await widget.onChanged();
           if (ctx.mounted) Navigator.of(ctx).pop();
         }
 
@@ -186,6 +215,19 @@ class WeightChartState extends State<WeightChart> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // later the unit can be changed on the card
+              if (isFirst) ...[
+                SegmentedButton<WeightUnit>(
+                  showSelectedIcon: false,
+                  segments: [for (final unit in WeightUnit.values) ButtonSegment(value: unit, label: Text(unit.label))],
+                  selected: {_unit},
+                  onSelectionChanged: (selected) async {
+                    await _setUnit(selected.single);
+                    if (ctx.mounted) setDialogState(() {});
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
               SuggestField(
                 controller: weightController,
                 options: {for (final entry in weightData.reversed) _unit.fromKg(entry.weight).toStringAsFixed(1)},
