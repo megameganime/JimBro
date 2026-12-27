@@ -10,6 +10,7 @@ import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -34,6 +35,7 @@ class _ExercisePageState extends State<ExercisePage> {
   WeightUnit _unit = WeightUnit.kg;
   Measure? _measure;
   double? _step;
+  String? _note;
 
   @override
   void initState() {
@@ -46,13 +48,19 @@ class _ExercisePageState extends State<ExercisePage> {
     final sessions = await StorageService.getExerciseHistory(_name);
     final unit = await StorageService.getUnit();
     final step = await StorageService.getWeightStep(_name);
+    final note = (await StorageService.getPinnedNotes())[StorageService.exerciseKey(_name)];
     if (!mounted) return;
     setState(() {
       _library = library;
       _sessions = sessions;
       _unit = unit;
       _step = step;
+      _note = note;
     });
+  }
+
+  Future<void> _editNote() async {
+    if (await editPinnedNote(context, _name, note: _note)) await _load();
   }
 
   Future<void> _edit(ExerciseInfo exercise, ExerciseLibrary library) async {
@@ -72,7 +80,11 @@ class _ExercisePageState extends State<ExercisePage> {
   Widget build(BuildContext context) {
     final library = _library;
     return GlassScaffold(
-      appBar: glassAppBar(context, title: Padding(padding: const EdgeInsets.only(right: 16), child: Text(_name))),
+      appBar: glassAppBar(
+        context,
+        title: Text(_name),
+        actions: [IconButton(tooltip: 'Note', icon: const Icon(Icons.edit_note), onPressed: library == null ? null : _editNote)],
+      ),
       body: library == null ? const SizedBox.shrink() : Builder(builder: (context) => _buildList(context, library)),
     );
   }
@@ -80,6 +92,11 @@ class _ExercisePageState extends State<ExercisePage> {
   Widget _buildList(BuildContext context, ExerciseLibrary library) {
     final info = library.find(_name);
     final cards = [
+      if (_note case final note?)
+        GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: NoteText(note, kind: NoteKind.pinned, onTap: _editNote),
+        ),
       if (info != null) _buildInfo(info, library),
       _buildProgress(),
     ];
@@ -288,6 +305,7 @@ class _ExercisePageState extends State<ExercisePage> {
           ),
           const SizedBox(height: 4),
           for (final SetEntry set in session.sets) Text(describeSet(set, _unit), style: TextStyle(color: p.ink2, height: 1.5)),
+          if (session.note case final note?) NoteText(note),
         ],
       ),
     );

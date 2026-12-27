@@ -16,6 +16,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/score_badge.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
@@ -43,6 +44,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   // the user's own templates, followed by the built-in ones
   List<WorkoutTemplate> _templates = builtInTemplates;
   ExerciseLibrary _library = ExerciseLibrary();
+  Map<String, String> _pinnedNotes = {};
   WeightUnit _unit = WeightUnit.kg;
 
   @override
@@ -55,6 +57,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final unit = await StorageService.getUnit();
     final templates = await StorageService.getAllTemplates();
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final pinnedNotes = await StorageService.getPinnedNotes();
     final instances = await StorageService.getWorkoutInstancesForDate(_selectedDate);
     final usedNames = await StorageService.getUsedExerciseNames();
     final previousExercises = <String, List<Exercise>>{};
@@ -77,6 +80,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       _unit = unit;
       _templates = templates;
       _library = library;
+      _pinnedNotes = pinnedNotes;
       _instances = instances;
       _previousExercises = previousExercises;
       _comparisons = comparisons;
@@ -89,7 +93,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
   Future<void> _reloadLibrary() async {
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
-    if (mounted) setState(() => _library = library);
+    final pinnedNotes = await StorageService.getPinnedNotes();
+    if (!mounted) return;
+    setState(() {
+      _library = library;
+      _pinnedNotes = pinnedNotes;
+    });
   }
 
   Future<void> _openExercise(Exercise exercise) async {
@@ -305,7 +314,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           return exercises[idx].buildEditor(
                             setDialogState,
                             onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                            previousSets: findSets(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                            previous: findExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                            pinnedNotes: _pinnedNotes,
                             showAddSet: selectedTemplateId != null,
                             unit: _unit,
                             library: _library,
@@ -386,11 +396,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     // prepare editors prefilled with instance data (weights are in display units already from getWorkoutInstancesForDate)
     String? selectedTemplateId = inst.templateId;
     final nameCtrl = TextEditingController(text: inst.name);
-    // preserve original exercise ids by passing them into the editor
-    final exercises = inst.exercises.map((e) {
-      final ee = ExerciseEditorState(id: e.id, createdAt: e.createdAt, name: e.name, target: e.target, existingSets: e.sets);
-      return ee;
-    }).toList();
+    final exercises = inst.exercises.map(ExerciseEditorState.fromExercise).toList();
     List<Exercise> previousExercises = _previousExercises[inst.id] ?? [];
 
     await showGlassDialog(
@@ -446,7 +452,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         return exercises[idx].buildEditor(
                           setDialogState,
                           onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                          previousSets: findSets(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                          previous: findExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                            pinnedNotes: _pinnedNotes,
                           unit: _unit,
                           library: _library,
                           reloadLibrary: _reloadLibrary,
@@ -475,6 +482,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     finished: inst.finished,
                     trainedSeconds: inst.trainedSeconds,
                     lastSetAt: inst.lastSetAt,
+                    note: inst.note,
                   );
 
                   await _saveWorkout(updated);
@@ -552,17 +560,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     await StorageService.saveWorkoutTemplate(template);
     // a workout from another template stays part of that one's history
     if (inst.templateId == null) {
-      await _saveWorkout(WorkoutInstance(
-        id: inst.id,
-        templateId: template.id,
-        name: inst.name ?? name,
-        date: inst.date,
-        exercises: inst.exercises,
-        createdAt: inst.createdAt,
-        finished: inst.finished,
-        trainedSeconds: inst.trainedSeconds,
-        lastSetAt: inst.lastSetAt,
-      ));
+      await _saveWorkout(inst.copyWith(templateId: template.id, name: inst.name ?? name));
     } else {
       await _loadAll();
     }
@@ -573,10 +571,24 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     }
   }
 
+  Future<void> _editWorkoutNote(WorkoutInstance inst) async {
+    final note = await editWorkoutNote(context, note: inst.note);
+    if (note != null) await _saveWorkout(inst.copyWith(note: note));
+  }
+
+  Future<void> _editNotes(WorkoutInstance inst, Exercise exercise) async {
+    final note = await editExerciseNotes(context, exercise.name, note: exercise.note);
+    if (note == null) return;
+    await _saveWorkout(inst.copyWith(
+      exercises: [for (final other in inst.exercises) identical(other, exercise) ? exercise.copyWith(note: note) : other],
+    ));
+  }
+
   Widget _buildInstanceTile(WorkoutInstance inst) {
-    final previousByIndex = [
-      for (final ex in inst.exercises) findSets(ex.id, ex.name, _previousExercises[inst.id] ?? []),
+    final previousExercises = [
+      for (final ex in inst.exercises) findExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
     ];
+    final previousByIndex = [for (final exercise in previousExercises) exercise?.sets ?? const <SetEntry>[]];
     // sets logged so far compared to last time; extra sets don't count beyond an exercise's share
     final previousTotal = previousByIndex.fold(0, (sum, sets) => sum + sets.length);
     var loggedTotal = 0;
@@ -599,6 +611,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${inst.exercises.length} exercise(s)${inst.isFinished ? ' • Finished' : ''}'),
+            if (inst.note case final note?) NoteText(note, onTap: () => _editWorkoutNote(inst)),
             if (score > 0) ...[
               const SizedBox(height: 6),
               ScoreBadge(score: score, previous: comparison?.workoutScore, inProgress: !inst.isFinished),
@@ -659,6 +672,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (ex.target != null) TargetText(ex.target!),
+                    ExerciseNotes(
+                      pinned: _pinnedNotes[StorageService.exerciseKey(ex.name)],
+                      today: ex.note,
+                      onTap: () => _editNotes(inst, ex),
+                    ),
                     if (exerciseScore > 0)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -672,7 +690,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       const SizedBox(height: 4),
                       GradientBar(value: ex.sets.length / previousSets.length, height: 5, semanticLabel: '${ex.name} sets'),
                       const SizedBox(height: 6),
-                      PreviousSets(previousSets, _unit),
+                      PreviousSets(previousSets, _unit, note: previousExercises[idx]?.note),
                       const SizedBox(height: 6),
                     ],
                     for (final s in ex.sets)
@@ -694,6 +712,10 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     PopupMenuItem(value: () => _repeatWorkout(inst), child: const Text('Repeat today')),
                   if (inst.exercises.isNotEmpty)
                     PopupMenuItem(value: () => _saveAsTemplate(inst), child: const Text('Save as template')),
+                  PopupMenuItem(
+                    value: () => _editWorkoutNote(inst),
+                    child: Text(inst.note == null ? 'Add note' : 'Edit note'),
+                  ),
                   PopupMenuItem(
                     value: () => _deleteWorkout(inst),
                     child: Text('Delete', style: TextStyle(color: context.palette.red)),
@@ -724,7 +746,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
   Future<void> _showEditExerciseDialog(WorkoutInstance inst, Exercise ex) async {
     // Create editor prefilled with this exercise data
-    final editor = ExerciseEditorState(id: ex.id, createdAt: ex.createdAt, name: ex.name, target: ex.target, existingSets: ex.sets);
+    final editor = ExerciseEditorState.fromExercise(ex);
 
     await showGlassDialog(
       context: context,
@@ -748,7 +770,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 editor.buildEditor(
                   setDialogState,
                   onRemove: () { deleteExercise(); },
-                  previousSets: findSets(editor.id, editor.nameController.text, _previousExercises[inst.id] ?? []),
+                  previous: findExercise(editor.id, editor.nameController.text, _previousExercises[inst.id] ?? []),
+                  pinnedNotes: _pinnedNotes,
                   unit: _unit,
                   library: _library,
                   reloadLibrary: _reloadLibrary,

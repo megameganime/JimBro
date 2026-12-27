@@ -1,27 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/data/exercise_library.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/target_dialog.dart';
 
-/// The sets of an exercise in [exercises], which are ordered newest first. Falls back to the name
-/// because workouts saved by older versions may have different exercise ids than their template.
-List<SetEntry> findSets(String exerciseId, String exerciseName, List<Exercise> exercises) {
+/// An exercise in [exercises], which are ordered newest first. Falls back to the name because
+/// workouts saved by older versions may have different exercise ids than their template.
+Exercise? findExercise(String exerciseId, String exerciseName, List<Exercise> exercises) {
   for (final exercise in exercises) {
-    if (exercise.id == exerciseId) return exercise.sets;
+    if (exercise.id == exerciseId) return exercise;
   }
   final name = exerciseName.trim().toLowerCase();
-  if (name.isEmpty) return [];
+  if (name.isEmpty) return null;
   for (final exercise in exercises) {
-    if (exercise.name.trim().toLowerCase() == name) return exercise.sets;
+    if (exercise.name.trim().toLowerCase() == name) return exercise;
   }
-  return [];
+  return null;
 }
+
+/// The sets of what [findExercise] finds.
+List<SetEntry> findSets(String exerciseId, String exerciseName, List<Exercise> exercises) =>
+    findExercise(exerciseId, exerciseName, exercises)?.sets ?? [];
 
 /// One line describing [set], whose weight is already in [unit].
 String describeSet(SetEntry set, WeightUnit unit) =>
@@ -38,12 +44,13 @@ class TargetText extends StatelessWidget {
       Text('Target: $target', style: TextStyle(color: context.palette.ink2, fontSize: 13));
 }
 
-/// Read-only box with the sets logged last time for an exercise.
+/// Read-only box with the sets and the note logged last time for an exercise.
 class PreviousSets extends StatelessWidget {
   final List<SetEntry> sets;
+  final String? note;
   final WeightUnit unit;
 
-  const PreviousSets(this.sets, this.unit, {super.key});
+  const PreviousSets(this.sets, this.unit, {super.key, this.note});
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +78,7 @@ class PreviousSets extends StatelessWidget {
                   describeSet(set, unit),
                   style: TextStyle(color: p.ink2),
                 ),
+              if (note case final note?) NoteText(note),
             ],
           ),
         ),
@@ -84,10 +92,11 @@ class ExerciseEditorState {
   String id;
   final DateTime createdAt;
   String? target;
+  String? note;
   final TextEditingController nameController;
   final List<SetEditorState> setEditors = [];
 
-  ExerciseEditorState({String? id, DateTime? createdAt, String? name, this.target, List<SetEntry>? existingSets})
+  ExerciseEditorState({String? id, DateTime? createdAt, String? name, this.target, this.note, List<SetEntry>? existingSets})
       : id = id ?? Exercise.create(name ?? '').id,
         createdAt = createdAt ?? DateTime.now(),
         nameController = TextEditingController(text: name ?? '') {
@@ -98,6 +107,16 @@ class ExerciseEditorState {
       }
     }
   }
+
+  ExerciseEditorState.fromExercise(Exercise exercise)
+      : this(
+          id: exercise.id,
+          createdAt: exercise.createdAt,
+          name: exercise.name,
+          target: exercise.target,
+          note: exercise.note,
+          existingSets: exercise.sets,
+        );
 
   static List<ExerciseEditorState> fromTemplate(WorkoutTemplate template) => [
         for (var i = 0; i < template.exerciseNames.length; i++)
@@ -121,6 +140,7 @@ class ExerciseEditorState {
       name: name.isEmpty ? unnamed : name,
       createdAt: createdAt,
       target: target,
+      note: note,
       sets: [
         for (final set in setEditors)
           SetEntry(
@@ -177,10 +197,12 @@ class ExerciseEditorState {
     required ExerciseLibrary library,
     required Future<void> Function() reloadLibrary,
     required Iterable<String> nameOptions,
-    List<SetEntry> previousSets = const [],
+    Exercise? previous,
+    required Map<String, String> pinnedNotes,
     bool showAddSet = true,
     required WeightUnit unit,
   }) {
+    final previousSets = previous?.sets ?? const <SetEntry>[];
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
@@ -203,20 +225,49 @@ class ExerciseEditorState {
               ],
             ),
             _buildLibraryActions(setState, library, reloadLibrary),
-            Builder(
-              builder: (context) => TextButton.icon(
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                icon: const Icon(Icons.track_changes, size: 18),
-                label: target == null ? const Text('Set target') : TargetText(target!),
-                onPressed: () async {
-                  final changed = await showTargetDialog(context, target: target);
-                  if (changed != null) setState(() => target = changed.isEmpty ? null : changed);
-                },
-              ),
-            ),
+            Builder(builder: (context) {
+              final name = nameController.text.trim();
+              Future<void> editNotes() async {
+                final changed = await editExerciseNotes(context, name, note: note);
+                if (changed == null) return;
+                await reloadLibrary(); // the pinned notes too
+                setState(() => note = textOrNull(changed));
+              }
+
+              final style = TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8));
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    children: [
+                      TextButton.icon(
+                        style: style,
+                        icon: const Icon(Icons.track_changes, size: 18),
+                        label: target == null ? const Text('Set target') : TargetText(target!),
+                        onPressed: () async {
+                          final changed = await showTargetDialog(context, target: target);
+                          if (changed != null) setState(() => target = changed.isEmpty ? null : changed);
+                        },
+                      ),
+                      if (name.isNotEmpty)
+                        TextButton.icon(
+                          style: style,
+                          icon: const Icon(Icons.edit_note, size: 18),
+                          label: const Text('Notes'),
+                          onPressed: editNotes,
+                        ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: ExerciseNotes(pinned: pinnedNotes[StorageService.exerciseKey(name)], today: note, onTap: editNotes),
+                  ),
+                ],
+              );
+            }),
             if (previousSets.isNotEmpty) ...[
               const SizedBox(height: 6),
-              PreviousSets(previousSets, unit),
+              PreviousSets(previousSets, unit, note: previous?.note),
               const SizedBox(height: 4),
             ],
             Column(

@@ -17,6 +17,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/rest_bar.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -38,6 +39,8 @@ class _TrainingPageState extends State<TrainingPage> {
 
   /// Every time each exercise was done before this workout, newest first, by its name.
   final _history = <String, List<ExerciseSession>>{};
+
+  Map<String, String> _pinnedNotes = {};
 
   /// How much weight to add at a time, by the name of the exercise.
   final _steps = <String, double?>{};
@@ -79,13 +82,15 @@ class _TrainingPageState extends State<TrainingPage> {
     final names = [for (final exercise in workout.exercises) exercise.name];
     final lastTime = await StorageService.getLastTime(workout.templateId, names, before: workout.date);
     await _loadHistory(names);
+    final pinnedNotes = await StorageService.getPinnedNotes();
     if (!mounted) return;
     final exercises = [
       for (final exercise in workout.exercises)
-        ExerciseTraining(exercise, lastTime: findSets(exercise.id, exercise.name, lastTime)),
+        ExerciseTraining(exercise, lastTime: findExercise(exercise.id, exercise.name, lastTime)),
     ];
     setState(() {
       _unit = unit;
+      _pinnedNotes = pinnedNotes;
       _exercises = exercises;
       _open = findNextSet(exercises);
     });
@@ -214,7 +219,7 @@ class _TrainingPageState extends State<TrainingPage> {
     setState(() {
       _exercises!.add(ExerciseTraining(
         Exercise(id: picked.id, name: picked.name, sets: []),
-        lastTime: findSets(picked.id, picked.name, lastTime),
+        lastTime: findExercise(picked.id, picked.name, lastTime),
       ));
       _open = findNextSet(_exercises!, after: _exercises!.length - 1);
     });
@@ -226,7 +231,27 @@ class _TrainingPageState extends State<TrainingPage> {
   Future<void> _openExercise(String name) async {
     await openExercise(context, name);
     await _loadHistory([name]);
-    if (mounted) setState(() {});
+    await _loadPinnedNotes();
+  }
+
+  Future<void> _loadPinnedNotes() async {
+    final notes = await StorageService.getPinnedNotes();
+    if (mounted) setState(() => _pinnedNotes = notes);
+  }
+
+  Future<void> _editNotes(ExerciseTraining training) async {
+    final note = await editExerciseNotes(context, training.exercise.name, note: training.note);
+    if (note == null) return;
+    training.note = textOrNull(note);
+    await _save();
+    await _loadPinnedNotes();
+  }
+
+  Future<void> _editWorkoutNote() async {
+    final note = await editWorkoutNote(context, note: _workout.note);
+    if (note == null || !mounted) return;
+    setState(() => _workout = _workout.copyWith(note: note));
+    await _save();
   }
 
   void _fill(int exercise, SetEntry suggestion) => setState(() {
@@ -246,7 +271,14 @@ class _TrainingPageState extends State<TrainingPage> {
     return GlassScaffold(
       appBar: glassAppBar(
         context,
-        title: Padding(padding: const EdgeInsets.only(right: 16), child: Text(widget.workout.name ?? 'Workout')),
+        title: Text(widget.workout.name ?? 'Workout'),
+        actions: [
+          IconButton(
+            tooltip: 'Workout note',
+            icon: const Icon(Icons.edit_note),
+            onPressed: exercises == null ? null : _editWorkoutNote,
+          ),
+        ],
       ),
       bottomNavigationBar: _buildRest(),
       body: Builder(
@@ -256,6 +288,11 @@ class _TrainingPageState extends State<TrainingPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (exercises != null) ...[
+                if (_workout.note case final note?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: NoteText(note, onTap: _editWorkoutNote),
+                  ),
                 for (final (index, exercise) in exercises.indexed)
                   Padding(
                     key: ObjectKey(exercise),
@@ -327,9 +364,21 @@ class _TrainingPageState extends State<TrainingPage> {
                 icon: const Icon(Icons.info_outline, size: 20),
                 onPressed: () => _openExercise(exercise.name),
               ),
+              IconButton(
+                tooltip: 'Notes on ${exercise.name}',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit_note, size: 20),
+                onPressed: () => _editNotes(training),
+              ),
             ],
           ),
           if (exercise.target case final target?) TargetText(target),
+          ExerciseNotes(
+            pinned: _pinnedNotes[StorageService.exerciseKey(exercise.name)],
+            lastTime: training.lastNote,
+            today: training.note,
+            onTap: () => _editNotes(training),
+          ),
           if (suggestion != null && training.canFill(suggestion))
             TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),

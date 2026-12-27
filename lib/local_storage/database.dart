@@ -141,6 +141,7 @@ class Workouts extends Table {
   // how long it took up to the last set, or null when it wasn't logged while training
   IntColumn get trainedSeconds => integer().nullable()();
   DateTimeColumn get lastSetAt => dateTime().nullable()();
+  TextColumn get note => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -156,6 +157,7 @@ class WorkoutExercises extends Table {
   TextColumn get name => text()();
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get target => text().nullable()();
+  TextColumn get note => text().nullable()();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -194,6 +196,8 @@ class ExerciseOptions extends Table {
   IntColumn get restSeconds => integer().nullable()();
   // how much weight to add at a time, or null for the usual step of the unit
   RealColumn get weightStepKg => real().nullable()();
+  // shown every time, for the settings of a machine
+  TextColumn get note => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {name};
@@ -306,7 +310,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   // keeps sub-second precision
   @override
@@ -382,6 +386,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.trainingReminderMinutes);
           }
           if (from < 11) await m.addColumn(settings, settings.updateCheckDay);
+          if (from < 12) {
+            await m.addColumn(workouts, workouts.note);
+            await m.addColumn(workoutExercises, workoutExercises.note);
+            if (from >= 10) await m.addColumn(exerciseOptions, exerciseOptions.note);
+          }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),
         beforeOpen: (details) => _enforceForeignKeys(),

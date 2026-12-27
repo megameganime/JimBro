@@ -69,7 +69,7 @@ void main() {
 
   test('only the heaviest sets that are still to do are filled in', () {
     final training = ExerciseTraining(anExercise('Bench', [aSet(100, 8)]),
-        lastTime: [aSet(100, 8), aSet(60, 10), aSet(100, 8), aSet(100, 7)]);
+        lastTime: anExercise('Bench', [aSet(100, 8), aSet(60, 10), aSet(100, 8), aSet(100, 7)]));
     final suggestion = aSet(102.5, 6);
     expect(training.canFill(suggestion), isTrue);
     training.fill(suggestion);

@@ -26,6 +26,7 @@ Future<void> _fill() async {
   await logWorkout(daysAgo(3), id: 'z', name: 'Straße "é", 💪', [anExercise('Bench', [aSet(82.5, 8, 30), aSet(80, 8)])]);
   await logWorkout(daysAgo(3), id: 'a', name: 'Second', [anExercise('Dips', [])], finished: true);
   await StorageService.saveRest('Bench', const Duration(minutes: 3));
+  await StorageService.savePinnedNote('Bench', 'Seat on 4');
   await StorageService.upsertDatedWeight(WeightEntry(daysAgo(2), 80));
   await StorageService.saveCalories(CalorieEntry(daysAgo(2), 2100));
   await StorageService.saveProfile(BodyProfile(birthDate: DateTime(1998, 5, 4), gender: Gender.female, heightCm: 170));

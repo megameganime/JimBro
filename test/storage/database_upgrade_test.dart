@@ -80,6 +80,7 @@ List<String> _oldDatabase(int version) {
       'ALTER TABLE "settings" ADD COLUMN "plan_rotates" INTEGER NOT NULL DEFAULT 0 CHECK ("plan_rotates" IN (0, 1))',
       'ALTER TABLE "settings" ADD COLUMN "training_reminder_minutes" INTEGER NULL',
     ],
+    if (version >= 11) 'ALTER TABLE "settings" ADD COLUMN "update_check_day" TEXT NULL',
     'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
     if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
     if (version >= 4) 'UPDATE settings SET burn_reminder_minutes = 600, meal_reminders = 1',
@@ -104,7 +105,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -123,6 +124,9 @@ void main() {
       expect(workout.exercises.single.sets.single.weightKg, 82.5);
 
       // everything added since then works on the old data
+      expect([workout.note, workout.exercises.single.note, await StorageService.getPinnedNotes()], [null, null, isEmpty]);
+      await StorageService.savePinnedNote('Bench', 'Seat on 4');
+      expect(await StorageService.getPinnedNotes(), {'bench': 'Seat on 4'});
       expect(await StorageService.wasUpdateChecked(), isFalse);
       await StorageService.saveUpdateCheck();
       expect(await StorageService.wasUpdateChecked(), isTrue);

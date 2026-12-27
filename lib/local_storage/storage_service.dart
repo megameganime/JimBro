@@ -661,10 +661,10 @@ class StorageService {
         .write(WorkoutExercisesCompanion(name: Value(to)));
     await (_db.update(_db.templateExercises)..where((e) => e.name.trim().lower().isIn(names) | e.name.isIn(names)))
         .write(TemplateExercisesCompanion(name: Value(to)));
-    if (_optionsKey(from) == _optionsKey(to)) return;
-    await (_db.delete(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(to)))).go();
-    await (_db.update(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(from))))
-        .write(ExerciseOptionsCompanion(name: Value(_optionsKey(to))));
+    if (exerciseKey(from) == exerciseKey(to)) return;
+    await (_db.delete(_db.exerciseOptions)..where((o) => o.name.equals(exerciseKey(to)))).go();
+    await (_db.update(_db.exerciseOptions)..where((o) => o.name.equals(exerciseKey(from))))
+        .write(ExerciseOptionsCompanion(name: Value(exerciseKey(to))));
   }
 
   /// Removes an exercise from the library. Logged workouts keep it.
@@ -680,17 +680,17 @@ class StorageService {
 
   /// How long the user rests after a set of [exercise].
   static Future<Duration> getRest(String exercise) async {
-    final row = await (_db.select(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(exercise)))).getSingleOrNull();
+    final row = await (_db.select(_db.exerciseOptions)..where((o) => o.name.equals(exerciseKey(exercise)))).getSingleOrNull();
     return Duration(seconds: row?.restSeconds ?? defaultRest.inSeconds);
   }
 
   static Future<void> saveRest(String exercise, Duration rest) => _db.into(_db.exerciseOptions).insertOnConflictUpdate(
-      ExerciseOptionsCompanion.insert(name: _optionsKey(exercise), restSeconds: Value(rest.inSeconds)));
+      ExerciseOptionsCompanion.insert(name: exerciseKey(exercise), restSeconds: Value(rest.inSeconds)));
 
   /// How much weight to add to [exercise] at a time, in the user's preferred unit. Null for the
   /// usual step.
   static Future<double?> getWeightStep(String exercise) async {
-    final row = await (_db.select(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(exercise)))).getSingleOrNull();
+    final row = await (_db.select(_db.exerciseOptions)..where((o) => o.name.equals(exerciseKey(exercise)))).getSingleOrNull();
     final step = row?.weightStepKg;
     return step == null ? null : (await getUnit()).fromKg(step);
   }
@@ -698,10 +698,39 @@ class StorageService {
   static Future<void> saveWeightStep(String exercise, double? step) async {
     final kg = step == null ? null : (await getUnit()).toKg(step);
     await _db.into(_db.exerciseOptions).insertOnConflictUpdate(
-        ExerciseOptionsCompanion.insert(name: _optionsKey(exercise), weightStepKg: Value(kg)));
+        ExerciseOptionsCompanion.insert(name: exerciseKey(exercise), weightStepKg: Value(kg)));
   }
 
-  static String _optionsKey(String exercise) => exercise.trim().toLowerCase();
+  /// The notes that are shown every time, by [exerciseKey] of their exercise.
+  static Future<Map<String, String>> getPinnedNotes() async {
+    final rows = await (_db.select(_db.exerciseOptions)..where((o) => o.note.isNotNull())).get();
+    return {for (final row in rows) row.name: row.note!};
+  }
+
+  static Future<void> savePinnedNote(String exercise, String? note) => _db.into(_db.exerciseOptions).insertOnConflictUpdate(
+      ExerciseOptionsCompanion.insert(name: exerciseKey(exercise), note: Value(textOrNull(note))));
+
+  /// Notes that were used before, those of the exercise called [exercise] first and then the newest.
+  static Future<List<String>> getExerciseNotes(String exercise) async {
+    final rows = await _db.customSelect(
+      'SELECT note FROM workout_exercises WHERE note IS NOT NULL GROUP BY note '
+      'ORDER BY max(lower(trim(name)) = ? OR name = ?) DESC, max(id) DESC LIMIT 100',
+      variables: [Variable(exerciseKey(exercise)), Variable(exercise)],
+    ).get();
+    return [for (final row in rows) row.read<String>('note')];
+  }
+
+  /// Notes about whole workouts that were used before, the newest first.
+  static Future<List<String>> getWorkoutNotes() async {
+    final rows = await _db
+        .customSelect('SELECT note FROM workouts WHERE note IS NOT NULL GROUP BY note ORDER BY max(day) DESC LIMIT 100')
+        .get();
+    return [for (final row in rows) row.read<String>('note')];
+  }
+
+  /// Options of an exercise belong to its name, because one that was typed by hand gets a new id
+  /// every time.
+  static String exerciseKey(String exercise) => exercise.trim().toLowerCase();
 
   /// Days that have at least one workout, finished or not.
   static Future<Set<DateTime>> getWorkoutDays() async {
@@ -818,7 +847,13 @@ class StorageService {
       sessions
           .putIfAbsent(
             workout.id,
-            () => ExerciseSession(workoutId: workout.id, day: DateTime.parse(workout.day), workoutName: workout.name, sets: []),
+            () => ExerciseSession(
+              workoutId: workout.id,
+              day: DateTime.parse(workout.day),
+              workoutName: workout.name,
+              note: row.readTable(exercises).note,
+              sets: [],
+            ),
           )
           .sets
           .add(SetEntry(weightKg: unit.fromKg(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds));
@@ -888,6 +923,7 @@ class StorageService {
           finished: Value(workout.finished),
           trainedSeconds: Value(workout.trainedSeconds),
           lastSetAt: Value(workout.lastSetAt),
+          note: Value(workout.note),
         ));
     // removes the old sets too
     await (db.delete(db.workoutExercises)..where((e) => e.workoutId.equals(workout.id))).go();
@@ -899,6 +935,7 @@ class StorageService {
             name: exercise.name,
             createdAt: exercise.createdAt,
             target: Value(exercise.target),
+            note: Value(exercise.note),
           ));
       for (final (j, set) in exercise.sets.indexed) {
         await db.into(db.workoutSets).insert(WorkoutSetsCompanion.insert(
@@ -927,7 +964,16 @@ class StorageService {
       final set = result.readTableOrNull(_db.workoutSets);
       final exercise = exercises
           .putIfAbsent(row.workoutId, () => {})
-          .putIfAbsent(row.id, () => Exercise(id: row.exerciseId, name: row.name, sets: [], createdAt: row.createdAt, target: row.target));
+          .putIfAbsent(
+              row.id,
+              () => Exercise(
+                    id: row.exerciseId,
+                    name: row.name,
+                    sets: [],
+                    createdAt: row.createdAt,
+                    target: row.target,
+                    note: row.note,
+                  ));
       if (set != null) {
         exercise.sets.add(SetEntry(weightKg: set.weightKg, reps: set.reps, durationSeconds: set.durationSeconds));
       }
@@ -945,26 +991,16 @@ class StorageService {
         finished: row.finished,
         trainedSeconds: row.trainedSeconds,
         lastSetAt: row.lastSetAt,
+        note: row.note,
       );
       return _convertWeights(workout, unit.fromKg);
     }).toList();
   }
 
-  static WorkoutInstance _convertWeights(WorkoutInstance workout, double Function(double) convert) => WorkoutInstance(
-        id: workout.id,
-        templateId: workout.templateId,
-        name: workout.name,
-        date: workout.date,
-        createdAt: workout.createdAt,
-        finished: workout.finished,
-        trainedSeconds: workout.trainedSeconds,
-        lastSetAt: workout.lastSetAt,
+  static WorkoutInstance _convertWeights(WorkoutInstance workout, double Function(double) convert) => workout.copyWith(
         exercises: [
           for (final exercise in workout.exercises)
-            Exercise(id: exercise.id, name: exercise.name, createdAt: exercise.createdAt, target: exercise.target, sets: [
-              for (final set in exercise.sets)
-                SetEntry(weightKg: convert(set.weightKg), reps: set.reps, durationSeconds: set.durationSeconds),
-            ]),
+            exercise.copyWith(sets: [for (final set in exercise.sets) set.copyWith(weightKg: convert(set.weightKg))]),
         ],
       );
 }

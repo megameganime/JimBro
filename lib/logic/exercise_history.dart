@@ -8,9 +8,10 @@ class ExerciseSession {
   final String workoutId;
   final DateTime day;
   final String? workoutName;
+  final String? note;
   final List<SetEntry> sets;
 
-  const ExerciseSession({required this.workoutId, required this.day, this.workoutName, required this.sets});
+  const ExerciseSession({required this.workoutId, required this.day, this.workoutName, this.note, required this.sets});
 }
 
 /// Estimates the weight for a single rep with Epley's formula. Null for sets of more than 10 reps,

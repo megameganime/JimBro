@@ -66,17 +66,18 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
     training: TrainingLevel.beginner,
   ));
   await savePushTemplate();
+  await StorageService.savePinnedNote('Bench', 'Seat on 4, pins on 12, and feet flat on the floor the whole time');
   await StorageService.saveWorkoutTemplate(WorkoutTemplate(
     id: 'long',
     name: 'Upper body strength and conditioning',
     exerciseNames: ['Single arm dumbbell overhead press'],
   ));
   await logWorkout(daysAgo(7), [
-    anExercise('Bench', [aSet(100, 8), aSet(105, 6, 30)]),
+    anExercise('Bench', [aSet(100, 8), aSet(105, 6, 30)]).copyWith(note: 'Left shoulder hurt a little, so I stopped early'),
     anExercise('Dips', [aSet(10, 12)]),
   ]);
   await logWorkout(daysAgo(0), name: 'Upper body with a bit of everything and stretching', [
-    anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35)]),
+    anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35)]).copyWith(note: 'Slower on the way down'),
     anExercise('Dips', []),
   ]);
   for (final (days, activity) in [(0, rowing), (2, findActivity('cross_country_skiing')), (9, running), (20, cycling)]) {
@@ -362,6 +363,14 @@ class _Tour {
     await cancel();
     (Reminders.instance.notifications as FakeNotifications).onTime = false;
     await step('training', () => press(find.text('Continue')));
+    await step('notes', () => press(find.byTooltip('Notes on Bench')));
+    await step('notes-suggestions', () => tester.enterText(field('Note for this workout'), 'shoulder'));
+    await keyboard();
+    await closeSuggestions();
+    await cancel();
+    await press(find.byTooltip('Workout note'));
+    await tester.enterText(field('Note'), 'Slept badly and had no breakfast, so everything felt heavier than last week');
+    await step('workout-note', () => press(find.text('Save')));
     await step('training-new-set', () => press(find.text('Add Set').last));
     await step('training-rest', () => press(find.byTooltip('Log set 1 of Dips')));
     await keyboard();

@@ -6,6 +6,9 @@ String _newId() {
   return List<int>.generate(16, (_) => random.nextInt(256)).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 }
 
+/// What was typed in without the space around it, or null for nothing.
+String? textOrNull(String? text) => (text?.trim() ?? '').isEmpty ? null : text!.trim();
+
 DateTime _createdAtFromJson(dynamic value, String? legacyId) {
   if (value != null) return DateTime.parse(value as String);
   final legacyMicroseconds = legacyId == null ? null : int.tryParse(legacyId);
@@ -87,6 +90,9 @@ class WorkoutInstance {
   final int? trainedSeconds;
   final DateTime? lastSetAt;
 
+  /// Anything worth knowing about the whole workout, such as 'slept badly'.
+  final String? note;
+
   WorkoutInstance({
     required this.id,
     this.templateId,
@@ -97,7 +103,9 @@ class WorkoutInstance {
     this.finished = false,
     this.trainedSeconds,
     this.lastSetAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+    String? note,
+  })  : createdAt = createdAt ?? DateTime.now(),
+        note = textOrNull(note);
 
   /// True once the day of the workout is over.
   bool get isPastDay {
@@ -108,17 +116,27 @@ class WorkoutInstance {
   /// A workout is finished when the user says so, or when a new day has started.
   bool get isFinished => finished || isPastDay;
 
-  WorkoutInstance copyWith({List<Exercise>? exercises, bool? finished, int? trainedSeconds, DateTime? lastSetAt}) =>
+  /// Without a value, everything stays as it is. An empty [note] removes it.
+  WorkoutInstance copyWith({
+    String? templateId,
+    String? name,
+    List<Exercise>? exercises,
+    bool? finished,
+    int? trainedSeconds,
+    DateTime? lastSetAt,
+    String? note,
+  }) =>
       WorkoutInstance(
         id: id,
-        templateId: templateId,
-        name: name,
+        templateId: templateId ?? this.templateId,
+        name: name ?? this.name,
         date: date,
         exercises: exercises ?? this.exercises,
         createdAt: createdAt,
         finished: finished ?? this.finished,
         trainedSeconds: trainedSeconds ?? this.trainedSeconds,
         lastSetAt: lastSetAt ?? this.lastSetAt,
+        note: note ?? this.note,
       );
 
   /// Today's workout from [template], without any sets yet.
@@ -177,13 +195,28 @@ class Exercise {
   /// What to aim for, taken from the template.
   final String? target;
 
+  /// What was special this time, such as 'left shoulder hurt'.
+  final String? note;
+
   Exercise({
     required this.id,
     required this.name,
     required this.sets,
     DateTime? createdAt,
     this.target,
-  }) : createdAt = createdAt ?? DateTime.now();
+    String? note,
+  })  : createdAt = createdAt ?? DateTime.now(),
+        note = textOrNull(note);
+
+  /// Without a value, everything stays as it is. An empty [note] removes it.
+  Exercise copyWith({List<SetEntry>? sets, String? note}) => Exercise(
+        id: id,
+        name: name,
+        sets: sets ?? this.sets,
+        createdAt: createdAt,
+        target: target,
+        note: note ?? this.note,
+      );
 
   factory Exercise.create(String name) {
     return Exercise(
@@ -224,6 +257,9 @@ class SetEntry {
     required this.reps,
     this.durationSeconds,
   });
+
+  SetEntry copyWith({double? weightKg}) =>
+      SetEntry(weightKg: weightKg ?? this.weightKg, reps: reps, durationSeconds: durationSeconds);
 
   Map<String, dynamic> toJson() => {
         'weightKg': weightKg,

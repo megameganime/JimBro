@@ -6,15 +6,20 @@ import 'package:jim_bro/models/workout_models.dart';
 class ExerciseTraining {
   final Exercise exercise;
 
+  String? note;
+  final String? lastNote;
+
   /// Done so far, in this order.
   final List<SetEntry> logged;
 
   /// Still to do, filled in with what was done last time.
   final List<SetEntry> planned;
 
-  ExerciseTraining(this.exercise, {List<SetEntry> lastTime = const []})
-      : logged = [...exercise.sets],
-        planned = [...lastTime.skip(exercise.sets.length)] {
+  ExerciseTraining(this.exercise, {Exercise? lastTime})
+      : note = exercise.note,
+        logged = [...exercise.sets],
+        planned = [...?lastTime?.sets.skip(exercise.sets.length)],
+        lastNote = lastTime?.note {
     if (logged.isEmpty && planned.isEmpty) addSet();
   }
 
@@ -62,13 +67,7 @@ class ExerciseTraining {
 
   void remove(int index) => isLogged(index) ? logged.removeAt(index) : planned.removeAt(index - logged.length);
 
-  Exercise toExercise() => Exercise(
-        id: exercise.id,
-        name: exercise.name,
-        createdAt: exercise.createdAt,
-        target: exercise.target,
-        sets: [...logged],
-      );
+  Exercise toExercise() => exercise.copyWith(sets: [...logged], note: note ?? '');
 }
 
 /// Rest after a set until the user changes it for an exercise.
