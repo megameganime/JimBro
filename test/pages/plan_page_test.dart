@@ -85,6 +85,15 @@ void main() {
       await tap(tester, find.text('Add workout'));
       await tap(tester, find.text(name).last);
     }
+    // both look the same and are on one line
+    final buttons = [for (final label in ['Add workout', 'Change order']) find.widgetWithText(TextButton, label)];
+    final [add, order] = [for (final button in buttons) tester.getRect(button)];
+    expect([add.top, add.height], [order.top, order.height]);
+    final [addIcon, orderIcon] = [
+      for (final button in buttons) tester.getRect(find.descendant(of: button, matching: find.byType(Icon))),
+    ];
+    expect([addIcon.center.dy, addIcon.size], [orderIcon.center.dy, orderIcon.size]);
+
     await tap(tester, find.byTooltip('Remove workout 4'));
     await _choose(tester, 'Workout 1', 'Legs');
     await _choose(tester, 'Workout 3', 'Push');

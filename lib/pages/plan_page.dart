@@ -20,6 +20,7 @@ class PlanPage extends StatefulWidget {
 class _PlanPageState extends State<PlanPage> {
   List<WorkoutTemplate> _templates = [];
   TrainingPlan? _plan;
+  final _addMenu = GlobalKey<PopupMenuButtonState<String>>();
 
   @override
   void initState() {
@@ -132,21 +133,16 @@ class _PlanPageState extends State<PlanPage> {
           alignment: WrapAlignment.center,
           children: [
             PopupMenuButton<String>(
+              key: _addMenu,
               tooltip: '',
               onSelected: (id) => _change(plan.copyWith(rotation: [...plan.rotation, _find(id)!])),
               itemBuilder: (context) => [
                 for (final template in _templates) PopupMenuItem(value: template.id, child: Text(template.name)),
               ],
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add, size: 18, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text('Add workout', style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
-                  ],
-                ),
+              child: TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Add workout'),
+                onPressed: () => _addMenu.currentState!.showButtonMenu(),
               ),
             ),
             if (plan.rotation.length > 1)
