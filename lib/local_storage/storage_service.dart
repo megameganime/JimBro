@@ -1,15 +1,19 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show mergeSort;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/health_data.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -136,23 +140,45 @@ class StorageService {
   }
 
   // ----- Activity -----
-  /// Saves what the user did, replacing the entry with the same id. The calories are only stored
-  /// when the user entered them, so estimates follow the weight.
-  static Future<void> saveActivity(ActivityEntry entry) => _db.into(_db.activities).insertOnConflictUpdate(ActivitiesCompanion.insert(
-        id: Value.absentIfNull(entry.id),
-        workoutId: Value(entry.workoutId),
-        day: dayKey(entry.day),
-        activity: entry.activity.id,
-        met: Value(entry.effort?.met),
-        minutes: entry.minutes,
-        kcal: Value(entry.isMeasured ? entry.kcal : null),
-      ));
+  /// Saves what the user did, replacing the entry with the same id, or what another app measured.
+  /// The calories are only stored when they are known, so estimates follow the weight.
+  static Future<void> saveActivity(ActivityEntry entry) => _db.transaction(() async {
+        await _db.into(_db.activities).insertOnConflictUpdate(ActivitiesCompanion.insert(
+              id: Value.absentIfNull(entry.id),
+              workoutId: Value(entry.workoutId),
+              day: dayKey(entry.day),
+              activity: entry.activity.id,
+              name: Value(entry.otherName),
+              met: Value(entry.effort?.met),
+              minutes: entry.minutes,
+              kcal: Value(entry.isMeasured ? entry.kcal : null),
+            ));
+        await _hideMeasured(entry, true);
+      });
 
-  /// Removes an activity. For a workout, that brings back the estimate.
-  static Future<void> deleteActivity(int id) => (_db.delete(_db.activities)..where((a) => a.id.equals(id))).go();
+  /// Removes an activity. For a workout, that brings back the estimate or what was measured.
+  static Future<void> deleteActivity(ActivityEntry entry) async {
+    if (entry.id case final id?) await (_db.delete(_db.activities)..where((a) => a.id.equals(id))).go();
+    await _hideMeasured(entry, true);
+  }
 
-  /// All activities, oldest first. Workouts are included with an estimate, unless the user
-  /// corrected it.
+  /// Brings back an activity that was just deleted.
+  static Future<void> restoreActivity(ActivityEntry entry) async {
+    if (entry.healthId == null) await saveActivity(entry);
+    await _hideMeasured(entry, false);
+  }
+
+  /// What another app measured is only hidden, because it would come back the next time that app's
+  /// data is read.
+  static Future<void> _hideMeasured(ActivityEntry entry, bool hidden) async {
+    final id = entry.healthId;
+    if (id == null) return;
+    await (_db.update(_db.healthActivities)..where((a) => a.id.equals(id)))
+        .write(HealthActivitiesCompanion(hidden: Value(hidden)));
+  }
+
+  /// All activities, oldest first, together with what other apps measured. Workouts are included
+  /// with an estimate, unless the user corrected it.
   static Future<List<ActivityEntry>> _getActivities(BurnRate burnRate) async {
     int? estimate(Effort? effort, int minutes, DateTime day) =>
         effort == null ? null : burnRate.kcal(effort, minutes, day)?.round();
@@ -184,10 +210,38 @@ class StorageService {
         kcal: row.kcal ?? estimate(effort, row.minutes, day),
         isMeasured: row.kcal != null,
         workoutId: row.workoutId,
+        otherName: row.name,
       ));
     }
-    mergeSort(entries, compare: (a, b) => a.day.compareTo(b.day)); // keeps the order within a day
-    return entries;
+
+    final measured = <ActivityEntry>[];
+    final healthRows = await (_db.select(_db.healthActivities)
+          ..where((a) => a.hidden.not())
+          ..orderBy([(a) => OrderingTerm.asc(a.rowId)]))
+        .get();
+    for (final row in healthRows) {
+      final day = DateTime.parse(row.day), activity = findActivity(row.activity);
+      final kcal = row.kcal, rest = row.includesRest ? burnRate.atRest(row.minutes, day) : 0;
+      final burned = kcal == null || rest == null ? null : max(0, (kcal - rest).round());
+      measured.add(ActivityEntry(
+        day: day,
+        activity: activity,
+        effort: activity.usual,
+        minutes: row.minutes,
+        kcal: burned ?? estimate(activity.usual, row.minutes, day),
+        isMeasured: burned != null,
+        healthId: row.id,
+        app: row.app,
+        otherName: row.name,
+        steps: row.steps,
+      ));
+    }
+    return mergeActivities(
+      logged: entries,
+      measured: measured,
+      steps: {for (final row in await _db.select(_db.steps).get()) DateTime.parse(row.day): row.steps},
+      burnRate: burnRate,
+    );
   }
 
   /// How long each workout with sets that were done probably took.
@@ -211,6 +265,67 @@ class StorageService {
           minutes: estimateWorkoutMinutes(sets: row.read(sets)!, seconds: row.read(seconds)!),
         ),
     ];
+  }
+
+  // ----- Data from other apps -----
+  /// Whether the user wants steps and activities from other apps to count.
+  static Future<bool> getHealthApps() async => (await _db.select(_db.settings).getSingle()).healthApps;
+
+  static Future<void> setHealthApps(bool enabled) =>
+      _db.update(_db.settings).write(SettingsCompanion(healthApps: Value(enabled)));
+
+  /// The last day with data from other apps, or null while there is none.
+  static Future<DateTime?> getLastHealthDay() async {
+    final steps = _db.steps.day.max(), activities = _db.healthActivities.day.max();
+    final days = [
+      (await (_db.selectOnly(_db.steps)..addColumns([steps])).getSingle()).read(steps),
+      (await (_db.selectOnly(_db.healthActivities)..addColumns([activities])).getSingle()).read(activities),
+    ].nonNulls;
+    return days.isEmpty ? null : DateTime.parse(days.reduce((a, b) => a.compareTo(b) > 0 ? a : b));
+  }
+
+  /// Saves what other apps recorded. Null means that it can't be read, which leaves what is stored
+  /// as it is, just like days without any data. Returns whether anything changed.
+  static Future<bool> saveHealthData({Map<DateTime, int>? steps, List<HealthSession>? sessions}) =>
+      _db.transaction(() async {
+        final counted = {for (final MapEntry(key: day, value: count) in (steps ?? const {}).entries) dayKey(day): count};
+        final before = {for (final row in await _db.select(_db.steps).get()) row.day: row.steps};
+        final newSteps = [
+          for (final MapEntry(key: day, value: count) in counted.entries)
+            if (before[day] != count) StepsRow(day: day, steps: count),
+        ];
+        await _db.batch((batch) => batch.insertAllOnConflictUpdate(_db.steps, newSteps));
+        return await _replaceSessions(sessions, counted.keys) || newSteps.isNotEmpty;
+      });
+
+  /// Replaces the activities on the days of [sessions] and on [otherDays].
+  static Future<bool> _replaceSessions(List<HealthSession>? sessions, Iterable<String> otherDays) async {
+    if (sessions == null) return false;
+    final days = {...otherDays, for (final session in sessions) dayKey(session.start)};
+    final before = await (_db.select(_db.healthActivities)
+          ..where((a) => a.day.isIn(days))
+          ..orderBy([(a) => OrderingTerm.asc(a.rowId)]))
+        .get();
+    final hidden = {for (final row in before) if (row.hidden) row.id};
+    final after = [
+      for (final session in sessions)
+        HealthActivityRow(
+          id: session.id,
+          day: dayKey(session.start),
+          activity: session.activity.id,
+          name: session.otherName,
+          minutes: session.minutes,
+          kcal: session.kcal,
+          includesRest: session.includesRest,
+          steps: session.steps,
+          app: session.app,
+          hidden: hidden.contains(session.id),
+        ),
+    ];
+    if (listEquals(before, after)) return false;
+    await (_db.delete(_db.healthActivities)..where((a) => a.day.isIn(days))).go();
+    await _db.batch((batch) => batch.insertAll(_db.healthActivities, after, mode: InsertMode.insertOrReplace));
+    return true;
   }
 
   // ----- Usual training -----

@@ -22,8 +22,14 @@ class BurnRate {
 
   /// Calories burned in [minutes], or null without a weight.
   double? kcal(Effort effort, num minutes, DateTime day) {
-    final atRest = _perHourAtRest(day);
-    return atRest == null ? null : (effort.met - 1) * atRest * minutes / 60;
+    final rest = atRest(minutes, day);
+    return rest == null ? null : (effort.met - 1) * rest;
+  }
+
+  /// Calories the body uses in [minutes] anyway, or null without a weight.
+  double? atRest(num minutes, DateTime day) {
+    final perHour = _perHourAtRest(day);
+    return perHour == null ? null : perHour * minutes / 60;
   }
 
   /// How long it takes to burn [kcal], or null without a weight.

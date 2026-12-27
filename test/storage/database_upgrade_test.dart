@@ -48,6 +48,15 @@ List<String> _oldDatabase(int version) {
       'ALTER TABLE "settings" ADD COLUMN "burn_reminder_minutes" INTEGER NULL',
       "INSERT INTO meal_times (kind, minutes) VALUES ('dinner', 1200)",
     ],
+    if (version >= 5) ...[
+      'CREATE TABLE "activities" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "workout_id" TEXT NULL UNIQUE REFERENCES workouts (id) ON DELETE CASCADE, "day" TEXT NOT NULL, "activity" TEXT NOT NULL, "met" REAL NULL, "minutes" INTEGER NOT NULL, "kcal" INTEGER NULL)',
+      'CREATE INDEX activities_by_day ON activities (day)',
+      'CREATE TABLE "training_week" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "activity" TEXT NOT NULL, "met" REAL NOT NULL, "times_per_week" INTEGER NOT NULL, "minutes" INTEGER NOT NULL)',
+      'ALTER TABLE "profiles" RENAME COLUMN "activity" TO "daily_life"',
+      "UPDATE profiles SET daily_life = 'sitting'",
+      "INSERT INTO activities (day, activity, minutes, kcal) VALUES ('2026-12-08', 'other', 90, 350)",
+      "INSERT INTO training_week (activity, met, times_per_week, minutes) VALUES ('swimming', 5.8, 1, 60)",
+    ],
     'INSERT INTO settings (id, dark_mode, use_lbs, weight_goal_kg) VALUES (1, 0, 1, 75.5)',
     if (version >= 3) 'UPDATE settings SET reminder_minutes = 450',
     if (version >= 4) 'UPDATE settings SET burn_reminder_minutes = 600, meal_reminders = 1',
@@ -68,7 +77,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  for (final version in [1, 2, 3, 4]) {
+  for (final version in [1, 2, 3, 4, 5]) {
     test('data from database version $version is kept', () async {
       AppDatabase.instance = AppDatabase(NativeDatabase.memory(setup: (db) => _oldDatabase(version).forEach(db.execute)));
 
@@ -102,9 +111,18 @@ void main() {
       expect(await StorageService.getCalorieGoal(), 2200);
       await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
       await StorageService.saveActivity(ActivityEntry(day: DateTime(2026, 12, 9), activity: running, effort: running.usual, minutes: 30));
+      await StorageService.saveActivity(ActivityEntry(
+          day: DateTime(2026, 12, 9), activity: otherActivity, otherName: 'Golf', minutes: 90, kcal: 300, isMeasured: true));
+      expect(await StorageService.getHealthApps(), isFalse);
+      await StorageService.setHealthApps(true);
+      await StorageService.saveHealthData(steps: {DateTime(2026, 12, 11): 9000}, sessions: [aSession(cycling, kcal: 200)]);
       final plan = await StorageService.getCaloriePlan();
-      expect(plan.activities.map((entry) => entry.activity), [running, weightLifting], reason: 'the old workout counts too');
-      expect(plan.analysis.trainingWeek, hasLength(1));
+      expect(
+        plan.activities.map((entry) => entry.name),
+        [if (version >= 5) 'Other', 'Running', 'Golf', 'Weight lifting', 'Walking', 'Cycling'],
+        reason: 'the old workout counts too',
+      );
+      expect(plan.analysis.trainingWeek, hasLength(version >= 5 ? 2 : 1));
     });
   }
 

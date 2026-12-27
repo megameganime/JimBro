@@ -23,7 +23,7 @@ List<ActivityPeriod> groupActivities(List<ActivityEntry> entries, DateTime now, 
   var minutes = 0, kcal = 0;
   for (final entry in entries.where((entry) => entry.activity.kind == kind)) {
     minutes += entry.minutes;
-    kcal += entry.kcal ?? 0;
+    kcal += entry.countedKcal;
   }
   return (minutes: minutes, kcal: kcal);
 }

@@ -77,6 +77,14 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
   for (final (days, activity) in [(0, rowing), (2, findActivity('cross_country_skiing')), (9, running), (20, cycling)]) {
     await StorageService.saveActivity(ActivityEntry(day: daysAgo(days), activity: activity, effort: activity.usual, minutes: 95));
   }
+  await StorageService.saveHealthData(
+    steps: {for (var days = 0; days < 20; days += 2) dayBefore(days): 12345 + 1000 * days},
+    sessions: [
+      aSession(weightLifting, minutes: 75, kcal: 412),
+      aSession(walking, days: 1, minutes: 95, kcal: 380),
+      aSession(otherActivity, days: 2, otherName: 'High intensity paragliding', minutes: 95),
+    ],
+  );
   await StorageService.saveTraining(TrainingEntry(activity: weightLifting, effort: weightLifting.usual!, timesPerWeek: 3, minutes: 75));
   await StorageService.saveTraining(
       TrainingEntry(activity: findActivity('body_weight'), effort: findActivity('body_weight').efforts.last, timesPerWeek: 2, minutes: 45));
@@ -205,6 +213,13 @@ class _Tour {
     await press(find.text('Save'));
     await step('workout-time-changed', () => press(find.text('Weight lifting').first));
     await cancel();
+    await scrollTo(find.text('High intensity paragliding'));
+    await step('edit-imported', () => press(find.text('High intensity paragliding')));
+    await step('edit-imported-suggestions', () => tester.enterText(field('Name (optional)'), 'high'));
+    await keyboard();
+    await closeSuggestions();
+    await step('imported-deleted', () => press(find.text('Delete')));
+    await tester.pump(const Duration(seconds: 10)); // until the message is gone
     await back();
     await step('home-over', () => scroll(-3000));
   }

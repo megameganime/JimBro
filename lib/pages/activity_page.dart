@@ -6,6 +6,7 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
 import 'package:jim_bro/widgets/glass.dart';
@@ -44,14 +45,33 @@ class _ActivityPageState extends State<ActivityPage> {
 
   /// Opens the form for a new activity, or for [entry].
   Future<void> _edit(CaloriePlan plan, [ActivityEntry? entry]) async {
-    final changed = await showActivityForm(
+    final change = await showActivityForm(
       context,
       burnRate: plan.analysis.burnRate,
       unit: _lengthUnit,
       earlier: plan.activities,
       entry: entry,
     );
-    if (changed) await _load();
+    if (change == null) return;
+    await _load();
+    if (change == ActivityChange.deleted && mounted) _offerUndo(entry!);
+  }
+
+  void _offerUndo(ActivityEntry entry) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Deleted ${entry.name}'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            await StorageService.restoreActivity(entry);
+            await Reminders.instance.update();
+            await _load();
+          },
+        ),
+      ));
   }
 
   @override
@@ -121,20 +141,39 @@ class _ActivityPageState extends State<ActivityPage> {
   List<Widget> _buildEntries(CaloriePlan plan, Iterable<ActivityEntry> entries) => [
         for (final (i, entry) in entries.indexed) ...[
           if (i > 0) const Divider(height: 1),
-          InkWell(
-            onTap: () => _edit(plan, entry),
-            child: _ActivityRow(
+          if (entry is StepsEntry)
+            _ActivityRow(
               entry.activity,
-              details: [
-                if (entry.workoutId != null) 'your workout' else ?_describe(entry),
-                formatDuration(entry.minutes),
-              ].join(', '),
-              value: entry.kcal == null ? null : '${entry.kcal} kcal',
-              trailing: Icon(Icons.edit, size: 18, color: context.palette.muted),
+              name: '${entry.total} steps',
+              details: DateUtils.isSameDay(entry.day, plan.now) ? '${entry.usual} are part of a usual day' : null,
+              value: entry.kcal == 0 ? null : _describeKcal(entry),
+              isKnown: entry.kcal != null,
+            )
+          else
+            InkWell(
+              onTap: () => _edit(plan, entry),
+              child: _ActivityRow(
+                entry.activity,
+                name: entry.name,
+                details: [
+                  if (entry.workoutId != null) 'your workout',
+                  ?entry.app,
+                  if (entry.workoutId == null && entry.app == null) ?_describe(entry),
+                  formatDuration(entry.minutes),
+                ].join(', '),
+                value: entry.isInSteps ? 'In your steps' : _describeKcal(entry),
+                isKnown: entry.kcal != null && !entry.isInSteps,
+                trailing: Icon(Icons.edit, size: 18, color: context.palette.muted),
+              ),
             ),
-          ),
         ],
       ];
+
+  static String _describeKcal(ActivityEntry entry) => entry.kcal != null
+      ? '${entry.kcal} kcal'
+      : entry.activity.efforts.isEmpty
+          ? 'Calories unknown'
+          : 'Needs your weight';
 
   String? _describe(ActivityEntry entry) =>
       entry.activity.efforts.length > 1 ? entry.effort?.describe(_lengthUnit) : null;
@@ -216,13 +255,15 @@ class _ActivityPageState extends State<ActivityPage> {
 
 class _ActivityRow extends StatelessWidget {
   final Activity activity;
-  final String details;
-
-  /// Null when the weight is missing to estimate it.
+  final String? name;
+  final String? details;
   final String? value;
-  final Widget trailing;
 
-  const _ActivityRow(this.activity, {required this.details, required this.value, required this.trailing});
+  /// Whether [value] is a number, and not the reason why there is none.
+  final bool isKnown;
+  final Widget? trailing;
+
+  const _ActivityRow(this.activity, {this.name, this.details, this.value, this.isKnown = true, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -245,19 +286,22 @@ class _ActivityRow extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(activity.name, style: TextStyle(fontWeight: FontWeight.bold, color: p.ink)),
-                    Text(details[0].toUpperCase() + details.substring(1), style: TextStyle(fontSize: 13, color: p.muted)),
+                    Text(name ?? activity.name, style: TextStyle(fontWeight: FontWeight.bold, color: p.ink)),
+                    if (details case final details?)
+                      Text(details[0].toUpperCase() + details.substring(1), style: TextStyle(fontSize: 13, color: p.muted)),
                   ],
                 ),
                 if (value case final value?)
-                  Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: p.green))
-                else
-                  Text('Needs your weight', style: TextStyle(fontSize: 13, color: p.muted)),
+                  Text(
+                    value,
+                    style: isKnown
+                        ? TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: p.green)
+                        : TextStyle(fontSize: 13, color: p.muted),
+                  ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          trailing,
+          if (trailing case final trailing?) ...[const SizedBox(width: 8), trailing],
         ],
       ),
     );

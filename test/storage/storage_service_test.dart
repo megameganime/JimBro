@@ -6,6 +6,7 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -198,7 +199,7 @@ void main() {
 
       await StorageService.saveActivity(run(daysAgo(0), id: first.id, minutes: 60));
       expect((await activities()).map((entry) => entry.kcal), [300, 600]);
-      await StorageService.deleteActivity(first.id!);
+      await StorageService.deleteActivity(first);
       expect((await activities()).single.kcal, 300);
     });
 
@@ -242,7 +243,7 @@ void main() {
       final corrected = (await activities()).single;
       expect([corrected.minutes, corrected.kcal, corrected.workoutId], [60, 400, 'w']);
 
-      await StorageService.deleteActivity(corrected.id!);
+      await StorageService.deleteActivity(corrected);
       expect((await activities()).single.minutes, 12);
     });
 
@@ -253,6 +254,81 @@ void main() {
       expect((await activities()).single.kcal, 250);
       await StorageService.deleteWorkoutInstance('w');
       expect(await activities(), isEmpty);
+    });
+  });
+
+  group('data from other apps', () {
+    setUp(() => StorageService.upsertDatedWeight(WeightEntry(daysAgo(40), 80)));
+
+    test('is off at first', () async {
+      expect(await StorageService.getHealthApps(), isFalse);
+      await StorageService.setHealthApps(true);
+      expect(await StorageService.getHealthApps(), isTrue);
+      expect(await StorageService.getLastHealthDay(), isNull);
+    });
+
+    test('is added to what was logged', () async {
+      await StorageService.saveActivity(ActivityEntry(day: daysAgo(1), activity: running, effort: running.usual, minutes: 30));
+      await StorageService.saveHealthData(
+        steps: {dayBefore(3): 9500, dayBefore(0): 400},
+        sessions: [
+          aSession(swimming, days: 2, minutes: 60, kcal: 400, includesRest: true),
+          aSession(cycling, days: 2, hour: 15, minutes: 60, kcal: 400),
+          aSession(otherActivity, days: 1, otherName: 'Golf', minutes: 90),
+        ],
+      );
+      final all = await activities();
+      expect(all.map((entry) => entry.name), ['Walking', 'Swimming', 'Cycling', 'Running', 'Golf', 'Walking']);
+      expect(all.map((entry) => entry.kcal), [53, 320, 400, 300, null, 0],
+          reason: '2000 more steps than usual, and swimming without the 80 kcal of an hour at rest');
+      expect([all[1].app, all[1].isMeasured, all[4].isMeasured], ['Samsung Health', true, false]);
+      expect(StorageService.dayKey((await StorageService.getLastHealthDay())!), StorageService.dayKey(daysAgo(0)));
+    });
+
+    test('is replaced by what the user makes of it, also when it is read again', () async {
+      final golf = aSession(otherActivity, otherName: 'Golf', minutes: 90);
+      Future<bool> read() => StorageService.saveHealthData(sessions: [golf, aSession(running, hour: 18, kcal: 300)]);
+      expect(await read(), isTrue);
+      final [first, run] = await activities();
+      await StorageService.saveActivity(ActivityEntry(
+        day: first.day,
+        activity: first.activity,
+        otherName: first.otherName,
+        minutes: 80,
+        kcal: 350,
+        isMeasured: true,
+        healthId: first.healthId,
+      ));
+      expect(await read(), isFalse);
+      final own = (await activities()).first;
+      expect([own.name, own.minutes, own.kcal, own.id, own.app], ['Golf', 80, 350, isNotNull, null]);
+
+      await StorageService.deleteActivity(run);
+      expect(await read(), isFalse);
+      expect((await activities()).map((entry) => entry.name), ['Golf']);
+      await StorageService.restoreActivity(run);
+      expect((await activities()).map((entry) => entry.name), ['Golf', 'Running']);
+      await StorageService.deleteActivity(own);
+      await StorageService.restoreActivity(own);
+      expect((await activities()).map((entry) => entry.name), ['Golf', 'Running']);
+    });
+
+    test('is updated on the days that were read', () async {
+      Future<bool> read(Map<DateTime, int>? steps, List<HealthSession>? sessions) =>
+          StorageService.saveHealthData(steps: steps, sessions: sessions);
+      final early = aSession(running, days: 5), late = aSession(running, days: 1), later = aSession(cycling, days: 1, hour: 18);
+      expect(await read({dayBefore(5): 3000, dayBefore(1): 4000}, [early, late]), isTrue);
+      expect(await read({dayBefore(1): 4000}, [late]), isFalse);
+      expect(await read({dayBefore(1): 4100}, [late]), isTrue);
+      expect(await read({dayBefore(1): 4100}, [late, later]), isTrue);
+      expect((await activities()).map((entry) => entry.name), ['Walking', 'Running', 'Walking', 'Running', 'Cycling']);
+
+      // deleted in the other app, while it still has steps of that day
+      expect(await read({dayBefore(1): 4100}, [later]), isTrue);
+      expect((await activities()).map((entry) => entry.name), ['Walking', 'Running', 'Walking', 'Cycling']);
+      // not allowed any more
+      expect(await read(null, null), isFalse);
+      expect(await activities(), hasLength(4));
     });
   });
 
@@ -279,8 +355,12 @@ void main() {
     await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
     await StorageService.saveActivity(ActivityEntry(day: daysAgo(0), activity: running, effort: running.usual, minutes: 30));
     await StorageService.saveTraining(TrainingEntry(activity: running, effort: running.usual!, timesPerWeek: 2, minutes: 30));
+    await StorageService.setHealthApps(true);
+    await StorageService.saveHealthData(steps: {dayBefore(0): 9000}, sessions: [aSession(cycling)]);
     await StorageService.clearAll();
     expect(await activities(), isEmpty);
+    expect(await StorageService.getHealthApps(), isFalse);
+    expect(await StorageService.getLastHealthDay(), isNull);
     expect((await StorageService.getBodyAnalysis()).trainingWeek, isEmpty);
     expect(await StorageService.getWorkoutDays(), isEmpty);
     expect(await StorageService.getWorkoutTemplates(), isEmpty);

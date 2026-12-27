@@ -67,7 +67,7 @@ class CaloriePlan {
 
   int burnedOn(DateTime day) => activities
       .where((activity) => _isSameDay(activity.day, day))
-      .fold(0, (sum, activity) => sum + (activity.kcal ?? 0));
+      .fold(0, (sum, activity) => sum + activity.countedKcal);
 
   /// False for people who are still growing or underweight. They shouldn't make up for
   /// eating more.

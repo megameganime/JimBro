@@ -77,6 +77,20 @@ void main() {
     await type(tester, field('Burned (kcal)'), '150');
     await tap(tester, find.text('Save'));
     expect(find.text('150 kcal'), findsOneWidget);
+
+    // it can say what it was, which is suggested the next time
+    await tap(tester, find.text('Other'));
+    await type(tester, field('Name (optional)'), 'Paddling');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Paddling'), findsOneWidget);
+    await tap(tester, find.text('Log activity'));
+    await type(tester, field('Name (optional)'), 'pad');
+    await tap(tester, find.text('Paddling').last);
+    await type(tester, field('Minutes'), '20');
+    await type(tester, field('Burned (kcal)'), '80');
+    await tap(tester, find.text('Save'));
+    expect((await saved()).map((entry) => entry.name), containsAll(['Running', 'Paddling']));
+    expect(find.text('Paddling'), findsNWidgets(2));
   });
 
   testWidgets('workouts count by themselves and can be corrected', (tester) async {

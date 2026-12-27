@@ -46,8 +46,18 @@ class Activity {
   final List<Effort> efforts;
   final int _usual;
 
-  const Activity(this.id, this.name, this.icon, this.efforts, {this.kind = ActivityKind.cardio, int usual = 0})
-      : _usual = usual;
+  /// About how many steps a minute of it adds to a step counter.
+  final int stepsPerMinute;
+
+  const Activity(
+    this.id,
+    this.name,
+    this.icon,
+    this.efforts, {
+    this.kind = ActivityKind.cardio,
+    int usual = 0,
+    this.stepsPerMinute = 0,
+  }) : _usual = usual;
 
   /// The effort to start with.
   Effort? get usual => efforts.isEmpty ? null : efforts[_usual];
@@ -66,14 +76,14 @@ const weightLifting = Activity('weights', 'Weight lifting', Icons.fitness_center
   Effort(6, 'Very hard'),
 ]);
 
-const walking = Activity('walking', 'Walking', Icons.directions_walk, usual: 1, [
+const walking = Activity('walking', 'Walking', Icons.directions_walk, usual: 1, stepsPerMinute: 100, [
   Effort.speed(3.8, 4.5, 5.5),
   Effort.speed(4.8, 5.6, 6.3),
   Effort.speed(5.5, 6.4, 7.1),
   Effort.speed(7, 7.2, 7.9),
 ]);
 
-const running = Activity('running', 'Running', Icons.directions_run, usual: 1, [
+const running = Activity('running', 'Running', Icons.directions_run, usual: 1, stepsPerMinute: 160, [
   Effort.speed(6.5, 6.4, 6.8),
   Effort.speed(8.5, 8, 8.4),
   Effort.speed(9.3, 9.7, 10.1),
@@ -101,13 +111,13 @@ const rowing = Activity('rowing', 'Rowing machine', Icons.rowing, [
   Effort(11, '150–199 watts'),
 ]);
 
-const stairs = Activity('stairs', 'Climbing stairs', Icons.stairs, [
+const stairs = Activity('stairs', 'Climbing stairs', Icons.stairs, stepsPerMinute: 100, [
   Effort(4.5, 'Slow'),
   Effort(6.8, 'Normal pace'),
   Effort(9.3, 'Fast'),
 ]);
 
-const jumpingRope = Activity('rope', 'Jumping rope', Icons.sports_gymnastics, [
+const jumpingRope = Activity('rope', 'Jumping rope', Icons.sports_gymnastics, stepsPerMinute: 100, [
   Effort(8.3, 'Under 100 jumps a minute'),
   Effort(11.8, '100–120 jumps a minute'),
   Effort(12.3, '120–160 jumps a minute'),
@@ -142,39 +152,39 @@ const activities = [
   stairs,
   Activity('stair_machine', 'Stair machine', Icons.stairs, [Effort(9.3, 'Normal')]),
   jumpingRope,
-  Activity('hiit', 'Interval training (HIIT)', Icons.bolt, [Effort(7, 'Normal'), Effort(11, 'Hard')]),
-  Activity('aerobics', 'Aerobics', Icons.sports_gymnastics, usual: 1, [
+  Activity('hiit', 'Interval training (HIIT)', Icons.bolt, stepsPerMinute: 100, [Effort(7, 'Normal'), Effort(11, 'Hard')]),
+  Activity('aerobics', 'Aerobics', Icons.sports_gymnastics, usual: 1, stepsPerMinute: 100, [
     Effort(4.8, 'Low impact'),
     Effort(7.3, 'Normal'),
     Effort(8, 'High impact'),
   ]),
-  Activity('dancing', 'Dancing', Icons.music_note, usual: 1, [
+  Activity('dancing', 'Dancing', Icons.music_note, usual: 1, stepsPerMinute: 100, [
     Effort(4.3, 'Easy'),
     Effort(6.5, 'Zumba class'),
     Effort(9.8, 'Wild'),
   ]),
-  Activity('hiking', 'Hiking', Icons.hiking, usual: 1, [
+  Activity('hiking', 'Hiking', Icons.hiking, usual: 1, stepsPerMinute: 100, [
     Effort(3.8, 'Slow'),
     Effort(5.3, 'Normal pace'),
     Effort(6, 'Cross country'),
   ]),
-  Activity('football', 'Football (soccer)', Icons.sports_soccer, [Effort(7, 'For fun'), Effort(9.5, 'Match')]),
-  Activity('basketball', 'Basketball', Icons.sports_basketball, usual: 1, [
+  Activity('football', 'Football (soccer)', Icons.sports_soccer, stepsPerMinute: 100, [Effort(7, 'For fun'), Effort(9.5, 'Match')]),
+  Activity('basketball', 'Basketball', Icons.sports_basketball, usual: 1, stepsPerMinute: 100, [
     Effort(5, 'Shooting baskets'),
     Effort(7.5, 'For fun'),
     Effort(8, 'Match'),
   ]),
-  Activity('volleyball', 'Volleyball', Icons.sports_volleyball, [
+  Activity('volleyball', 'Volleyball', Icons.sports_volleyball, stepsPerMinute: 100, [
     Effort(3, 'For fun'),
     Effort(6, 'Match'),
     Effort(8, 'On the beach'),
   ]),
-  Activity('tennis', 'Tennis', Icons.sports_tennis, usual: 1, [
+  Activity('tennis', 'Tennis', Icons.sports_tennis, usual: 1, stepsPerMinute: 100, [
     Effort(4.5, 'Doubles'),
     Effort(6.8, 'For fun'),
     Effort(8, 'Singles match'),
   ]),
-  Activity('badminton', 'Badminton', Icons.sports_tennis, [Effort(5.5, 'For fun'), Effort(7, 'Match')]),
+  Activity('badminton', 'Badminton', Icons.sports_tennis, stepsPerMinute: 100, [Effort(5.5, 'For fun'), Effort(7, 'Match')]),
   Activity('table_tennis', 'Table tennis', Icons.sports_tennis, [Effort(4, 'Normal')]),
   Activity('boxing', 'Boxing', Icons.sports_mma, [
     Effort(5.8, 'Punching bag'),

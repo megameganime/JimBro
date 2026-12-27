@@ -22,6 +22,8 @@ class Settings extends Table {
   BoolColumn get mealReminders => boolean().withDefault(const Constant(false))();
   // minutes after midnight, or null when the reminder to burn calories is off
   IntColumn get burnReminderMinutes => integer().nullable()();
+  // whether steps and activities are read from other apps
+  BoolColumn get healthApps => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -164,11 +166,46 @@ class Activities extends Table {
   TextColumn get workoutId => text().nullable().unique().references(Workouts, #id, onDelete: KeyAction.cascade)();
   TextColumn get day => text()();
   TextColumn get activity => text()();
+  // what it was when the activity is "other"
+  TextColumn get name => text().nullable()();
   // how hard it was, or null when only the calories are known
   RealColumn get met => real().nullable()();
   IntColumn get minutes => integer()();
   // null when they are estimated
   IntColumn get kcal => integer().nullable()();
+}
+
+/// Steps per day, counted by other apps on this device.
+@DataClassName('StepsRow')
+class Steps extends Table {
+  TextColumn get day => text()();
+  IntColumn get steps => integer()();
+
+  @override
+  Set<Column> get primaryKey => {day};
+}
+
+/// Activities that other apps on this device recorded.
+@DataClassName('HealthActivityRow')
+class HealthActivities extends Table {
+  // of the record in Health Connect or Apple Health
+  TextColumn get id => text()();
+  TextColumn get day => text()();
+  TextColumn get activity => text()();
+  // what it is when the activity doesn't say it exactly
+  TextColumn get name => text().nullable()();
+  IntColumn get minutes => integer()();
+  // null when the app doesn't know them
+  IntColumn get kcal => integer().nullable()();
+  // whether the calories include what the body uses anyway
+  BoolColumn get includesRest => boolean()();
+  IntColumn get steps => integer().nullable()();
+  TextColumn get app => text()();
+  // removed by the user
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 /// What the user does in a usual week.
@@ -195,6 +232,8 @@ class TrainingWeek extends Table {
   MealTimes,
   Activities,
   TrainingWeek,
+  Steps,
+  HealthActivities,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open('jim_bro'));
@@ -211,7 +250,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   // keeps sub-second precision
   @override
@@ -257,6 +296,12 @@ class AppDatabase extends _$AppDatabase {
               await customStatement("UPDATE profiles SET daily_life = CASE daily_life "
                   "WHEN 'low' THEN 'sitting' WHEN 'veryHigh' THEN 'physicalWork' END");
             }
+          }
+          if (from < 6) {
+            await m.createTable(steps);
+            await m.createTable(healthActivities);
+            await m.addColumn(settings, settings.healthApps);
+            if (from == 5) await m.addColumn(activities, activities.name);
           }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),

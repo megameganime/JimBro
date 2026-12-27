@@ -4,12 +4,15 @@ import 'dart:ui' as ui;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/main.dart';
+import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
@@ -42,6 +45,36 @@ Future<void> logWorkout(DateTime day, List<Exercise> exercises, {String? id, Str
 
 Future<void> savePushTemplate() => StorageService.saveWorkoutTemplate(
     WorkoutTemplate(id: 'push', name: 'Push', exerciseNames: ['Bench', 'Dips'], exerciseIds: ['bench', 'dips']));
+
+/// Something another app recorded, [days] ago at [hour].
+HealthSession aSession(
+  Activity activity, {
+  String? id,
+  int days = 0,
+  int hour = 10,
+  int minutes = 30,
+  int? kcal,
+  bool includesRest = false,
+  int? steps,
+  String? otherName,
+  String app = 'Samsung Health',
+}) {
+  final day = daysAgo(days), start = DateTime(day.year, day.month, day.day, hour);
+  return HealthSession(
+    id: id ?? '${activity.id}-$days-$hour-$app',
+    start: start,
+    end: start.add(Duration(minutes: minutes)),
+    activity: activity,
+    otherName: otherName,
+    kcal: kcal,
+    includesRest: includesRest,
+    steps: steps,
+    app: app,
+  );
+}
+
+/// Midnight of the day [days] before today, like the days steps are counted for.
+DateTime dayBefore(int days) => DateUtils.dateOnly(daysAgo(days));
 
 /// Starts every test with an empty database and no real notifications.
 FakeNotifications useEmptyApp() {

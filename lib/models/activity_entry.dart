@@ -13,12 +13,25 @@ class ActivityEntry {
   /// because no weight was logged yet.
   final int? kcal;
 
-  /// Whether the user entered [kcal], for example from a watch. Otherwise it's estimated.
+  /// Whether [kcal] was entered by the user, for example from a watch, or measured by [app].
+  /// Otherwise it's estimated.
   final bool isMeasured;
 
   /// The logged workout this stands for. When there is an [id] too, the user corrected the
   /// estimate.
   final String? workoutId;
+
+  /// The record this comes from when another app measured it, and the name of that app.
+  final String? healthId, app;
+
+  /// What it is when [activity] doesn't say it exactly.
+  final String? otherName;
+
+  /// Steps made during it, or null when they are unknown.
+  final int? steps;
+
+  /// Whether its calories are already part of the [StepsEntry] of that day.
+  final bool isInSteps;
 
   const ActivityEntry({
     this.id,
@@ -29,7 +42,33 @@ class ActivityEntry {
     this.kcal,
     this.isMeasured = false,
     this.workoutId,
+    this.healthId,
+    this.app,
+    this.otherName,
+    this.steps,
+    this.isInSteps = false,
   });
+
+  String get name => otherName ?? activity.name;
+
+  /// Calories to add up for the day.
+  int get countedKcal => isInSteps ? 0 : kcal ?? 0;
+}
+
+/// All steps of a day. The calories are only for those that a usual day doesn't include.
+class StepsEntry extends ActivityEntry {
+  final int total;
+
+  /// Steps of a usual day. They are part of what the body uses anyway.
+  final int usual;
+
+  const StepsEntry({
+    required super.day,
+    required this.total,
+    required this.usual,
+    required super.minutes,
+    required super.kcal,
+  }) : super(activity: walking);
 }
 
 /// Something the user does every week.

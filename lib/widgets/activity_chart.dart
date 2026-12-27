@@ -41,7 +41,7 @@ class _ActivityChartState extends State<ActivityChart> {
           onSelectionChanged: (selected) => setState(() => _weekly = selected.single),
         ),
         const SizedBox(height: 16),
-        if (shown.every((entry) => (entry.kcal ?? 0) == 0)) const EmptyChart() else _buildBars(periods),
+        if (shown.every((entry) => entry.countedKcal == 0)) const EmptyChart() else _buildBars(periods),
         if (shown.isNotEmpty) ...[
           const SizedBox(height: 12),
           for (final kind in ActivityKind.values) _buildTotal(kind, shown),

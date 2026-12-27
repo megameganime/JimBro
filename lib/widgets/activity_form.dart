@@ -11,21 +11,22 @@ import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 
+enum ActivityChange { saved, deleted }
+
 /// Lets the user log something they did, or change [entry]. [earlier] is what was logged so far,
-/// for suggestions. Returns whether anything was changed.
-Future<bool> showActivityForm(
+/// for suggestions. Returns null when nothing was changed.
+Future<ActivityChange?> showActivityForm(
   BuildContext context, {
   required BurnRate burnRate,
   required LengthUnit unit,
   required List<ActivityEntry> earlier,
   ActivityEntry? entry,
-}) async =>
-    await showGlassDialog<bool>(
+}) =>
+    showGlassDialog<ActivityChange>(
       context: context,
       barrierDismissible: false, // a stray tap outside must not discard typed values
       builder: (_) => _ActivityForm(burnRate: burnRate, unit: unit, earlier: earlier, entry: entry),
-    ) ??
-    false;
+    );
 
 /// Lets the user add something they do every week, or change [entry]. Returns whether anything
 /// was changed.
@@ -55,12 +56,14 @@ class _ActivityForm extends StatefulWidget {
 }
 
 class _ActivityFormState extends State<_ActivityForm> {
-  // newest first, without the workouts
-  late final _logged = widget.earlier.reversed.where((entry) => entry.workoutId == null).toList();
+  // by the user, newest first, without the workouts
+  late final _logged =
+      widget.earlier.reversed.where((entry) => entry.id != null && entry.workoutId == null).toList();
 
   late DateTime _day = widget.entry?.day ?? DateTime.now();
   late Activity _activity = widget.entry?.activity ?? _logged.firstOrNull?.activity ?? running;
   late Effort? _effort = widget.entry == null ? _lastEffort(_activity) : widget.entry!.effort;
+  late final _name = TextEditingController(text: widget.entry?.otherName);
   late final _minutes = TextEditingController(text: '${widget.entry?.minutes ?? ''}');
   late final _kcal = TextEditingController(text: widget.entry?.isMeasured ?? false ? '${widget.entry!.kcal}' : '');
   String? _minutesError;
@@ -68,14 +71,24 @@ class _ActivityFormState extends State<_ActivityForm> {
 
   bool get _isWorkout => widget.entry?.workoutId != null;
 
+  /// Whether another app recorded it.
+  bool get _isRecorded => widget.entry?.healthId != null;
+
   Effort? _lastEffort(Activity activity) =>
       _logged.where((entry) => entry.activity == activity).firstOrNull?.effort ?? activity.usual;
 
   @override
   void dispose() {
+    _name.dispose();
     _minutes.dispose();
     _kcal.dispose();
     super.dispose();
+  }
+
+  /// The other activities say themselves what they are.
+  String? get _otherName {
+    final name = _name.text.trim();
+    return _activity != otherActivity || name.isEmpty ? null : name;
   }
 
   String? get _estimate {
@@ -98,12 +111,13 @@ class _ActivityFormState extends State<_ActivityForm> {
     if (minutes == null || _kcalError != null) return;
 
     final entry = widget.entry;
-    // an estimate that wasn't changed goes on following the workout
-    final isSameEstimate = _isWorkout &&
+    // what wasn't changed goes on following the workout or the other app
+    final isSame = (_isWorkout || _isRecorded) &&
         entry!.id == null &&
-        kcal == null &&
-        (entry.activity, entry.effort, entry.minutes) == (_activity, _effort, minutes);
-    if (!isSameEstimate) {
+        DateUtils.isSameDay(entry.day, _day) &&
+        (entry.activity, entry.otherName, entry.effort, entry.minutes) == (_activity, _otherName, _effort, minutes) &&
+        kcal == (entry.isMeasured ? entry.kcal : null);
+    if (!isSame) {
       await StorageService.saveActivity(ActivityEntry(
         id: entry?.id,
         day: _day,
@@ -113,24 +127,26 @@ class _ActivityFormState extends State<_ActivityForm> {
         kcal: kcal,
         isMeasured: kcal != null,
         workoutId: entry?.workoutId,
+        healthId: entry?.healthId,
+        otherName: _otherName,
       ));
       await Reminders.instance.update();
     }
-    if (mounted) Navigator.of(context).pop(true);
+    if (mounted) Navigator.of(context).pop(ActivityChange.saved);
   }
 
-  Future<void> _delete(int id) async {
-    await StorageService.deleteActivity(id);
+  Future<void> _delete(ActivityEntry entry) async {
+    await StorageService.deleteActivity(entry);
     await Reminders.instance.update();
-    if (mounted) Navigator.of(context).pop(true);
+    if (mounted) Navigator.of(context).pop(_isWorkout ? ActivityChange.saved : ActivityChange.deleted);
   }
 
   @override
   Widget build(BuildContext context) {
     final same = _logged.where((entry) => entry.activity == _activity);
-    final id = widget.entry?.id;
+    final entry = widget.entry, isSaved = entry?.id != null || _isRecorded;
     return GlassDialog(
-      title: Text(id == null && !_isWorkout ? 'Log Activity' : 'Edit Activity'),
+      title: Text(isSaved || _isWorkout ? 'Edit Activity' : 'Log Activity'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -147,6 +163,15 @@ class _ActivityFormState extends State<_ActivityForm> {
               _effort = effort ?? _lastEffort(activity);
             }),
           ),
+          if (_activity == otherActivity) ...[
+            const SizedBox(height: 10),
+            SuggestField(
+              controller: _name,
+              options: {for (final entry in widget.earlier.reversed) ?entry.otherName},
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Name (optional)'),
+            ),
+          ],
           const SizedBox(height: 10),
           FieldPair(
             _MinutesField(
@@ -172,9 +197,9 @@ class _ActivityFormState extends State<_ActivityForm> {
         ],
       ),
       actions: [
-        if (id != null)
+        if (isSaved)
           TextButton(
-            onPressed: () => _delete(id),
+            onPressed: () => _delete(entry!),
             child: _isWorkout
                 ? const Text('Use estimate')
                 : Text('Delete', style: TextStyle(color: context.palette.red)),

@@ -11,16 +11,20 @@ enum Gender {
 /// What someone does all day, not counting training. [factor] is how much more they burn than at
 /// rest: the middle of what was measured for people who live like that.
 /// https://archive.unu.edu/unupress/food2/UID01E/UID01E08.HTM
+///
+/// [usualSteps] is the most that someone who lives like that walks on a usual day.
+/// https://pubmed.ncbi.nlm.nih.gov/18562971/
 enum DailyLife {
-  sitting('Mostly sitting', 1.45),
-  someWalking('Sitting and some walking', 1.65),
-  standing('Mostly standing or walking', 1.85),
-  physicalWork('Hard physical work', 2.2);
+  sitting('Mostly sitting', 1.45, 5000),
+  someWalking('Sitting and some walking', 1.65, 7500),
+  standing('Mostly standing or walking', 1.85, 10000),
+  physicalWork('Hard physical work', 2.2, 12500);
 
-  const DailyLife(this.label, this.factor);
+  const DailyLife(this.label, this.factor, this.usualSteps);
 
   final String label;
   final double factor;
+  final int usualSteps;
 }
 
 /// Lifting experience, with the share of body weight that can be gained as muscle per month.

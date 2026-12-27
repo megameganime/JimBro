@@ -120,6 +120,21 @@ class $SettingsTable extends Settings
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _healthAppsMeta = const VerificationMeta(
+    'healthApps',
+  );
+  @override
+  late final GeneratedColumn<bool> healthApps = GeneratedColumn<bool>(
+    'health_apps',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("health_apps" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -131,6 +146,7 @@ class $SettingsTable extends Settings
     aiFeatures,
     mealReminders,
     burnReminderMinutes,
+    healthApps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -210,6 +226,12 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('health_apps')) {
+      context.handle(
+        _healthAppsMeta,
+        healthApps.isAcceptableOrUnknown(data['health_apps']!, _healthAppsMeta),
+      );
+    }
     return context;
   }
 
@@ -255,6 +277,10 @@ class $SettingsTable extends Settings
         DriftSqlType.int,
         data['${effectivePrefix}burn_reminder_minutes'],
       ),
+      healthApps: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}health_apps'],
+      )!,
     );
   }
 
@@ -274,6 +300,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final bool aiFeatures;
   final bool mealReminders;
   final int? burnReminderMinutes;
+  final bool healthApps;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -284,6 +311,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     required this.aiFeatures,
     required this.mealReminders,
     this.burnReminderMinutes,
+    required this.healthApps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -305,6 +333,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     if (!nullToAbsent || burnReminderMinutes != null) {
       map['burn_reminder_minutes'] = Variable<int>(burnReminderMinutes);
     }
+    map['health_apps'] = Variable<bool>(healthApps);
     return map;
   }
 
@@ -327,6 +356,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       burnReminderMinutes: burnReminderMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(burnReminderMinutes),
+      healthApps: Value(healthApps),
     );
   }
 
@@ -347,6 +377,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       burnReminderMinutes: serializer.fromJson<int?>(
         json['burnReminderMinutes'],
       ),
+      healthApps: serializer.fromJson<bool>(json['healthApps']),
     );
   }
   @override
@@ -362,6 +393,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'aiFeatures': serializer.toJson<bool>(aiFeatures),
       'mealReminders': serializer.toJson<bool>(mealReminders),
       'burnReminderMinutes': serializer.toJson<int?>(burnReminderMinutes),
+      'healthApps': serializer.toJson<bool>(healthApps),
     };
   }
 
@@ -375,6 +407,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     bool? aiFeatures,
     bool? mealReminders,
     Value<int?> burnReminderMinutes = const Value.absent(),
+    bool? healthApps,
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -389,6 +422,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     burnReminderMinutes: burnReminderMinutes.present
         ? burnReminderMinutes.value
         : this.burnReminderMinutes,
+    healthApps: healthApps ?? this.healthApps,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -413,6 +447,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       burnReminderMinutes: data.burnReminderMinutes.present
           ? data.burnReminderMinutes.value
           : this.burnReminderMinutes,
+      healthApps: data.healthApps.present
+          ? data.healthApps.value
+          : this.healthApps,
     );
   }
 
@@ -427,7 +464,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('reminderMinutes: $reminderMinutes, ')
           ..write('aiFeatures: $aiFeatures, ')
           ..write('mealReminders: $mealReminders, ')
-          ..write('burnReminderMinutes: $burnReminderMinutes')
+          ..write('burnReminderMinutes: $burnReminderMinutes, ')
+          ..write('healthApps: $healthApps')
           ..write(')'))
         .toString();
   }
@@ -443,6 +481,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     aiFeatures,
     mealReminders,
     burnReminderMinutes,
+    healthApps,
   );
   @override
   bool operator ==(Object other) =>
@@ -456,7 +495,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.reminderMinutes == this.reminderMinutes &&
           other.aiFeatures == this.aiFeatures &&
           other.mealReminders == this.mealReminders &&
-          other.burnReminderMinutes == this.burnReminderMinutes);
+          other.burnReminderMinutes == this.burnReminderMinutes &&
+          other.healthApps == this.healthApps);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -469,6 +509,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<bool> aiFeatures;
   final Value<bool> mealReminders;
   final Value<int?> burnReminderMinutes;
+  final Value<bool> healthApps;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -479,6 +520,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.aiFeatures = const Value.absent(),
     this.mealReminders = const Value.absent(),
     this.burnReminderMinutes = const Value.absent(),
+    this.healthApps = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -490,6 +532,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.aiFeatures = const Value.absent(),
     this.mealReminders = const Value.absent(),
     this.burnReminderMinutes = const Value.absent(),
+    this.healthApps = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -501,6 +544,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<bool>? aiFeatures,
     Expression<bool>? mealReminders,
     Expression<int>? burnReminderMinutes,
+    Expression<bool>? healthApps,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -513,6 +557,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (mealReminders != null) 'meal_reminders': mealReminders,
       if (burnReminderMinutes != null)
         'burn_reminder_minutes': burnReminderMinutes,
+      if (healthApps != null) 'health_apps': healthApps,
     });
   }
 
@@ -526,6 +571,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<bool>? aiFeatures,
     Value<bool>? mealReminders,
     Value<int?>? burnReminderMinutes,
+    Value<bool>? healthApps,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -537,6 +583,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       aiFeatures: aiFeatures ?? this.aiFeatures,
       mealReminders: mealReminders ?? this.mealReminders,
       burnReminderMinutes: burnReminderMinutes ?? this.burnReminderMinutes,
+      healthApps: healthApps ?? this.healthApps,
     );
   }
 
@@ -570,6 +617,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (burnReminderMinutes.present) {
       map['burn_reminder_minutes'] = Variable<int>(burnReminderMinutes.value);
     }
+    if (healthApps.present) {
+      map['health_apps'] = Variable<bool>(healthApps.value);
+    }
     return map;
   }
 
@@ -584,7 +634,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('reminderMinutes: $reminderMinutes, ')
           ..write('aiFeatures: $aiFeatures, ')
           ..write('mealReminders: $mealReminders, ')
-          ..write('burnReminderMinutes: $burnReminderMinutes')
+          ..write('burnReminderMinutes: $burnReminderMinutes, ')
+          ..write('healthApps: $healthApps')
           ..write(')'))
         .toString();
   }
@@ -4254,6 +4305,15 @@ class $ActivitiesTable extends Activities
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _metMeta = const VerificationMeta('met');
   @override
   late final GeneratedColumn<double> met = GeneratedColumn<double>(
@@ -4289,6 +4349,7 @@ class $ActivitiesTable extends Activities
     workoutId,
     day,
     activity,
+    name,
     met,
     minutes,
     kcal,
@@ -4329,6 +4390,12 @@ class $ActivitiesTable extends Activities
       );
     } else if (isInserting) {
       context.missing(_activityMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
     }
     if (data.containsKey('met')) {
       context.handle(
@@ -4375,6 +4442,10 @@ class $ActivitiesTable extends Activities
         DriftSqlType.string,
         data['${effectivePrefix}activity'],
       )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
       met: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}met'],
@@ -4401,6 +4472,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
   final String? workoutId;
   final String day;
   final String activity;
+  final String? name;
   final double? met;
   final int minutes;
   final int? kcal;
@@ -4409,6 +4481,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     this.workoutId,
     required this.day,
     required this.activity,
+    this.name,
     this.met,
     required this.minutes,
     this.kcal,
@@ -4422,6 +4495,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     }
     map['day'] = Variable<String>(day);
     map['activity'] = Variable<String>(activity);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
     if (!nullToAbsent || met != null) {
       map['met'] = Variable<double>(met);
     }
@@ -4440,6 +4516,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           : Value(workoutId),
       day: Value(day),
       activity: Value(activity),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       met: met == null && nullToAbsent ? const Value.absent() : Value(met),
       minutes: Value(minutes),
       kcal: kcal == null && nullToAbsent ? const Value.absent() : Value(kcal),
@@ -4456,6 +4533,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       workoutId: serializer.fromJson<String?>(json['workoutId']),
       day: serializer.fromJson<String>(json['day']),
       activity: serializer.fromJson<String>(json['activity']),
+      name: serializer.fromJson<String?>(json['name']),
       met: serializer.fromJson<double?>(json['met']),
       minutes: serializer.fromJson<int>(json['minutes']),
       kcal: serializer.fromJson<int?>(json['kcal']),
@@ -4469,6 +4547,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       'workoutId': serializer.toJson<String?>(workoutId),
       'day': serializer.toJson<String>(day),
       'activity': serializer.toJson<String>(activity),
+      'name': serializer.toJson<String?>(name),
       'met': serializer.toJson<double?>(met),
       'minutes': serializer.toJson<int>(minutes),
       'kcal': serializer.toJson<int?>(kcal),
@@ -4480,6 +4559,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     Value<String?> workoutId = const Value.absent(),
     String? day,
     String? activity,
+    Value<String?> name = const Value.absent(),
     Value<double?> met = const Value.absent(),
     int? minutes,
     Value<int?> kcal = const Value.absent(),
@@ -4488,6 +4568,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     workoutId: workoutId.present ? workoutId.value : this.workoutId,
     day: day ?? this.day,
     activity: activity ?? this.activity,
+    name: name.present ? name.value : this.name,
     met: met.present ? met.value : this.met,
     minutes: minutes ?? this.minutes,
     kcal: kcal.present ? kcal.value : this.kcal,
@@ -4498,6 +4579,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       workoutId: data.workoutId.present ? data.workoutId.value : this.workoutId,
       day: data.day.present ? data.day.value : this.day,
       activity: data.activity.present ? data.activity.value : this.activity,
+      name: data.name.present ? data.name.value : this.name,
       met: data.met.present ? data.met.value : this.met,
       minutes: data.minutes.present ? data.minutes.value : this.minutes,
       kcal: data.kcal.present ? data.kcal.value : this.kcal,
@@ -4511,6 +4593,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           ..write('workoutId: $workoutId, ')
           ..write('day: $day, ')
           ..write('activity: $activity, ')
+          ..write('name: $name, ')
           ..write('met: $met, ')
           ..write('minutes: $minutes, ')
           ..write('kcal: $kcal')
@@ -4520,7 +4603,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
 
   @override
   int get hashCode =>
-      Object.hash(id, workoutId, day, activity, met, minutes, kcal);
+      Object.hash(id, workoutId, day, activity, name, met, minutes, kcal);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4529,6 +4612,7 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           other.workoutId == this.workoutId &&
           other.day == this.day &&
           other.activity == this.activity &&
+          other.name == this.name &&
           other.met == this.met &&
           other.minutes == this.minutes &&
           other.kcal == this.kcal);
@@ -4539,6 +4623,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
   final Value<String?> workoutId;
   final Value<String> day;
   final Value<String> activity;
+  final Value<String?> name;
   final Value<double?> met;
   final Value<int> minutes;
   final Value<int?> kcal;
@@ -4547,6 +4632,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.workoutId = const Value.absent(),
     this.day = const Value.absent(),
     this.activity = const Value.absent(),
+    this.name = const Value.absent(),
     this.met = const Value.absent(),
     this.minutes = const Value.absent(),
     this.kcal = const Value.absent(),
@@ -4556,6 +4642,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.workoutId = const Value.absent(),
     required String day,
     required String activity,
+    this.name = const Value.absent(),
     this.met = const Value.absent(),
     required int minutes,
     this.kcal = const Value.absent(),
@@ -4567,6 +4654,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Expression<String>? workoutId,
     Expression<String>? day,
     Expression<String>? activity,
+    Expression<String>? name,
     Expression<double>? met,
     Expression<int>? minutes,
     Expression<int>? kcal,
@@ -4576,6 +4664,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       if (workoutId != null) 'workout_id': workoutId,
       if (day != null) 'day': day,
       if (activity != null) 'activity': activity,
+      if (name != null) 'name': name,
       if (met != null) 'met': met,
       if (minutes != null) 'minutes': minutes,
       if (kcal != null) 'kcal': kcal,
@@ -4587,6 +4676,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Value<String?>? workoutId,
     Value<String>? day,
     Value<String>? activity,
+    Value<String?>? name,
     Value<double?>? met,
     Value<int>? minutes,
     Value<int?>? kcal,
@@ -4596,6 +4686,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       workoutId: workoutId ?? this.workoutId,
       day: day ?? this.day,
       activity: activity ?? this.activity,
+      name: name ?? this.name,
       met: met ?? this.met,
       minutes: minutes ?? this.minutes,
       kcal: kcal ?? this.kcal,
@@ -4617,6 +4708,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     if (activity.present) {
       map['activity'] = Variable<String>(activity.value);
     }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
     if (met.present) {
       map['met'] = Variable<double>(met.value);
     }
@@ -4636,6 +4730,7 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
           ..write('workoutId: $workoutId, ')
           ..write('day: $day, ')
           ..write('activity: $activity, ')
+          ..write('name: $name, ')
           ..write('met: $met, ')
           ..write('minutes: $minutes, ')
           ..write('kcal: $kcal')
@@ -4999,6 +5094,816 @@ class TrainingWeekCompanion extends UpdateCompanion<TrainingRow> {
   }
 }
 
+class $StepsTable extends Steps with TableInfo<$StepsTable, StepsRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StepsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stepsMeta = const VerificationMeta('steps');
+  @override
+  late final GeneratedColumn<int> steps = GeneratedColumn<int>(
+    'steps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, steps];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'steps';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StepsRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('steps')) {
+      context.handle(
+        _stepsMeta,
+        steps.isAcceptableOrUnknown(data['steps']!, _stepsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stepsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  StepsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StepsRow(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      steps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}steps'],
+      )!,
+    );
+  }
+
+  @override
+  $StepsTable createAlias(String alias) {
+    return $StepsTable(attachedDatabase, alias);
+  }
+}
+
+class StepsRow extends DataClass implements Insertable<StepsRow> {
+  final String day;
+  final int steps;
+  const StepsRow({required this.day, required this.steps});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['steps'] = Variable<int>(steps);
+    return map;
+  }
+
+  StepsCompanion toCompanion(bool nullToAbsent) {
+    return StepsCompanion(day: Value(day), steps: Value(steps));
+  }
+
+  factory StepsRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StepsRow(
+      day: serializer.fromJson<String>(json['day']),
+      steps: serializer.fromJson<int>(json['steps']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'steps': serializer.toJson<int>(steps),
+    };
+  }
+
+  StepsRow copyWith({String? day, int? steps}) =>
+      StepsRow(day: day ?? this.day, steps: steps ?? this.steps);
+  StepsRow copyWithCompanion(StepsCompanion data) {
+    return StepsRow(
+      day: data.day.present ? data.day.value : this.day,
+      steps: data.steps.present ? data.steps.value : this.steps,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StepsRow(')
+          ..write('day: $day, ')
+          ..write('steps: $steps')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, steps);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StepsRow && other.day == this.day && other.steps == this.steps);
+}
+
+class StepsCompanion extends UpdateCompanion<StepsRow> {
+  final Value<String> day;
+  final Value<int> steps;
+  final Value<int> rowid;
+  const StepsCompanion({
+    this.day = const Value.absent(),
+    this.steps = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StepsCompanion.insert({
+    required String day,
+    required int steps,
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       steps = Value(steps);
+  static Insertable<StepsRow> custom({
+    Expression<String>? day,
+    Expression<int>? steps,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (steps != null) 'steps': steps,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StepsCompanion copyWith({
+    Value<String>? day,
+    Value<int>? steps,
+    Value<int>? rowid,
+  }) {
+    return StepsCompanion(
+      day: day ?? this.day,
+      steps: steps ?? this.steps,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (steps.present) {
+      map['steps'] = Variable<int>(steps.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StepsCompanion(')
+          ..write('day: $day, ')
+          ..write('steps: $steps, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HealthActivitiesTable extends HealthActivities
+    with TableInfo<$HealthActivitiesTable, HealthActivityRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HealthActivitiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activityMeta = const VerificationMeta(
+    'activity',
+  );
+  @override
+  late final GeneratedColumn<String> activity = GeneratedColumn<String>(
+    'activity',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kcalMeta = const VerificationMeta('kcal');
+  @override
+  late final GeneratedColumn<int> kcal = GeneratedColumn<int>(
+    'kcal',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _includesRestMeta = const VerificationMeta(
+    'includesRest',
+  );
+  @override
+  late final GeneratedColumn<bool> includesRest = GeneratedColumn<bool>(
+    'includes_rest',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("includes_rest" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _stepsMeta = const VerificationMeta('steps');
+  @override
+  late final GeneratedColumn<int> steps = GeneratedColumn<int>(
+    'steps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _appMeta = const VerificationMeta('app');
+  @override
+  late final GeneratedColumn<String> app = GeneratedColumn<String>(
+    'app',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hiddenMeta = const VerificationMeta('hidden');
+  @override
+  late final GeneratedColumn<bool> hidden = GeneratedColumn<bool>(
+    'hidden',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hidden" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    day,
+    activity,
+    name,
+    minutes,
+    kcal,
+    includesRest,
+    steps,
+    app,
+    hidden,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'health_activities';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HealthActivityRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('activity')) {
+      context.handle(
+        _activityMeta,
+        activity.isAcceptableOrUnknown(data['activity']!, _activityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_activityMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_minutesMeta);
+    }
+    if (data.containsKey('kcal')) {
+      context.handle(
+        _kcalMeta,
+        kcal.isAcceptableOrUnknown(data['kcal']!, _kcalMeta),
+      );
+    }
+    if (data.containsKey('includes_rest')) {
+      context.handle(
+        _includesRestMeta,
+        includesRest.isAcceptableOrUnknown(
+          data['includes_rest']!,
+          _includesRestMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_includesRestMeta);
+    }
+    if (data.containsKey('steps')) {
+      context.handle(
+        _stepsMeta,
+        steps.isAcceptableOrUnknown(data['steps']!, _stepsMeta),
+      );
+    }
+    if (data.containsKey('app')) {
+      context.handle(
+        _appMeta,
+        app.isAcceptableOrUnknown(data['app']!, _appMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appMeta);
+    }
+    if (data.containsKey('hidden')) {
+      context.handle(
+        _hiddenMeta,
+        hidden.isAcceptableOrUnknown(data['hidden']!, _hiddenMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HealthActivityRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HealthActivityRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      activity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activity'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      )!,
+      kcal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}kcal'],
+      ),
+      includesRest: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}includes_rest'],
+      )!,
+      steps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}steps'],
+      ),
+      app: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app'],
+      )!,
+      hidden: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hidden'],
+      )!,
+    );
+  }
+
+  @override
+  $HealthActivitiesTable createAlias(String alias) {
+    return $HealthActivitiesTable(attachedDatabase, alias);
+  }
+}
+
+class HealthActivityRow extends DataClass
+    implements Insertable<HealthActivityRow> {
+  final String id;
+  final String day;
+  final String activity;
+  final String? name;
+  final int minutes;
+  final int? kcal;
+  final bool includesRest;
+  final int? steps;
+  final String app;
+  final bool hidden;
+  const HealthActivityRow({
+    required this.id,
+    required this.day,
+    required this.activity,
+    this.name,
+    required this.minutes,
+    this.kcal,
+    required this.includesRest,
+    this.steps,
+    required this.app,
+    required this.hidden,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['day'] = Variable<String>(day);
+    map['activity'] = Variable<String>(activity);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    map['minutes'] = Variable<int>(minutes);
+    if (!nullToAbsent || kcal != null) {
+      map['kcal'] = Variable<int>(kcal);
+    }
+    map['includes_rest'] = Variable<bool>(includesRest);
+    if (!nullToAbsent || steps != null) {
+      map['steps'] = Variable<int>(steps);
+    }
+    map['app'] = Variable<String>(app);
+    map['hidden'] = Variable<bool>(hidden);
+    return map;
+  }
+
+  HealthActivitiesCompanion toCompanion(bool nullToAbsent) {
+    return HealthActivitiesCompanion(
+      id: Value(id),
+      day: Value(day),
+      activity: Value(activity),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      minutes: Value(minutes),
+      kcal: kcal == null && nullToAbsent ? const Value.absent() : Value(kcal),
+      includesRest: Value(includesRest),
+      steps: steps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(steps),
+      app: Value(app),
+      hidden: Value(hidden),
+    );
+  }
+
+  factory HealthActivityRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HealthActivityRow(
+      id: serializer.fromJson<String>(json['id']),
+      day: serializer.fromJson<String>(json['day']),
+      activity: serializer.fromJson<String>(json['activity']),
+      name: serializer.fromJson<String?>(json['name']),
+      minutes: serializer.fromJson<int>(json['minutes']),
+      kcal: serializer.fromJson<int?>(json['kcal']),
+      includesRest: serializer.fromJson<bool>(json['includesRest']),
+      steps: serializer.fromJson<int?>(json['steps']),
+      app: serializer.fromJson<String>(json['app']),
+      hidden: serializer.fromJson<bool>(json['hidden']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'day': serializer.toJson<String>(day),
+      'activity': serializer.toJson<String>(activity),
+      'name': serializer.toJson<String?>(name),
+      'minutes': serializer.toJson<int>(minutes),
+      'kcal': serializer.toJson<int?>(kcal),
+      'includesRest': serializer.toJson<bool>(includesRest),
+      'steps': serializer.toJson<int?>(steps),
+      'app': serializer.toJson<String>(app),
+      'hidden': serializer.toJson<bool>(hidden),
+    };
+  }
+
+  HealthActivityRow copyWith({
+    String? id,
+    String? day,
+    String? activity,
+    Value<String?> name = const Value.absent(),
+    int? minutes,
+    Value<int?> kcal = const Value.absent(),
+    bool? includesRest,
+    Value<int?> steps = const Value.absent(),
+    String? app,
+    bool? hidden,
+  }) => HealthActivityRow(
+    id: id ?? this.id,
+    day: day ?? this.day,
+    activity: activity ?? this.activity,
+    name: name.present ? name.value : this.name,
+    minutes: minutes ?? this.minutes,
+    kcal: kcal.present ? kcal.value : this.kcal,
+    includesRest: includesRest ?? this.includesRest,
+    steps: steps.present ? steps.value : this.steps,
+    app: app ?? this.app,
+    hidden: hidden ?? this.hidden,
+  );
+  HealthActivityRow copyWithCompanion(HealthActivitiesCompanion data) {
+    return HealthActivityRow(
+      id: data.id.present ? data.id.value : this.id,
+      day: data.day.present ? data.day.value : this.day,
+      activity: data.activity.present ? data.activity.value : this.activity,
+      name: data.name.present ? data.name.value : this.name,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+      kcal: data.kcal.present ? data.kcal.value : this.kcal,
+      includesRest: data.includesRest.present
+          ? data.includesRest.value
+          : this.includesRest,
+      steps: data.steps.present ? data.steps.value : this.steps,
+      app: data.app.present ? data.app.value : this.app,
+      hidden: data.hidden.present ? data.hidden.value : this.hidden,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HealthActivityRow(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('activity: $activity, ')
+          ..write('name: $name, ')
+          ..write('minutes: $minutes, ')
+          ..write('kcal: $kcal, ')
+          ..write('includesRest: $includesRest, ')
+          ..write('steps: $steps, ')
+          ..write('app: $app, ')
+          ..write('hidden: $hidden')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    day,
+    activity,
+    name,
+    minutes,
+    kcal,
+    includesRest,
+    steps,
+    app,
+    hidden,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HealthActivityRow &&
+          other.id == this.id &&
+          other.day == this.day &&
+          other.activity == this.activity &&
+          other.name == this.name &&
+          other.minutes == this.minutes &&
+          other.kcal == this.kcal &&
+          other.includesRest == this.includesRest &&
+          other.steps == this.steps &&
+          other.app == this.app &&
+          other.hidden == this.hidden);
+}
+
+class HealthActivitiesCompanion extends UpdateCompanion<HealthActivityRow> {
+  final Value<String> id;
+  final Value<String> day;
+  final Value<String> activity;
+  final Value<String?> name;
+  final Value<int> minutes;
+  final Value<int?> kcal;
+  final Value<bool> includesRest;
+  final Value<int?> steps;
+  final Value<String> app;
+  final Value<bool> hidden;
+  final Value<int> rowid;
+  const HealthActivitiesCompanion({
+    this.id = const Value.absent(),
+    this.day = const Value.absent(),
+    this.activity = const Value.absent(),
+    this.name = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.kcal = const Value.absent(),
+    this.includesRest = const Value.absent(),
+    this.steps = const Value.absent(),
+    this.app = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HealthActivitiesCompanion.insert({
+    required String id,
+    required String day,
+    required String activity,
+    this.name = const Value.absent(),
+    required int minutes,
+    this.kcal = const Value.absent(),
+    required bool includesRest,
+    this.steps = const Value.absent(),
+    required String app,
+    this.hidden = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       day = Value(day),
+       activity = Value(activity),
+       minutes = Value(minutes),
+       includesRest = Value(includesRest),
+       app = Value(app);
+  static Insertable<HealthActivityRow> custom({
+    Expression<String>? id,
+    Expression<String>? day,
+    Expression<String>? activity,
+    Expression<String>? name,
+    Expression<int>? minutes,
+    Expression<int>? kcal,
+    Expression<bool>? includesRest,
+    Expression<int>? steps,
+    Expression<String>? app,
+    Expression<bool>? hidden,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (day != null) 'day': day,
+      if (activity != null) 'activity': activity,
+      if (name != null) 'name': name,
+      if (minutes != null) 'minutes': minutes,
+      if (kcal != null) 'kcal': kcal,
+      if (includesRest != null) 'includes_rest': includesRest,
+      if (steps != null) 'steps': steps,
+      if (app != null) 'app': app,
+      if (hidden != null) 'hidden': hidden,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HealthActivitiesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? day,
+    Value<String>? activity,
+    Value<String?>? name,
+    Value<int>? minutes,
+    Value<int?>? kcal,
+    Value<bool>? includesRest,
+    Value<int?>? steps,
+    Value<String>? app,
+    Value<bool>? hidden,
+    Value<int>? rowid,
+  }) {
+    return HealthActivitiesCompanion(
+      id: id ?? this.id,
+      day: day ?? this.day,
+      activity: activity ?? this.activity,
+      name: name ?? this.name,
+      minutes: minutes ?? this.minutes,
+      kcal: kcal ?? this.kcal,
+      includesRest: includesRest ?? this.includesRest,
+      steps: steps ?? this.steps,
+      app: app ?? this.app,
+      hidden: hidden ?? this.hidden,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (activity.present) {
+      map['activity'] = Variable<String>(activity.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    if (kcal.present) {
+      map['kcal'] = Variable<int>(kcal.value);
+    }
+    if (includesRest.present) {
+      map['includes_rest'] = Variable<bool>(includesRest.value);
+    }
+    if (steps.present) {
+      map['steps'] = Variable<int>(steps.value);
+    }
+    if (app.present) {
+      map['app'] = Variable<String>(app.value);
+    }
+    if (hidden.present) {
+      map['hidden'] = Variable<bool>(hidden.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HealthActivitiesCompanion(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('activity: $activity, ')
+          ..write('name: $name, ')
+          ..write('minutes: $minutes, ')
+          ..write('kcal: $kcal, ')
+          ..write('includesRest: $includesRest, ')
+          ..write('steps: $steps, ')
+          ..write('app: $app, ')
+          ..write('hidden: $hidden, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5020,6 +5925,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MealTimesTable mealTimes = $MealTimesTable(this);
   late final $ActivitiesTable activities = $ActivitiesTable(this);
   late final $TrainingWeekTable trainingWeek = $TrainingWeekTable(this);
+  late final $StepsTable steps = $StepsTable(this);
+  late final $HealthActivitiesTable healthActivities = $HealthActivitiesTable(
+    this,
+  );
   late final Index workoutsByDay = Index(
     'workouts_by_day',
     'CREATE INDEX workouts_by_day ON workouts (day)',
@@ -5050,6 +5959,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mealTimes,
     activities,
     trainingWeek,
+    steps,
+    healthActivities,
     workoutsByDay,
     workoutsByTemplate,
     activitiesByDay,
@@ -5098,6 +6009,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> aiFeatures,
       Value<bool> mealReminders,
       Value<int?> burnReminderMinutes,
+      Value<bool> healthApps,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -5110,6 +6022,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> aiFeatures,
       Value<bool> mealReminders,
       Value<int?> burnReminderMinutes,
+      Value<bool> healthApps,
     });
 
 class $$SettingsTableFilterComposer
@@ -5163,6 +6076,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<int> get burnReminderMinutes => $composableBuilder(
     column: $table.burnReminderMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get healthApps => $composableBuilder(
+    column: $table.healthApps,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5220,6 +6138,11 @@ class $$SettingsTableOrderingComposer
     column: $table.burnReminderMinutes,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get healthApps => $composableBuilder(
+    column: $table.healthApps,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -5269,6 +6192,11 @@ class $$SettingsTableAnnotationComposer
     column: $table.burnReminderMinutes,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get healthApps => $composableBuilder(
+    column: $table.healthApps,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsTableTableManager
@@ -5311,6 +6239,7 @@ class $$SettingsTableTableManager
                 Value<bool> aiFeatures = const Value.absent(),
                 Value<bool> mealReminders = const Value.absent(),
                 Value<int?> burnReminderMinutes = const Value.absent(),
+                Value<bool> healthApps = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -5321,6 +6250,7 @@ class $$SettingsTableTableManager
                 aiFeatures: aiFeatures,
                 mealReminders: mealReminders,
                 burnReminderMinutes: burnReminderMinutes,
+                healthApps: healthApps,
               ),
           createCompanionCallback:
               ({
@@ -5333,6 +6263,7 @@ class $$SettingsTableTableManager
                 Value<bool> aiFeatures = const Value.absent(),
                 Value<bool> mealReminders = const Value.absent(),
                 Value<int?> burnReminderMinutes = const Value.absent(),
+                Value<bool> healthApps = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -5343,6 +6274,7 @@ class $$SettingsTableTableManager
                 aiFeatures: aiFeatures,
                 mealReminders: mealReminders,
                 burnReminderMinutes: burnReminderMinutes,
+                healthApps: healthApps,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8184,6 +9116,7 @@ typedef $$ActivitiesTableCreateCompanionBuilder =
       Value<String?> workoutId,
       required String day,
       required String activity,
+      Value<String?> name,
       Value<double?> met,
       required int minutes,
       Value<int?> kcal,
@@ -8194,6 +9127,7 @@ typedef $$ActivitiesTableUpdateCompanionBuilder =
       Value<String?> workoutId,
       Value<String> day,
       Value<String> activity,
+      Value<String?> name,
       Value<double?> met,
       Value<int> minutes,
       Value<int?> kcal,
@@ -8242,6 +9176,11 @@ class $$ActivitiesTableFilterComposer
 
   ColumnFilters<String> get activity => $composableBuilder(
     column: $table.activity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8308,6 +9247,11 @@ class $$ActivitiesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get met => $composableBuilder(
     column: $table.met,
     builder: (column) => ColumnOrderings(column),
@@ -8364,6 +9308,9 @@ class $$ActivitiesTableAnnotationComposer
 
   GeneratedColumn<String> get activity =>
       $composableBuilder(column: $table.activity, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
   GeneratedColumn<double> get met =>
       $composableBuilder(column: $table.met, builder: (column) => column);
@@ -8430,6 +9377,7 @@ class $$ActivitiesTableTableManager
                 Value<String?> workoutId = const Value.absent(),
                 Value<String> day = const Value.absent(),
                 Value<String> activity = const Value.absent(),
+                Value<String?> name = const Value.absent(),
                 Value<double?> met = const Value.absent(),
                 Value<int> minutes = const Value.absent(),
                 Value<int?> kcal = const Value.absent(),
@@ -8438,6 +9386,7 @@ class $$ActivitiesTableTableManager
                 workoutId: workoutId,
                 day: day,
                 activity: activity,
+                name: name,
                 met: met,
                 minutes: minutes,
                 kcal: kcal,
@@ -8448,6 +9397,7 @@ class $$ActivitiesTableTableManager
                 Value<String?> workoutId = const Value.absent(),
                 required String day,
                 required String activity,
+                Value<String?> name = const Value.absent(),
                 Value<double?> met = const Value.absent(),
                 required int minutes,
                 Value<int?> kcal = const Value.absent(),
@@ -8456,6 +9406,7 @@ class $$ActivitiesTableTableManager
                 workoutId: workoutId,
                 day: day,
                 activity: activity,
+                name: name,
                 met: met,
                 minutes: minutes,
                 kcal: kcal,
@@ -8732,6 +9683,459 @@ typedef $$TrainingWeekTableProcessedTableManager =
       TrainingRow,
       PrefetchHooks Function()
     >;
+typedef $$StepsTableCreateCompanionBuilder =
+    StepsCompanion Function({
+      required String day,
+      required int steps,
+      Value<int> rowid,
+    });
+typedef $$StepsTableUpdateCompanionBuilder =
+    StepsCompanion Function({
+      Value<String> day,
+      Value<int> steps,
+      Value<int> rowid,
+    });
+
+class $$StepsTableFilterComposer extends Composer<_$AppDatabase, $StepsTable> {
+  $$StepsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get steps => $composableBuilder(
+    column: $table.steps,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StepsTableOrderingComposer
+    extends Composer<_$AppDatabase, $StepsTable> {
+  $$StepsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get steps => $composableBuilder(
+    column: $table.steps,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StepsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StepsTable> {
+  $$StepsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get steps =>
+      $composableBuilder(column: $table.steps, builder: (column) => column);
+}
+
+class $$StepsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StepsTable,
+          StepsRow,
+          $$StepsTableFilterComposer,
+          $$StepsTableOrderingComposer,
+          $$StepsTableAnnotationComposer,
+          $$StepsTableCreateCompanionBuilder,
+          $$StepsTableUpdateCompanionBuilder,
+          (StepsRow, BaseReferences<_$AppDatabase, $StepsTable, StepsRow>),
+          StepsRow,
+          PrefetchHooks Function()
+        > {
+  $$StepsTableTableManager(_$AppDatabase db, $StepsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StepsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StepsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StepsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<int> steps = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StepsCompanion(day: day, steps: steps, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String day,
+                required int steps,
+                Value<int> rowid = const Value.absent(),
+              }) => StepsCompanion.insert(day: day, steps: steps, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StepsTable, StepsRow>(table),
+                  BaseReferences<_$AppDatabase, $StepsTable, StepsRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StepsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StepsTable,
+      StepsRow,
+      $$StepsTableFilterComposer,
+      $$StepsTableOrderingComposer,
+      $$StepsTableAnnotationComposer,
+      $$StepsTableCreateCompanionBuilder,
+      $$StepsTableUpdateCompanionBuilder,
+      (StepsRow, BaseReferences<_$AppDatabase, $StepsTable, StepsRow>),
+      StepsRow,
+      PrefetchHooks Function()
+    >;
+typedef $$HealthActivitiesTableCreateCompanionBuilder =
+    HealthActivitiesCompanion Function({
+      required String id,
+      required String day,
+      required String activity,
+      Value<String?> name,
+      required int minutes,
+      Value<int?> kcal,
+      required bool includesRest,
+      Value<int?> steps,
+      required String app,
+      Value<bool> hidden,
+      Value<int> rowid,
+    });
+typedef $$HealthActivitiesTableUpdateCompanionBuilder =
+    HealthActivitiesCompanion Function({
+      Value<String> id,
+      Value<String> day,
+      Value<String> activity,
+      Value<String?> name,
+      Value<int> minutes,
+      Value<int?> kcal,
+      Value<bool> includesRest,
+      Value<int?> steps,
+      Value<String> app,
+      Value<bool> hidden,
+      Value<int> rowid,
+    });
+
+class $$HealthActivitiesTableFilterComposer
+    extends Composer<_$AppDatabase, $HealthActivitiesTable> {
+  $$HealthActivitiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get activity => $composableBuilder(
+    column: $table.activity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get kcal => $composableBuilder(
+    column: $table.kcal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get includesRest => $composableBuilder(
+    column: $table.includesRest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get steps => $composableBuilder(
+    column: $table.steps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hidden => $composableBuilder(
+    column: $table.hidden,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HealthActivitiesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HealthActivitiesTable> {
+  $$HealthActivitiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get activity => $composableBuilder(
+    column: $table.activity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get kcal => $composableBuilder(
+    column: $table.kcal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get includesRest => $composableBuilder(
+    column: $table.includesRest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get steps => $composableBuilder(
+    column: $table.steps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hidden => $composableBuilder(
+    column: $table.hidden,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HealthActivitiesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HealthActivitiesTable> {
+  $$HealthActivitiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get activity =>
+      $composableBuilder(column: $table.activity, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+
+  GeneratedColumn<int> get kcal =>
+      $composableBuilder(column: $table.kcal, builder: (column) => column);
+
+  GeneratedColumn<bool> get includesRest => $composableBuilder(
+    column: $table.includesRest,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get steps =>
+      $composableBuilder(column: $table.steps, builder: (column) => column);
+
+  GeneratedColumn<String> get app =>
+      $composableBuilder(column: $table.app, builder: (column) => column);
+
+  GeneratedColumn<bool> get hidden =>
+      $composableBuilder(column: $table.hidden, builder: (column) => column);
+}
+
+class $$HealthActivitiesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HealthActivitiesTable,
+          HealthActivityRow,
+          $$HealthActivitiesTableFilterComposer,
+          $$HealthActivitiesTableOrderingComposer,
+          $$HealthActivitiesTableAnnotationComposer,
+          $$HealthActivitiesTableCreateCompanionBuilder,
+          $$HealthActivitiesTableUpdateCompanionBuilder,
+          (
+            HealthActivityRow,
+            BaseReferences<
+              _$AppDatabase,
+              $HealthActivitiesTable,
+              HealthActivityRow
+            >,
+          ),
+          HealthActivityRow,
+          PrefetchHooks Function()
+        > {
+  $$HealthActivitiesTableTableManager(
+    _$AppDatabase db,
+    $HealthActivitiesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HealthActivitiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HealthActivitiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HealthActivitiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<String> activity = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<int> minutes = const Value.absent(),
+                Value<int?> kcal = const Value.absent(),
+                Value<bool> includesRest = const Value.absent(),
+                Value<int?> steps = const Value.absent(),
+                Value<String> app = const Value.absent(),
+                Value<bool> hidden = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HealthActivitiesCompanion(
+                id: id,
+                day: day,
+                activity: activity,
+                name: name,
+                minutes: minutes,
+                kcal: kcal,
+                includesRest: includesRest,
+                steps: steps,
+                app: app,
+                hidden: hidden,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String day,
+                required String activity,
+                Value<String?> name = const Value.absent(),
+                required int minutes,
+                Value<int?> kcal = const Value.absent(),
+                required bool includesRest,
+                Value<int?> steps = const Value.absent(),
+                required String app,
+                Value<bool> hidden = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HealthActivitiesCompanion.insert(
+                id: id,
+                day: day,
+                activity: activity,
+                name: name,
+                minutes: minutes,
+                kcal: kcal,
+                includesRest: includesRest,
+                steps: steps,
+                app: app,
+                hidden: hidden,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HealthActivitiesTable, HealthActivityRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $HealthActivitiesTable,
+                    HealthActivityRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HealthActivitiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HealthActivitiesTable,
+      HealthActivityRow,
+      $$HealthActivitiesTableFilterComposer,
+      $$HealthActivitiesTableOrderingComposer,
+      $$HealthActivitiesTableAnnotationComposer,
+      $$HealthActivitiesTableCreateCompanionBuilder,
+      $$HealthActivitiesTableUpdateCompanionBuilder,
+      (
+        HealthActivityRow,
+        BaseReferences<
+          _$AppDatabase,
+          $HealthActivitiesTable,
+          HealthActivityRow
+        >,
+      ),
+      HealthActivityRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8762,4 +10166,8 @@ class $AppDatabaseManager {
       $$ActivitiesTableTableManager(_db, _db.activities);
   $$TrainingWeekTableTableManager get trainingWeek =>
       $$TrainingWeekTableTableManager(_db, _db.trainingWeek);
+  $$StepsTableTableManager get steps =>
+      $$StepsTableTableManager(_db, _db.steps);
+  $$HealthActivitiesTableTableManager get healthActivities =>
+      $$HealthActivitiesTableTableManager(_db, _db.healthActivities);
 }
