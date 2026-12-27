@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
+import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
@@ -377,5 +378,54 @@ void main() {
     expect(await StorageService.getMealTimes(), const [MealTime(MealKind.lunch, 720), MealTime(MealKind.dinner, 1200)]);
     await StorageService.saveMealTimes(const []);
     expect(await StorageService.getMealTimes(), MealTime.recommended);
+  });
+
+  group('undoing', () {
+    /// Everything in the database, and the order in which the workouts are shown.
+    Future<Map<String, List<String>>> dump() async {
+      final db = AppDatabase.instance;
+      return {
+        for (final table in db.allTables)
+          table.actualTableName: [
+            for (final row in await db.customSelect('SELECT * FROM "${table.actualTableName}"').get()) '${row.data}',
+          ]..sort(),
+        'order': [for (final workout in await StorageService.getWorkoutInstancesForDate(daysAgo(0))) workout.id],
+      };
+    }
+
+    setUp(() async {
+      await StorageService.setUnit(WeightUnit.lb); // weights are converted when they are shown
+      await StorageService.upsertDatedWeight(WeightEntry(daysAgo(3), 80));
+      for (final id in ['first', 'second']) {
+        await logWorkout(daysAgo(0), id: id, finished: id == 'first', [
+          anExercise('Bench', [aSet(132.3, 5), aSet(137.8, 4)]),
+          anExercise('Dips', []),
+          anExercise('Plank', [SetEntry(weightKg: 0, reps: 1, durationSeconds: 60)]),
+        ]);
+      }
+      // a time the user entered
+      final entry = (await StorageService.getCaloriePlan()).activities.firstWhere((entry) => entry.workoutId == 'first');
+      await StorageService.saveActivity(ActivityEntry(
+        day: entry.day, activity: entry.activity, effort: entry.effort, minutes: 77, kcal: 345, isMeasured: true, workoutId: 'first'));
+    });
+
+    test('a deleted workout brings back everything', () async {
+      final before = await dump();
+      final undo = await StorageService.deleteWorkoutInstance('first');
+      expect((await StorageService.getCaloriePlan()).activities, hasLength(1));
+      await undo();
+      expect(await dump(), before);
+    });
+
+    test('deleted exercises brings them back in their place', () async {
+      final before = await dump();
+      final undoBench = await StorageService.deleteWorkoutExercise('first', 0);
+      final undoPlank = await StorageService.deleteWorkoutExercise('first', 1);
+      final left = (await StorageService.getWorkoutInstancesForDate(daysAgo(0))).first;
+      expect(left.exercises.single.name, 'Dips');
+      await undoPlank();
+      await undoBench();
+      expect(await dump(), before);
+    });
   });
 }

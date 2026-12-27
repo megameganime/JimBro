@@ -57,8 +57,14 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Future<void> _editTraining(BodyAnalysis analysis, [TrainingEntry? entry]) async {
-    final changed = await showTrainingForm(context, analysis: analysis, unit: LengthUnit.matching(_unit), entry: entry);
-    if (changed) await _load();
+    final change = await showTrainingForm(context, analysis: analysis, unit: LengthUnit.matching(_unit), entry: entry);
+    if (change == null) return;
+    await _load();
+    if (change != ActivityChange.deleted || !mounted) return;
+    offerUndo(context, entry!.activity.name, () async {
+      await StorageService.saveTraining(entry);
+      await _load();
+    });
   }
 
   Future<void> _openActivity() async {

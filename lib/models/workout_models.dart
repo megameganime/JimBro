@@ -74,6 +74,9 @@ class WorkoutTemplate {
 class WorkoutInstance {
   final String id;
   final String? templateId;
+
+  /// The name of its template at that time, or the user's own.
+  final String? name;
   final DateTime date;
   final List<Exercise> exercises;
   final DateTime createdAt;
@@ -83,6 +86,7 @@ class WorkoutInstance {
   WorkoutInstance({
     required this.id,
     this.templateId,
+    this.name,
     required this.date,
     required this.exercises,
     DateTime? createdAt,
@@ -98,10 +102,21 @@ class WorkoutInstance {
   /// A workout is finished when the user says so, or when a new day has started.
   bool get isFinished => finished || isPastDay;
 
-  factory WorkoutInstance.create({String? templateId, required DateTime date, required List<Exercise> exercises}) {
+  WorkoutInstance copyWith({List<Exercise>? exercises, bool? finished}) => WorkoutInstance(
+        id: id,
+        templateId: templateId,
+        name: name,
+        date: date,
+        exercises: exercises ?? this.exercises,
+        createdAt: createdAt,
+        finished: finished ?? this.finished,
+      );
+
+  factory WorkoutInstance.create({String? templateId, String? name, required DateTime date, required List<Exercise> exercises}) {
     return WorkoutInstance(
       id: _newId(),
       templateId: templateId,
+      name: name,
       date: date,
       exercises: exercises,
       createdAt: DateTime.now(),
@@ -111,6 +126,7 @@ class WorkoutInstance {
   Map<String, dynamic> toJson() => {
         'id': id,
         'templateId': templateId,
+        'name': name,
         'date': date.toIso8601String(),
         'exercises': exercises.map((e) => e.toJson()).toList(),
         'createdAt': createdAt.toIso8601String(),
@@ -121,6 +137,7 @@ class WorkoutInstance {
     return WorkoutInstance(
       id: json['id'] as String,
       templateId: json['templateId'] as String?,
+      name: json['name'] as String?,
       date: DateTime.parse(json['date'] as String),
       exercises: (json['exercises'] as List<dynamic>? ?? [])
           .map((e) => Exercise.fromJson(Map<String, dynamic>.from(e as Map)))

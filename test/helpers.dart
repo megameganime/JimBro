@@ -41,10 +41,11 @@ SetEntry aSet(double weight, int reps, [int? seconds]) => SetEntry(weightKg: wei
 Exercise anExercise(String name, List<SetEntry> sets, {String? id}) =>
     Exercise(id: id ?? name.toLowerCase(), name: name, sets: sets);
 
-Future<void> logWorkout(DateTime day, List<Exercise> exercises, {String? id, String? template = 'push', bool finished = false}) =>
+Future<void> logWorkout(DateTime day, List<Exercise> exercises, {String? id, String? template = 'push', String? name, bool finished = false}) =>
     StorageService.saveWorkoutInstance(WorkoutInstance(
       id: id ?? 'workout-${StorageService.dayKey(day)}',
       templateId: template,
+      name: name,
       date: day,
       exercises: exercises,
       finished: finished,

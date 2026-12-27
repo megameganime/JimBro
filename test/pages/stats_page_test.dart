@@ -83,6 +83,8 @@ void main() {
     await tap(tester, find.text('Running, 3 × 60 min a week'));
     await tap(tester, find.text('Delete'));
     expect(find.text('2752 kcal'), findsOneWidget);
+    await tap(tester, find.text('Undo'));
+    expect(find.text('3009 kcal'), findsOneWidget);
   });
 
   testWidgets('burned calories are shown for lifting and cardio', (tester) async {

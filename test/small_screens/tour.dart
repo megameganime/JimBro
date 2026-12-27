@@ -72,7 +72,7 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
     anExercise('Bench', [aSet(100, 8), aSet(105, 6, 30)]),
     anExercise('Dips', [aSet(10, 12)]),
   ]);
-  await logWorkout(daysAgo(0), [
+  await logWorkout(daysAgo(0), name: 'Upper body with a bit of everything and stretching', [
     anExercise('Bench', [aSet(102.5, 8), aSet(107.5, 7, 35)]),
     anExercise('Dips', []),
   ]);
@@ -262,6 +262,10 @@ class _Tour {
     await step('edit-exercise-suggestions', () => press(find.byType(TextField).at(1)));
     await keyboard();
     await closeSuggestions();
+    await cancel();
+    await step('workout-menu', () => press(find.byTooltip('More')));
+    await step('workout-as-template', () => tester.tap(find.text('Save as template').last));
+    await keyboard();
     await cancel();
     await step('edit-workout', () => press(find.text('Edit').first));
     await keyboard();

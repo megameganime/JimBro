@@ -89,6 +89,14 @@ void main() {
     await waitUntil(tester, () => isThere(find.text('Change order'))); // once the exercises are there
     await tap(tester, find.text('Add Workout'));
     await waitUntil(tester, () => find.byType(Dialog).evaluate().isEmpty);
+
+    await tap(tester, find.textContaining('exercise(s)'));
+    await tap(tester, find.byTooltip('More'));
+    await tap(tester, find.text('Delete').last);
+    await waitUntil(tester, () => find.text('Undo').evaluate().isNotEmpty);
+    expect(await StorageService.getWorkoutInstancesForDate(DateTime.now()), isEmpty);
+    await tap(tester, find.text('Undo'));
+    await waitUntil(tester, () => find.textContaining('exercise(s)').evaluate().isNotEmpty);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -114,6 +122,7 @@ void main() {
     expect(find.text('2000 kcal a week'), findsOneWidget);
     final workout = (await StorageService.getWorkoutInstancesForDate(DateTime.now())).single;
     expect(workout.exercises, isNotEmpty);
+    expect(workout.name, 'Lower (Strength) 2');
     await tap(tester, find.text('Workouts'));
     final card = find.text('${workout.exercises.length} exercise(s)');
     await waitUntil(tester, () => card.evaluate().isNotEmpty);

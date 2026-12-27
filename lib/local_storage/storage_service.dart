@@ -545,8 +545,45 @@ class StorageService {
     return _load(await query.get());
   }
 
-  static Future<void> deleteWorkoutInstance(String id) =>
-      (_db.delete(_db.workouts)..where((w) => w.id.equals(id))).go();
+  /// Deletes a workout. Returns what brings it back exactly as it was, with the time and calories
+  /// that were entered for it.
+  static Future<Future<void> Function()> deleteWorkoutInstance(String id) => _db.transaction(() async {
+        final undo = await _undoWorkout(id);
+        await (_db.delete(_db.workouts)..where((w) => w.id.equals(id))).go();
+        return undo;
+      });
+
+  /// Removes the exercise at [index] of a workout. Returns what brings it back.
+  static Future<Future<void> Function()> deleteWorkoutExercise(String workoutId, int index) => _db.transaction(() async {
+        final undo = await _undoWorkout(workoutId);
+        final exercise = await (_db.select(_db.workoutExercises)
+              ..where((e) => e.workoutId.equals(workoutId))
+              ..orderBy([(e) => OrderingTerm.asc(e.position)])
+              ..limit(1, offset: index))
+            .getSingle();
+        await _db.delete(_db.workoutExercises).delete(exercise);
+        return undo;
+      });
+
+  /// Remembers a workout with everything that belongs to it. Returns what puts it back.
+  static Future<Future<void> Function()> _undoWorkout(String id) async {
+    final workout = await (_db.select(_db.workouts)..where((w) => w.id.equals(id))).getSingle();
+    final place = await _db.customSelect('SELECT rowid AS place FROM workouts WHERE id = ?', variables: [Variable(id)]).getSingle();
+    final exercises = await (_db.select(_db.workoutExercises)..where((e) => e.workoutId.equals(id))).get();
+    final sets =
+        await (_db.select(_db.workoutSets)..where((s) => s.workoutExerciseId.isIn(exercises.map((e) => e.id)))).get();
+    final measured = await (_db.select(_db.activities)..where((a) => a.workoutId.equals(id))).get();
+    return () => _db.transaction(() async {
+          await (_db.delete(_db.workouts)..where((w) => w.id.equals(id))).go();
+          await _db.into(_db.workouts).insert(workout);
+          // the workouts of a day are shown in this order
+          await _db.customStatement('UPDATE OR IGNORE workouts SET rowid = ? WHERE id = ?', [place.read<int>('place'), id]);
+          await _db.batch((batch) => batch
+            ..insertAll(_db.workoutExercises, exercises)
+            ..insertAll(_db.workoutSets, sets)
+            ..insertAll(_db.activities, measured));
+        });
+  }
 
   /// Exercises with logged sets from workouts of [templateId] on days before [before],
   /// newest first. Workouts on the same day are excluded, so an unfinished workout never
@@ -628,6 +665,7 @@ class StorageService {
     await db.into(db.workouts).insertOnConflictUpdate(WorkoutsCompanion.insert(
           id: workout.id,
           templateId: Value(workout.templateId),
+          name: Value(workout.name),
           day: dayKey(workout.date),
           createdAt: workout.createdAt,
           finished: Value(workout.finished),
@@ -681,6 +719,7 @@ class StorageService {
       final workout = WorkoutInstance(
         id: row.id,
         templateId: row.templateId,
+        name: row.name,
         date: DateTime.parse(row.day),
         exercises: exercises[row.id]?.values.toList() ?? [],
         createdAt: row.createdAt,
@@ -693,6 +732,7 @@ class StorageService {
   static WorkoutInstance _convertWeights(WorkoutInstance workout, double Function(double) convert) => WorkoutInstance(
         id: workout.id,
         templateId: workout.templateId,
+        name: workout.name,
         date: workout.date,
         createdAt: workout.createdAt,
         finished: workout.finished,

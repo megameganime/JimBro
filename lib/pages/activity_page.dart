@@ -65,24 +65,12 @@ class _ActivityPageState extends State<ActivityPage> {
     );
     if (change == null) return;
     await _load();
-    if (change == ActivityChange.deleted && mounted) _offerUndo(entry!);
-  }
-
-  void _offerUndo(ActivityEntry entry) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Deleted ${entry.name}'),
-        persist: false,
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await StorageService.restoreActivity(entry);
-            await Reminders.instance.update();
-            await _load();
-          },
-        ),
-      ));
+    if (change != ActivityChange.deleted || !mounted) return;
+    offerUndo(context, entry!.name, () async {
+      await StorageService.restoreActivity(entry);
+      await Reminders.instance.update();
+      await _load();
+    });
   }
 
   @override

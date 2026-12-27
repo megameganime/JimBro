@@ -98,5 +98,5 @@ Future<void> _fillApp() async {
     await logWorkout(daysAgo(days), pushDay(more));
   }
   final today = pushDay(2.5);
-  await logWorkout(daysAgo(0), [today[0], today[1], anExercise('Dips', [aSet(0, 12)], id: 'dips')]);
+  await logWorkout(daysAgo(0), name: 'Push day', [today[0], today[1], anExercise('Dips', [aSet(0, 12)], id: 'dips')]);
 }

@@ -28,20 +28,19 @@ Future<ActivityChange?> showActivityForm(
       builder: (_) => _ActivityForm(burnRate: burnRate, unit: unit, earlier: earlier, entry: entry),
     );
 
-/// Lets the user add something they do every week, or change [entry]. Returns whether anything
+/// Lets the user add something they do every week, or change [entry]. Returns null when nothing
 /// was changed.
-Future<bool> showTrainingForm(
+Future<ActivityChange?> showTrainingForm(
   BuildContext context, {
   required BodyAnalysis analysis,
   required LengthUnit unit,
   TrainingEntry? entry,
-}) async =>
-    await showGlassDialog<bool>(
+}) =>
+    showGlassDialog<ActivityChange>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _TrainingForm(analysis: analysis, unit: unit, entry: entry),
-    ) ??
-    false;
+    );
 
 class _ActivityForm extends StatefulWidget {
   final BurnRate burnRate;
@@ -264,12 +263,12 @@ class _TrainingFormState extends State<_TrainingForm> {
     });
     if (entry == null) return;
     await StorageService.saveTraining(entry);
-    if (mounted) Navigator.of(context).pop(true);
+    if (mounted) Navigator.of(context).pop(ActivityChange.saved);
   }
 
   Future<void> _delete(int id) async {
     await StorageService.deleteTraining(id);
-    if (mounted) Navigator.of(context).pop(true);
+    if (mounted) Navigator.of(context).pop(ActivityChange.deleted);
   }
 
   @override

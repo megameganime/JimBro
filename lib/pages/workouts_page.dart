@@ -56,7 +56,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final previousExercises = <String, List<Exercise>>{};
     final comparisons = <String, ({List<Exercise> exercises, int? workoutScore})>{};
     for (final inst in instances) {
-      final previous = await StorageService.getPreviousExercises(templateId: inst.templateId, before: inst.date);
+      final previous =
+          await _lastTime(inst.templateId, inst.exercises.map((exercise) => exercise.name), before: inst.date);
       // finished workouts no longer show what was done last time, only how they compare
       if (!inst.isFinished) previousExercises[inst.id] = previous;
       final names = inst.exercises.map((exercise) => exercise.name);
@@ -77,6 +78,13 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       _comparisons = comparisons;
       _usedNames = usedNames;
     });
+  }
+
+  /// What was done last time with a template. Without one, or when it's new, the same exercises
+  /// from any other workout.
+  Future<List<Exercise>> _lastTime(String? templateId, Iterable<String> names, {required DateTime before}) async {
+    final previous = await StorageService.getPreviousExercises(templateId: templateId, before: before);
+    return previous.isNotEmpty ? previous : StorageService.getEarlierExercises(names: names, before: before);
   }
 
   Future<List<WorkoutTemplate>> _loadTemplates() async =>
@@ -169,6 +177,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   }
 
   Future<void> _saveWorkout(WorkoutInstance workout) async {
+    // undoing something from before would undo this change too
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     await StorageService.saveWorkoutInstance(workout);
     await _afterChange();
   }
@@ -209,7 +219,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             final t = _templates.firstWhere((tt) => tt.id == id);
             nameCtrl.text = t.name;
             final loadedExercises = ExerciseEditorState.fromTemplate(t);
-            final loadedPrevious = await StorageService.getPreviousExercises(templateId: id, before: _selectedDate);
+            final loadedPrevious = await _lastTime(id, t.exerciseNames, before: _selectedDate);
             if (selectedTemplateId != id) return;
             setDialogState(() {
               loadedTemplate = t;
@@ -327,7 +337,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     if (workoutName.isEmpty) return;
                     final exList = [for (final editor in exercises) editor.toExercise(_unit)];
 
-                    final instance = WorkoutInstance.create(templateId: selectedTemplateId, date: _selectedDate, exercises: exList);
+                    final instance = WorkoutInstance.create(
+                      templateId: selectedTemplateId,
+                      name: workoutName,
+                      date: _selectedDate,
+                      exercises: exList,
+                    );
                     await _saveWorkout(instance);
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
@@ -381,7 +396,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
   Future<void> _showEditWorkoutDialog(WorkoutInstance inst) async {
     // prepare editors prefilled with instance data (weights are in display units already from getWorkoutInstancesForDate)
     String? selectedTemplateId = inst.templateId;
-    final nameCtrl = TextEditingController(text: _templateNameForId(inst.templateId));
+    final nameCtrl = TextEditingController(text: inst.name);
     // preserve original exercise ids by passing them into the editor
     final exercises = inst.exercises.map((e) {
       final ee = ExerciseEditorState(id: e.id, createdAt: e.createdAt, name: e.name, target: e.target, existingSets: e.sets);
@@ -396,7 +411,8 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> loadPrevious(String? id) async {
             if (inst.isFinished) return;
-            final loadedPrevious = await StorageService.getPreviousExercises(templateId: id, before: inst.date);
+            final names = [for (final exercise in exercises) exercise.nameController.text];
+            final loadedPrevious = await _lastTime(id, names, before: inst.date);
             if (!ctx.mounted || selectedTemplateId != id) return;
             setDialogState(() => previousExercises = loadedPrevious);
           }
@@ -420,7 +436,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   onChanged: (v) => setDialogState(() {
                     selectedTemplateId = v;
                     previousExercises = [];
-                    loadPrevious(v);
                     if (v != null) {
                       final t = _templates.firstWhere((tt) => tt.id == v);
                       // replace exercises with template exercise names (no sets)
@@ -428,6 +443,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       exercises.addAll(ExerciseEditorState.fromTemplate(t));
                       nameCtrl.text = t.name;
                     }
+                    loadPrevious(v);
                   }),
                   decoration: const InputDecoration(labelText: 'Load template'),
                 ),
@@ -463,6 +479,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   final updated = WorkoutInstance(
                     id: inst.id,
                     templateId: selectedTemplateId,
+                    name: nameCtrl.text.trim().isEmpty ? null : nameCtrl.text.trim(),
                     date: inst.date,
                     exercises: exList,
                     createdAt: inst.createdAt,
@@ -481,13 +498,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     );
   }
 
-  String _templateNameForId(String? id) {
-    if (id == null) return '';
-    final t = _templates.where((tt) => tt.id == id);
-    if (t.isEmpty) return '';
-    return t.first.name;
-  }
-
   /// [previous] is ordered newest first. Falls back to the name because workouts
   /// saved by older versions may have different exercise ids than their template.
   List<SetEntry> _previousSetsForExercise(String exerciseId, String exerciseName, List<Exercise> previous) {
@@ -502,16 +512,80 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     return [];
   }
 
-  Future<void> _setFinished(WorkoutInstance inst, bool finished) async {
-    final updated = WorkoutInstance(
-      id: inst.id,
+  /// Workouts saved before they had names only have one if their template still existed.
+  String _titleOf(WorkoutInstance inst) => inst.name ?? (inst.templateId == null ? 'Workout' : 'From template');
+
+  Future<void> _deleteWorkout(WorkoutInstance inst) async {
+    final undo = await StorageService.deleteWorkoutInstance(inst.id);
+    await _afterChange();
+    if (mounted) _offerUndo(_titleOf(inst), undo);
+  }
+
+  void _offerUndo(String name, Future<void> Function() undo) => offerUndo(context, name, () async {
+        await undo();
+        await _afterChange();
+      });
+
+  /// Starts the same workout again today.
+  Future<void> _repeatWorkout(WorkoutInstance inst) async {
+    setState(() => _selectedDate = DateTime.now());
+    await _saveWorkout(WorkoutInstance.create(
       templateId: inst.templateId,
-      date: inst.date,
-      exercises: inst.exercises,
-      createdAt: inst.createdAt,
-      finished: finished,
+      name: inst.name,
+      date: _selectedDate,
+      exercises: [
+        for (final exercise in inst.exercises)
+          Exercise(id: exercise.id, name: exercise.name, sets: [], target: exercise.target),
+      ],
+    ));
+  }
+
+  Future<void> _saveAsTemplate(WorkoutInstance inst) async {
+    final controller = TextEditingController(text: inst.name);
+    final name = await showGlassDialog<String>(
+      context: context,
+      builder: (ctx) => GlassDialog(
+        title: const Text('Save as template'),
+        content: TextField(controller: controller, decoration: const InputDecoration(labelText: 'Template name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) Navigator.of(ctx).pop(name);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
     );
-    await _saveWorkout(updated);
+    if (name == null) return;
+    final template = WorkoutTemplate.create(
+      name,
+      [for (final exercise in inst.exercises) exercise.name],
+      [for (final exercise in inst.exercises) exercise.id],
+      [for (final exercise in inst.exercises) exercise.target],
+    );
+    await StorageService.saveWorkoutTemplate(template);
+    // a workout from another template stays part of that one's history
+    if (inst.templateId == null) {
+      await _saveWorkout(WorkoutInstance(
+        id: inst.id,
+        templateId: template.id,
+        name: inst.name ?? name,
+        date: inst.date,
+        exercises: inst.exercises,
+        createdAt: inst.createdAt,
+        finished: inst.finished,
+      ));
+    } else {
+      await _loadAll();
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Saved template $name')));
+    }
   }
 
   Widget _buildInstanceTile(WorkoutInstance inst) {
@@ -535,7 +609,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         collapsedShape: const Border(),
         tilePadding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
         childrenPadding: const EdgeInsets.only(bottom: 12),
-        title: Text(inst.templateId != null ? 'From template • ${inst.date.toLocal().toIso8601String().substring(0, 10)}' : inst.date.toLocal().toIso8601String().substring(0, 10)),
+        title: Text(_titleOf(inst), style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -617,12 +691,19 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             })(),
           OverflowBar(
             children: [
-              TextButton(
-                onPressed: () async {
-                  await StorageService.deleteWorkoutInstance(inst.id);
-                  await _afterChange();
-                },
-                child: const Text('Delete'),
+              PopupMenuButton<void Function()>(
+                tooltip: 'More',
+                onSelected: (action) => action(),
+                itemBuilder: (context) => [
+                  if (!DateUtils.isSameDay(inst.date, DateTime.now()))
+                    PopupMenuItem(value: () => _repeatWorkout(inst), child: const Text('Repeat today')),
+                  if (inst.exercises.isNotEmpty)
+                    PopupMenuItem(value: () => _saveAsTemplate(inst), child: const Text('Save as template')),
+                  PopupMenuItem(
+                    value: () => _deleteWorkout(inst),
+                    child: Text('Delete', style: TextStyle(color: context.palette.red)),
+                  ),
+                ],
               ),
               TextButton(
                 onPressed: () => _showEditWorkoutDialog(inst),
@@ -632,11 +713,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               if (!inst.isPastDay)
                 inst.finished
                     ? TextButton(
-                        onPressed: () => _setFinished(inst, false),
+                        onPressed: () => _saveWorkout(inst.copyWith(finished: false)),
                         child: const Text('Resume workout'),
                       )
                     : FilledButton(
-                        onPressed: () => _setFinished(inst, true),
+                        onPressed: () => _saveWorkout(inst.copyWith(finished: true)),
                         child: const Text('Finish workout'),
                       ),
             ],
@@ -656,10 +737,10 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       builder: (ctx) {
         return StatefulBuilder(builder: (ctx, setDialogState) {
           Future<void> deleteExercise() async {
-            final updatedExercises = inst.exercises.where((e) => !identical(e, ex)).toList();
-            final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
-            await _saveWorkout(updatedInstance);
+            final undo = await StorageService.deleteWorkoutExercise(inst.id, inst.exercises.indexOf(ex));
+            await _afterChange();
             if (ctx.mounted) Navigator.of(ctx).pop();
+            if (mounted) _offerUndo(ex.name, undo);
           }
 
           return GlassDialog(
@@ -694,9 +775,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   final updatedExercise = editor.toExercise(_unit, unnamed: ex.name);
                   final updatedExercises = [for (final e in inst.exercises) identical(e, ex) ? updatedExercise : e];
 
-                  final updatedInstance = WorkoutInstance(id: inst.id, templateId: inst.templateId, date: inst.date, exercises: updatedExercises, createdAt: inst.createdAt, finished: inst.finished);
-
-                  await _saveWorkout(updatedInstance);
+                  await _saveWorkout(inst.copyWith(exercises: updatedExercises));
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
                 child: const Text('Save'),

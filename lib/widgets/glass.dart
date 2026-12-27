@@ -285,6 +285,22 @@ Future<void> showSettingsDialog(BuildContext context, {required String title, re
       ),
     );
 
+/// Says that [name] was deleted and offers to bring it back, until the page of [context] closes.
+void offerUndo(BuildContext context, String name, Future<void> Function() undo) {
+  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  final message = messenger.showSnackBar(SnackBar(
+    content: Text('Deleted $name'),
+    persist: false,
+    action: SnackBarAction(label: 'Undo', onPressed: undo),
+  ));
+  var isOpen = true;
+  message.closed.then((_) => isOpen = false);
+  // the page below wouldn't show what came back
+  ModalRoute.of(context)?.popped.then((_) {
+    if (isOpen) message.close();
+  });
+}
+
 /// Row with a [day] that can be changed to any other day up to today.
 class DayTile extends StatelessWidget {
   final DateTime day;

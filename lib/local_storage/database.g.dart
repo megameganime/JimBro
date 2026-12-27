@@ -1660,6 +1660,15 @@ class $WorkoutsTable extends Workouts
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _dayMeta = const VerificationMeta('day');
   @override
   late final GeneratedColumn<String> day = GeneratedColumn<String>(
@@ -1699,6 +1708,7 @@ class $WorkoutsTable extends Workouts
   List<GeneratedColumn> get $columns => [
     id,
     templateId,
+    name,
     day,
     createdAt,
     finished,
@@ -1724,6 +1734,12 @@ class $WorkoutsTable extends Workouts
       context.handle(
         _templateIdMeta,
         templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     }
     if (data.containsKey('day')) {
@@ -1765,6 +1781,10 @@ class $WorkoutsTable extends Workouts
         DriftSqlType.string,
         data['${effectivePrefix}template_id'],
       ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
       day: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}day'],
@@ -1789,12 +1809,14 @@ class $WorkoutsTable extends Workouts
 class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
   final String id;
   final String? templateId;
+  final String? name;
   final String day;
   final DateTime createdAt;
   final bool finished;
   const WorkoutRow({
     required this.id,
     this.templateId,
+    this.name,
     required this.day,
     required this.createdAt,
     required this.finished,
@@ -1805,6 +1827,9 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
     map['id'] = Variable<String>(id);
     if (!nullToAbsent || templateId != null) {
       map['template_id'] = Variable<String>(templateId);
+    }
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
     }
     map['day'] = Variable<String>(day);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -1818,6 +1843,7 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
       templateId: templateId == null && nullToAbsent
           ? const Value.absent()
           : Value(templateId),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       day: Value(day),
       createdAt: Value(createdAt),
       finished: Value(finished),
@@ -1832,6 +1858,7 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
     return WorkoutRow(
       id: serializer.fromJson<String>(json['id']),
       templateId: serializer.fromJson<String?>(json['templateId']),
+      name: serializer.fromJson<String?>(json['name']),
       day: serializer.fromJson<String>(json['day']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       finished: serializer.fromJson<bool>(json['finished']),
@@ -1843,6 +1870,7 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'templateId': serializer.toJson<String?>(templateId),
+      'name': serializer.toJson<String?>(name),
       'day': serializer.toJson<String>(day),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'finished': serializer.toJson<bool>(finished),
@@ -1852,12 +1880,14 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
   WorkoutRow copyWith({
     String? id,
     Value<String?> templateId = const Value.absent(),
+    Value<String?> name = const Value.absent(),
     String? day,
     DateTime? createdAt,
     bool? finished,
   }) => WorkoutRow(
     id: id ?? this.id,
     templateId: templateId.present ? templateId.value : this.templateId,
+    name: name.present ? name.value : this.name,
     day: day ?? this.day,
     createdAt: createdAt ?? this.createdAt,
     finished: finished ?? this.finished,
@@ -1868,6 +1898,7 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
       templateId: data.templateId.present
           ? data.templateId.value
           : this.templateId,
+      name: data.name.present ? data.name.value : this.name,
       day: data.day.present ? data.day.value : this.day,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       finished: data.finished.present ? data.finished.value : this.finished,
@@ -1879,6 +1910,7 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
     return (StringBuffer('WorkoutRow(')
           ..write('id: $id, ')
           ..write('templateId: $templateId, ')
+          ..write('name: $name, ')
           ..write('day: $day, ')
           ..write('createdAt: $createdAt, ')
           ..write('finished: $finished')
@@ -1887,13 +1919,15 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, templateId, day, createdAt, finished);
+  int get hashCode =>
+      Object.hash(id, templateId, name, day, createdAt, finished);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WorkoutRow &&
           other.id == this.id &&
           other.templateId == this.templateId &&
+          other.name == this.name &&
           other.day == this.day &&
           other.createdAt == this.createdAt &&
           other.finished == this.finished);
@@ -1902,6 +1936,7 @@ class WorkoutRow extends DataClass implements Insertable<WorkoutRow> {
 class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
   final Value<String> id;
   final Value<String?> templateId;
+  final Value<String?> name;
   final Value<String> day;
   final Value<DateTime> createdAt;
   final Value<bool> finished;
@@ -1909,6 +1944,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
   const WorkoutsCompanion({
     this.id = const Value.absent(),
     this.templateId = const Value.absent(),
+    this.name = const Value.absent(),
     this.day = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.finished = const Value.absent(),
@@ -1917,6 +1953,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
   WorkoutsCompanion.insert({
     required String id,
     this.templateId = const Value.absent(),
+    this.name = const Value.absent(),
     required String day,
     required DateTime createdAt,
     this.finished = const Value.absent(),
@@ -1927,6 +1964,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
   static Insertable<WorkoutRow> custom({
     Expression<String>? id,
     Expression<String>? templateId,
+    Expression<String>? name,
     Expression<String>? day,
     Expression<DateTime>? createdAt,
     Expression<bool>? finished,
@@ -1935,6 +1973,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (templateId != null) 'template_id': templateId,
+      if (name != null) 'name': name,
       if (day != null) 'day': day,
       if (createdAt != null) 'created_at': createdAt,
       if (finished != null) 'finished': finished,
@@ -1945,6 +1984,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
   WorkoutsCompanion copyWith({
     Value<String>? id,
     Value<String?>? templateId,
+    Value<String?>? name,
     Value<String>? day,
     Value<DateTime>? createdAt,
     Value<bool>? finished,
@@ -1953,6 +1993,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
     return WorkoutsCompanion(
       id: id ?? this.id,
       templateId: templateId ?? this.templateId,
+      name: name ?? this.name,
       day: day ?? this.day,
       createdAt: createdAt ?? this.createdAt,
       finished: finished ?? this.finished,
@@ -1968,6 +2009,9 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
     }
     if (templateId.present) {
       map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
     }
     if (day.present) {
       map['day'] = Variable<String>(day.value);
@@ -1989,6 +2033,7 @@ class WorkoutsCompanion extends UpdateCompanion<WorkoutRow> {
     return (StringBuffer('WorkoutsCompanion(')
           ..write('id: $id, ')
           ..write('templateId: $templateId, ')
+          ..write('name: $name, ')
           ..write('day: $day, ')
           ..write('createdAt: $createdAt, ')
           ..write('finished: $finished, ')
@@ -7272,6 +7317,7 @@ typedef $$WorkoutsTableCreateCompanionBuilder =
     WorkoutsCompanion Function({
       required String id,
       Value<String?> templateId,
+      Value<String?> name,
       required String day,
       required DateTime createdAt,
       Value<bool> finished,
@@ -7281,6 +7327,7 @@ typedef $$WorkoutsTableUpdateCompanionBuilder =
     WorkoutsCompanion Function({
       Value<String> id,
       Value<String?> templateId,
+      Value<String?> name,
       Value<String> day,
       Value<DateTime> createdAt,
       Value<bool> finished,
@@ -7346,6 +7393,11 @@ class $$WorkoutsTableFilterComposer
 
   ColumnFilters<String> get templateId => $composableBuilder(
     column: $table.templateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7434,6 +7486,11 @@ class $$WorkoutsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get day => $composableBuilder(
     column: $table.day,
     builder: (column) => ColumnOrderings(column),
@@ -7466,6 +7523,9 @@ class $$WorkoutsTableAnnotationComposer
     column: $table.templateId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
   GeneratedColumn<String> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
@@ -7560,6 +7620,7 @@ class $$WorkoutsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String?> templateId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
                 Value<String> day = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<bool> finished = const Value.absent(),
@@ -7567,6 +7628,7 @@ class $$WorkoutsTableTableManager
               }) => WorkoutsCompanion(
                 id: id,
                 templateId: templateId,
+                name: name,
                 day: day,
                 createdAt: createdAt,
                 finished: finished,
@@ -7576,6 +7638,7 @@ class $$WorkoutsTableTableManager
               ({
                 required String id,
                 Value<String?> templateId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
                 required String day,
                 required DateTime createdAt,
                 Value<bool> finished = const Value.absent(),
@@ -7583,6 +7646,7 @@ class $$WorkoutsTableTableManager
               }) => WorkoutsCompanion.insert(
                 id: id,
                 templateId: templateId,
+                name: name,
                 day: day,
                 createdAt: createdAt,
                 finished: finished,

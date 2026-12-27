@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/local_storage/legacy_import.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -126,6 +127,8 @@ class Workouts extends Table {
   TextColumn get id => text()();
   // not a foreign key: logged workouts outlive the template they were made from
   TextColumn get templateId => text().nullable()();
+  // of the template at that time, or the user's own
+  TextColumn get name => text().nullable()();
   TextColumn get day => text()();
   DateTimeColumn get createdAt => dateTime()();
   BoolColumn get finished => boolean().withDefault(const Constant(false))();
@@ -255,7 +258,7 @@ class AppDatabase extends _$AppDatabase {
   static set instance(AppDatabase database) => _instance = database;
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   // keeps sub-second precision
   @override
@@ -313,6 +316,14 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.burnGoalWeekly);
           }
           if (from < 8) await m.addColumn(settings, settings.homeOrder);
+          if (from < 9) {
+            await m.addColumn(workouts, workouts.name);
+            await customStatement(
+                'UPDATE workouts SET name = (SELECT name FROM templates WHERE templates.id = workouts.template_id)');
+            for (final template in presetTemplates) {
+              await customStatement('UPDATE workouts SET name = ? WHERE template_id = ?', [template.name, template.id]);
+            }
+          }
           await customStatement('PRAGMA user_version = $schemaVersion');
         }),
         beforeOpen: (details) => _enforceForeignKeys(),
