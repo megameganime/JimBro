@@ -5,7 +5,9 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/formats.dart';
+import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
@@ -34,12 +36,16 @@ class _TrainingPageState extends State<TrainingPage> {
   final _openKey = GlobalKey();
   WeightUnit _unit = WeightUnit.kg;
 
-  /// The sets of each exercise before this workout, by its name.
-  final _history = <String, List<SetEntry>>{};
+  /// Every time each exercise was done before this workout, newest first, by its name.
+  final _history = <String, List<ExerciseSession>>{};
+
+  /// How much weight to add at a time, by the name of the exercise.
+  final _steps = <String, double?>{};
 
   /// The set whose numbers can be changed.
   SetPosition? _open;
   bool _missesReps = false;
+  int _fills = 0;
 
   /// The rest after the last set of [ExerciseTraining], until it's over.
   ({ExerciseTraining after, DateTime start, Duration length})? _rest;
@@ -91,8 +97,9 @@ class _TrainingPageState extends State<TrainingPage> {
     for (final name in names) {
       _history[name] = [
         for (final session in await StorageService.getExerciseHistory(name))
-          if (session.workoutId != _workout.id && !session.day.isAfter(_workout.date)) ...session.sets,
+          if (session.workoutId != _workout.id && !session.day.isAfter(_workout.date)) session,
       ];
+      _steps[name] = await StorageService.getWeightStep(name);
     }
   }
 
@@ -215,6 +222,18 @@ class _TrainingPageState extends State<TrainingPage> {
     _showOpen();
   }
 
+  /// The user can change the weight step there.
+  Future<void> _openExercise(String name) async {
+    await openExercise(context, name);
+    await _loadHistory([name]);
+    if (mounted) setState(() {});
+  }
+
+  void _fill(int exercise, SetEntry suggestion) => setState(() {
+        _exercises![exercise].fill(suggestion);
+        _fills++;
+      });
+
   Future<void> _finish() async {
     await _save(finished: true);
     unawaited(Reminders.instance.update()); // workouts burn calories
@@ -279,6 +298,12 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Widget _buildExercise(int index, ExerciseTraining training) {
     final exercise = training.exercise, sets = training.sets;
+    final suggestion = suggestSet(
+      RepTarget.tryParse(exercise.target),
+      [for (final session in _history[exercise.name] ?? const <ExerciseSession>[]) session.sets],
+      unit: _unit,
+      step: _steps[exercise.name],
+    );
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Column(
@@ -288,7 +313,7 @@ class _TrainingPageState extends State<TrainingPage> {
             children: [
               Flexible(
                 child: InkWell(
-                  onTap: () => openExercise(context, exercise.name),
+                  onTap: () => _openExercise(exercise.name),
                   child: Text(
                     exercise.name,
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.palette.ink),
@@ -299,11 +324,18 @@ class _TrainingPageState extends State<TrainingPage> {
                 tooltip: 'About ${exercise.name}',
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.info_outline, size: 20),
-                onPressed: () => openExercise(context, exercise.name),
+                onPressed: () => _openExercise(exercise.name),
               ),
             ],
           ),
           if (exercise.target case final target?) TargetText(target),
+          if (suggestion != null && training.canFill(suggestion))
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              icon: const Icon(Icons.trending_up, size: 20),
+              label: Text('Try ${describeSet(suggestion, _unit)}'),
+              onPressed: () => _fill(index, suggestion),
+            ),
           const SizedBox(height: 8),
           if (sets.isNotEmpty)
             Padding(
@@ -330,7 +362,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final isLogged = training.isLogged(i), isOpen = _open == (exercise: index, set: i);
     final name = 'set ${i + 1} of ${training.exercise.name}';
     final record = isLogged
-        ? findNewRecord(set, history: _history[training.exercise.name] ?? [], before: training.logged.sublist(0, i))
+        ? findNewRecord(set, history: [for (final session in _history[training.exercise.name] ?? const <ExerciseSession>[]) ...session.sets], before: training.logged.sublist(0, i))
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,9 +411,10 @@ class _TrainingPageState extends State<TrainingPage> {
         if (isOpen)
           _SetFields(
             // new fields for another set, but not when only its numbers change
-            key: ValueKey((index, i, isLogged, training.sets.length)),
+            key: ValueKey((index, i, isLogged, training.sets.length, _fills)),
             set: set,
             unit: _unit,
+            step: _steps[training.exercise.name],
             error: _missesReps ? 'Enter the reps' : null,
             onChanged: (changed) => _change(index, i, changed),
             onRemove: () => _remove(index, i),
@@ -395,6 +428,9 @@ class _TrainingPageState extends State<TrainingPage> {
 class _SetFields extends StatefulWidget {
   final SetEntry set;
   final WeightUnit unit;
+
+  /// How much weight to add at a time, or null for the usual step.
+  final double? step;
   final String? error;
   final ValueChanged<SetEntry> onChanged;
   final VoidCallback onRemove;
@@ -403,6 +439,7 @@ class _SetFields extends StatefulWidget {
     super.key,
     required this.set,
     required this.unit,
+    required this.step,
     required this.error,
     required this.onChanged,
     required this.onRemove,
@@ -494,8 +531,8 @@ class _SetFieldsState extends State<_SetFields> {
             _stepper(
               _field(_weight, unit.label, decimal: true),
               name: 'weight',
-              less: () => _setWeight(unit.previousStep(_weightNow)),
-              more: () => _setWeight(unit.nextStep(_weightNow)),
+              less: () => _setWeight(unit.previousStep(_weightNow, widget.step)),
+              more: () => _setWeight(unit.nextStep(_weightNow, widget.step)),
             ),
           ),
           const SizedBox(height: 8),

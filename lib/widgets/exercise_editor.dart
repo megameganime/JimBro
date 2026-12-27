@@ -7,6 +7,7 @@ import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
+import 'package:jim_bro/widgets/target_dialog.dart';
 
 /// The sets of an exercise in [exercises], which are ordered newest first. Falls back to the name
 /// because workouts saved by older versions may have different exercise ids than their template.
@@ -82,7 +83,7 @@ class PreviousSets extends StatelessWidget {
 class ExerciseEditorState {
   String id;
   final DateTime createdAt;
-  final String? target;
+  String? target;
   final TextEditingController nameController;
   final List<SetEditorState> setEditors = [];
 
@@ -202,8 +203,17 @@ class ExerciseEditorState {
               ],
             ),
             _buildLibraryActions(setState, library, reloadLibrary),
-            if (target != null)
-              Padding(padding: const EdgeInsets.fromLTRB(8, 2, 8, 4), child: TargetText(target!)),
+            Builder(
+              builder: (context) => TextButton.icon(
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                icon: const Icon(Icons.track_changes, size: 18),
+                label: target == null ? const Text('Set target') : TargetText(target!),
+                onPressed: () async {
+                  final changed = await showTargetDialog(context, target: target);
+                  if (changed != null) setState(() => target = changed.isEmpty ? null : changed);
+                },
+              ),
+            ),
             if (previousSets.isNotEmpty) ...[
               const SizedBox(height: 6),
               PreviousSets(previousSets, unit),

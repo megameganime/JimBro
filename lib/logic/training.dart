@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jim_bro/models/workout_models.dart';
 
 /// The sets of one exercise while training: those that were done, and those still to do.
@@ -40,6 +42,23 @@ class ExerciseTraining {
 
   /// Adds a set to do, like the one before it.
   void addSet() => planned.add(sets.lastOrNull ?? SetEntry(weightKg: 0, reps: 0));
+
+  /// Puts [suggestion] into the heaviest sets that are still to do. Lighter ones are warm-ups.
+  void fill(SetEntry suggestion) {
+    final heaviest = planned.fold(0.0, (weight, set) => max(weight, set.weightKg));
+    for (final (i, set) in planned.indexed) {
+      if (set.weightKg > heaviest - 0.01) planned[i] = suggestion;
+    }
+  }
+
+  /// Whether [fill] would change anything.
+  bool canFill(SetEntry suggestion) {
+    if (planned.isEmpty) return false;
+    final heaviest = planned.fold(0.0, (weight, set) => max(weight, set.weightKg));
+    return planned.any((set) =>
+        set.weightKg > heaviest - 0.01 &&
+        ((set.weightKg - suggestion.weightKg).abs() > 0.01 || set.reps != suggestion.reps));
+  }
 
   void remove(int index) => isLogged(index) ? logged.removeAt(index) : planned.removeAt(index - logged.length);
 

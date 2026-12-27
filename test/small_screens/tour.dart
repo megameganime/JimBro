@@ -115,6 +115,7 @@ class _Tour {
     try {
       await startApp(tester, size: size, textScale: textScale);
       await _home();
+      await _suggestions();
       await _workouts();
       await _library();
       await _stats();
@@ -281,6 +282,32 @@ class _Tour {
     await step('home-rest-day', () => scrollTo(find.byTooltip('Change the plan')));
   }
 
+  Future<void> _suggestions() async {
+    Exercise curl(List<SetEntry> sets) =>
+        Exercise(id: 'curl', name: 'Single arm dumbbell preacher curl', sets: sets, target: '3–4 sets of 8–10 reps, including 1–2 warm-up sets');
+    await logWorkout(daysAgo(3), id: 'curls', template: 'curls', [curl([aSet(100, 10, 30)])]);
+    await logWorkout(daysAgo(0), id: 'today', template: 'curls', name: 'Arms', [curl([])]);
+    await StorageService.saveTrainingPlan(TrainingPlan(week: List.filled(7, WorkoutTemplate(
+        id: 'curls', name: 'Arms', exerciseNames: [curl([]).name], exerciseTargets: [curl([]).target]))));
+    await StorageService.saveWorkoutTemplate(WorkoutTemplate(
+        id: 'curls', name: 'Arms', exerciseNames: [curl([]).name], exerciseTargets: [curl([]).target]));
+    await press(find.byTooltip('Settings'));
+    await back();
+    await step('home-suggestions', () => scrollTo(find.text('What to lift next')));
+    await scrollTo(find.text('Continue'));
+    await step('training-suggestion', () => press(find.text('Continue')));
+    await press(find.byTooltip('About ${curl([]).name}'));
+    await scrollTo(find.textContaining('Weight step'));
+    await step('weight-step', () => press(find.textContaining('Weight step')));
+    await keyboard();
+    await cancel();
+    await back();
+    await back();
+    await StorageService.deleteWorkoutInstance('today');
+    await StorageService.deleteWorkoutInstance('curls');
+    await StorageService.deleteWorkoutTemplate('curls');
+  }
+
   Future<void> _workouts() async {
     final menu = find.byType(DropdownButtonFormField<String?>);
     await step('workouts', () => press(find.text('Workouts')));
@@ -344,6 +371,14 @@ class _Tour {
     await keyboard();
     await closeSuggestions();
     await step('change-order', () => press(find.text('Change order')));
+    await cancel();
+    await step('target', () => press(find.textContaining('Target: ').last));
+    await step('target-mistakes', () async {
+      await tester.enterText(field('Sets'), '');
+      await tester.enterText(field('Warm-up sets'), '9');
+      await press(find.text('Save'));
+    });
+    await keyboard();
     await cancel();
     await step('swap', () => press(find.text('Swap').last));
     await cancel();

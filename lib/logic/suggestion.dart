@@ -1,0 +1,37 @@
+import 'dart:math';
+
+import 'package:jim_bro/models/rep_target.dart';
+import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
+
+/// Suggests the next working set of an exercise from the sets of earlier workouts, newest first,
+/// with weights in [unit].
+///
+/// When every working set reached the highest reps of the [target], it's time for one weight step
+/// more, starting again at the lowest reps. Otherwise, the same weight with one more rep. After
+/// missing the lowest reps twice in a row, about 10% less weight. Null without a target or sets
+/// with reps.
+SetEntry? suggestSet(RepTarget? target, Iterable<List<SetEntry>> earlier, {required WeightUnit unit, double? step}) {
+  final done = earlier.map(_workingSets).where((sets) => sets.isNotEmpty).take(2).toList();
+  if (target == null || done.isEmpty) return null;
+  final weight = done.first.first.weightKg, reps = _fewestReps(done.first);
+  SetEntry suggest(double weight, int reps) => SetEntry(weightKg: weight, reps: reps);
+
+  if (reps >= target.maxReps) {
+    return weight > 0 ? suggest(unit.nextStep(weight, step), target.minReps) : suggest(0, reps + 1);
+  }
+  if (done.length == 2 && done.every((sets) => _fewestReps(sets) < target.minReps)) {
+    final size = step ?? unit.step, lighter = (weight * 0.9 / size + 0.001).floor() * size;
+    if (lighter > 0) return suggest(lighter, target.minReps);
+  }
+  return suggest(weight, reps + 1);
+}
+
+/// The sets with the heaviest weight. Lighter ones are warm-ups, or were done when already tired.
+List<SetEntry> _workingSets(List<SetEntry> sets) {
+  final counted = sets.where((set) => set.reps > 0).toList();
+  final heaviest = counted.fold(0.0, (weight, set) => max(weight, set.weightKg));
+  return counted.where((set) => set.weightKg > heaviest - 0.01).toList();
+}
+
+int _fewestReps(List<SetEntry> sets) => sets.map((set) => set.reps).reduce(min);

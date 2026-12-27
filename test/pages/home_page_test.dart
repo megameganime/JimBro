@@ -4,6 +4,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
 import '../helpers.dart';
@@ -14,7 +15,7 @@ void main() {
 
   testWidgets('a new user can enter a weight and a goal', (tester) async {
     await startApp(tester);
-    expect(find.textContaining('Log a workout with weights'), findsOneWidget);
+    expect(find.textContaining('Log exercises that have a target'), findsOneWidget);
     await tap(tester, find.text('Input Weight & Goal'));
     await tap(tester, find.text('Save'));
     expect(find.text('Enter your weight'), findsOneWidget);
@@ -105,10 +106,18 @@ void main() {
     }
   });
 
-  testWidgets('the recommendation is based on the best set', (tester) async {
-    await logWorkout(daysAgo(1), [anExercise('Bench', [aSet(60, 10), aSet(80, 6)])]);
+  testWidgets('the recommendation is based on the last sets and the target', (tester) async {
+    await logWorkout(daysAgo(1), [
+      Exercise(id: 'bench', name: 'Bench', sets: [aSet(60, 10), aSet(80, 8)], target: '2 sets of 6–8 reps'),
+      anExercise('Dips', [aSet(0, 12)]),
+    ]);
     await startApp(tester);
-    expect(find.textContaining('6 reps with 80.0 kg. Try 82.5 kg next.'), findsOneWidget);
+    final card = find.byKey(const ValueKey(HomeCard.recommendation));
+    Finder inCard(String text) => find.descendant(of: card, matching: find.text(text));
+    expect(inCard('6 reps • 82.5 kg'), findsOneWidget);
+    expect(inCard('Dips'), findsNothing);
+    await tap(tester, inCard('Bench'));
+    expect(find.text('Weight step: 2.5 kg'), findsOneWidget);
   });
 
   group('cards', () {

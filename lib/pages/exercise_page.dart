@@ -33,6 +33,7 @@ class _ExercisePageState extends State<ExercisePage> {
   List<ExerciseSession> _sessions = [];
   WeightUnit _unit = WeightUnit.kg;
   Measure? _measure;
+  double? _step;
 
   @override
   void initState() {
@@ -44,11 +45,13 @@ class _ExercisePageState extends State<ExercisePage> {
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
     final sessions = await StorageService.getExerciseHistory(_name);
     final unit = await StorageService.getUnit();
+    final step = await StorageService.getWeightStep(_name);
     if (!mounted) return;
     setState(() {
       _library = library;
       _sessions = sessions;
       _unit = unit;
+      _step = step;
     });
   }
 
@@ -212,9 +215,57 @@ class _ExercisePageState extends State<ExercisePage> {
                   ),
                 ),
               ),
+          if (measures.contains(Measure.heaviest))
+            TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              icon: const Icon(Icons.tune, size: 18),
+              label: Text('Weight step: ${_unit.format(_step ?? _unit.step)}'),
+              onPressed: _editStep,
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _editStep() async {
+    final controller = TextEditingController(text: Formats.decimal(_step ?? _unit.step));
+    String? error;
+    await showGlassDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> save(double? step) async {
+            await StorageService.saveWeightStep(_name, step);
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          }
+
+          return GlassDialog(
+            title: const Text('Weight step'),
+            content: SizedBox(
+              width: 380,
+              child: TextField(
+                controller: controller,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: 'Add at a time (${_unit.label})', errorText: error),
+              ),
+            ),
+            actions: [
+              if (_step != null) TextButton(onPressed: () => save(null), child: const Text('Reset')),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () {
+                  final step = _unit.tryParse(controller.text);
+                  if (step == null || step < 0.1) return setDialogState(() => error = 'Enter a weight');
+                  save(step);
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    await _load();
   }
 
   Widget _buildSession(ExerciseSession session) {

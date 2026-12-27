@@ -220,9 +220,11 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             if (selectedTemplateId == null) return true;
             final template = loadedTemplate;
             if (template == null) return false; // still loading
-            final names = exercises.map((e) => e.nameController.text.trim()).where((name) => name.isNotEmpty).toList();
+            final named = exercises.where((exercise) => exercise.nameController.text.trim().isNotEmpty);
+            final names = named.map((exercise) => exercise.nameController.text.trim()).toList();
             return nameCtrl.text.trim() != template.name.trim() ||
-                !listEquals(names, template.exerciseNames.map((name) => name.trim()).toList());
+                !listEquals(names, template.exerciseNames.map((name) => name.trim()).toList()) ||
+                !listEquals(named.map((exercise) => exercise.target).toList(), template.exerciseTargets);
           }
 
           return ListenableBuilder(

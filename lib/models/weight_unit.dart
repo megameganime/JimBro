@@ -41,9 +41,10 @@ enum WeightUnit {
   /// Reads a weight typed in this unit. Returns null when [text] is not a valid weight.
   double? tryParse(String text) => tryParseDecimal(text);
 
-  /// The next multiple of [step] above [value], both in this unit.
-  double nextStep(double value) => (((value + 0.05) / step).floor() + 1) * step;
+  /// The next multiple of [step] above [value], both in this unit. [size] replaces the step.
+  double nextStep(double value, [double? size]) => (((value + 0.05) / (size ?? step)).floor() + 1) * (size ?? step);
 
   /// The next multiple of [step] below [value], both in this unit, but never less than nothing.
-  double previousStep(double value) => max(0, (((value - 0.05) / step).ceil() - 1) * step);
+  double previousStep(double value, [double? size]) =>
+      max(0, (((value - 0.05) / (size ?? step)).ceil() - 1) * (size ?? step));
 }

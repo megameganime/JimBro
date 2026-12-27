@@ -5,12 +5,16 @@ import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/home_card.dart';
+import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/burned_card.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
+import 'package:jim_bro/widgets/exercise_editor.dart' show describeSet;
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
 import 'package:jim_bro/widgets/plan_card.dart';
@@ -26,7 +30,8 @@ class HomePage extends StatefulWidget {
 }
 
 class HomePageState extends State<HomePage> with RouteAware {
-  String _recommendation = '';
+  List<({String exercise, SetEntry set})> _suggestions = [];
+  WeightUnit _unit = WeightUnit.kg;
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
   CaloriePlan? _plan;
   PlanOfTheDay? _planOfTheDay;
@@ -50,6 +55,8 @@ class HomePageState extends State<HomePage> with RouteAware {
     final healthApps = hasHealthApps ? await StorageService.getHealthApps() : null;
     final order = await StorageService.getHomeOrder();
     final planOfTheDay = await StorageService.getPlanOfTheDay();
+    final suggestions = await StorageService.getSuggestions(planOfTheDay);
+    final unit = await StorageService.getUnit();
     final library = ExerciseLibrary(await StorageService.getCustomExercises());
     if (!mounted) return;
     setState(() {
@@ -58,21 +65,9 @@ class HomePageState extends State<HomePage> with RouteAware {
       _healthApps = healthApps;
       _order = order;
       _planOfTheDay = planOfTheDay;
+      _suggestions = suggestions;
+      _unit = unit;
       _library = library;
-    });
-    await _loadRecommendation();
-  }
-
-  // Suggests a bit more weight than the heaviest set of the latest workout
-  Future<void> _loadRecommendation() async {
-    final unit = await StorageService.getUnit();
-    final top = await StorageService.getLatestTopSet();
-    if (!mounted) return;
-    setState(() {
-      _recommendation = top == null
-          ? 'Log a workout with weights to get a suggestion for your next one.'
-          : 'Last time your best set of ${top.exercise} was ${top.set.reps} reps with ${unit.format(top.set.weightKg)}. '
-              'Try ${unit.format(unit.nextStep(top.set.weightKg))} next. Focus on proper form and controlled movements.';
     });
   }
 
@@ -279,14 +274,36 @@ class HomePageState extends State<HomePage> with RouteAware {
             children: [
               GradientMask(gradient: AppGradients.brand, child: Icon(Icons.lightbulb, color: Colors.white, size: 24)),
               SizedBox(width: 8),
-              Expanded(child: SectionTitle('Today\'s Recommendation')),
+              Expanded(child: SectionTitle('What to lift next')),
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            _recommendation,
-            style: TextStyle(fontSize: 16, color: context.palette.ink2, height: 1.4),
-          ),
+          if (_suggestions.isEmpty)
+            Text(
+              'Log exercises that have a target to see suggestions.',
+              style: TextStyle(fontSize: 16, color: context.palette.ink2, height: 1.4),
+            ),
+          for (final suggestion in _suggestions)
+            InkWell(
+              onTap: () => openExercise(context, suggestion.exercise),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 16,
+                    children: [
+                      Text(suggestion.exercise, style: TextStyle(color: context.palette.ink2)),
+                      Text(
+                        describeSet(suggestion.set, _unit),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: context.palette.ink),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

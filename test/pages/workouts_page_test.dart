@@ -412,4 +412,39 @@ void main() {
       });
     }
   });
+
+  testWidgets('own templates can have targets', (tester) async {
+    await savePushTemplate();
+    await startApp(tester);
+    await tap(tester, find.text('Workouts'));
+    await tap(tester, find.byTooltip('Create workout'));
+    await tap(tester, find.byType(DropdownButtonFormField<String?>));
+    await tap(tester, find.text('Push').last);
+    expect(find.text('Save Template'), findsNothing);
+    await tap(tester, find.text('Set target').first);
+    await type(tester, field('Sets'), '3');
+    await type(tester, field('Up to').first, '4');
+    await type(tester, field('Reps'), '8');
+    await type(tester, field('Up to').at(1), '6');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Must be 8 or more'), findsOneWidget);
+    await type(tester, field('Up to').at(1), '10');
+    await type(tester, field('Warm-up sets'), '4');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Fewer than the sets'), findsOneWidget);
+    await type(tester, field('Warm-up sets'), '1');
+    await tap(tester, find.text('Save'));
+    const target = '3–4 sets of 8–10 reps, including 1 warm-up set';
+    expect(find.text('Target: $target'), findsOneWidget);
+    await tap(tester, find.text('Save Template'));
+    await tap(tester, find.text('Update'));
+    expect((await StorageService.getWorkoutTemplates()).single.exerciseTargets, [target, null]);
+
+    await tap(tester, find.byTooltip('Create workout'));
+    await tap(tester, find.byType(DropdownButtonFormField<String?>));
+    await tap(tester, find.text('Push').last);
+    await tap(tester, find.text('Target: $target'));
+    await tap(tester, find.text('No target'));
+    expect(find.text('Set target'), findsNWidgets(2));
+  });
 }

@@ -190,6 +190,8 @@ class PreviousData extends Table {
 class ExerciseOptions extends Table {
   TextColumn get name => text()();
   IntColumn get restSeconds => integer().nullable()();
+  // how much weight to add at a time, or null for the usual step of the unit
+  RealColumn get weightStepKg => real().nullable()();
 
   @override
   Set<Column> get primaryKey => {name};

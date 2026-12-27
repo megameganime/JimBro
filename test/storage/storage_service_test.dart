@@ -3,6 +3,7 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
@@ -125,7 +126,6 @@ void main() {
     expect(await StorageService.getWorkoutInstancesForDate(daysAgo(0)), hasLength(2));
     await StorageService.deleteWorkoutInstance('a');
     expect((await StorageService.getWorkoutInstancesForDate(daysAgo(0))).single.id, 'b');
-    expect((await StorageService.getLatestTopSet()), isNull);
     expect(await StorageService.getWorkoutDays(), hasLength(1));
   });
 
@@ -160,12 +160,45 @@ void main() {
     });
   });
 
-  test('the best set is the heaviest of the latest workout with weights', () async {
-    await logWorkout(daysAgo(3), [anExercise('Squat', [aSet(140, 5)])]);
-    await logWorkout(daysAgo(1), [anExercise('Bench', [aSet(80, 8), aSet(85, 5), aSet(85, 6)])]);
-    await logWorkout(daysAgo(0), [anExercise('Dips', [aSet(0, 12)])]);
-    final top = await StorageService.getLatestTopSet();
-    expect([top?.exercise, top?.set.weightKg, top?.set.reps], ['Bench', 85, 6]);
+  group('suggestions', () {
+    const target = '3 sets of 6–8 reps';
+    Exercise bench(List<SetEntry> sets) => Exercise(id: 'bench', name: 'Bench', sets: sets, target: target);
+    Future<List<Object>> suggested() async => [
+          for (final (:exercise, :set) in await StorageService.getSuggestions(await StorageService.getPlanOfTheDay()))
+            [exercise, set.weightKg, set.reps],
+        ];
+
+    test('are for the exercises of the last workout that have a target', () async {
+      expect(await suggested(), isEmpty);
+      await logWorkout(daysAgo(7), [bench([aSet(60, 10), aSet(100, 8), aSet(100, 8)]), anExercise('Dips', [aSet(0, 12)])]);
+      expect(await suggested(), [['Bench', 102.5, 6]]);
+      await StorageService.saveWeightStep('bench', 1);
+      expect(await suggested(), [['Bench', 101, 6]]);
+      await logWorkout(daysAgo(0), [bench([aSet(60, 10)])]);
+      expect(await suggested(), [['Bench', 101, 6]], reason: 'only the warm-up was done');
+      await logWorkout(daysAgo(0), [bench([aSet(60, 10), aSet(101, 6)])], finished: true);
+      expect(await suggested(), [['Bench', 101, 7]]);
+    });
+
+    test('are for the planned workout, with the target of its template', () async {
+      final template = WorkoutTemplate(id: 't', name: 'T', exerciseNames: ['Dips', 'Bench'], exerciseTargets: [null, target]);
+      await StorageService.saveWorkoutTemplate(template);
+      await StorageService.saveTrainingPlan(TrainingPlan(rotates: true, rotation: [template]));
+      expect(await suggested(), isEmpty, reason: 'without earlier sets');
+      await logWorkout(daysAgo(7), [anExercise('Bench', [aSet(100, 7)])]);
+      await logWorkout(daysAgo(2), [anExercise('Squat', [aSet(140, 7)])]);
+      expect(await suggested(), [['Bench', 100, 8]]);
+    });
+
+    test('the weight step follows the unit and can be reset', () async {
+      await StorageService.saveWeightStep('Bench', 5);
+      await StorageService.saveRest('Bench', const Duration(minutes: 3));
+      await StorageService.setUnit(WeightUnit.lb);
+      expect(await StorageService.getWeightStep('bench'), closeTo(11.02, 0.01));
+      await StorageService.saveWeightStep('Bench', null);
+      expect(await StorageService.getWeightStep('Bench'), isNull);
+      expect(await StorageService.getRest('Bench'), const Duration(minutes: 3));
+    });
   });
 
   test('used exercise names are sorted by how often they are used', () async {

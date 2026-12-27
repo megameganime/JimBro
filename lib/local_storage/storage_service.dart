@@ -12,6 +12,7 @@ import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/health_data.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
@@ -21,6 +22,7 @@ import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -677,6 +679,20 @@ class StorageService {
   static Future<void> saveRest(String exercise, Duration rest) => _db.into(_db.exerciseOptions).insertOnConflictUpdate(
       ExerciseOptionsCompanion.insert(name: _optionsKey(exercise), restSeconds: Value(rest.inSeconds)));
 
+  /// How much weight to add to [exercise] at a time, in the user's preferred unit. Null for the
+  /// usual step.
+  static Future<double?> getWeightStep(String exercise) async {
+    final row = await (_db.select(_db.exerciseOptions)..where((o) => o.name.equals(_optionsKey(exercise)))).getSingleOrNull();
+    final step = row?.weightStepKg;
+    return step == null ? null : (await getUnit()).fromKg(step);
+  }
+
+  static Future<void> saveWeightStep(String exercise, double? step) async {
+    final kg = step == null ? null : (await getUnit()).toKg(step);
+    await _db.into(_db.exerciseOptions).insertOnConflictUpdate(
+        ExerciseOptionsCompanion.insert(name: _optionsKey(exercise), weightStepKg: Value(kg)));
+  }
+
   static String _optionsKey(String exercise) => exercise.trim().toLowerCase();
 
   /// Days that have at least one workout, finished or not.
@@ -817,33 +833,40 @@ class StorageService {
     return (await _load(await query.get())).firstOrNull;
   }
 
-  /// The heaviest set of the most recent workout that has weights, with the weight in the
-  /// user's preferred unit, or null when there is none.
-  static Future<({String exercise, SetEntry set})?> getLatestTopSet() async {
-    final query = _db.select(_db.workoutSets).join([
-      innerJoin(_db.workoutExercises, _db.workoutExercises.id.equalsExp(_db.workoutSets.workoutExerciseId)),
-      innerJoin(_db.workouts, _db.workouts.id.equalsExp(_db.workoutExercises.workoutId)),
-    ])
-      ..where(_db.workoutSets.weightKg.isBiggerThanValue(0) &
-          _db.workouts.day.isSmallerOrEqualValue(dayKey(DateTime.now())))
-      ..orderBy([
-        OrderingTerm.desc(_db.workouts.day),
-        OrderingTerm.desc(_db.workouts.rowId),
-        OrderingTerm.desc(_db.workoutSets.weightKg),
-        OrderingTerm.desc(_db.workoutSets.reps),
-      ])
-      ..limit(1);
-    final row = await query.getSingleOrNull();
-    if (row == null) return null;
-    final set = row.readTable(_db.workoutSets);
-    return (
-      exercise: row.readTable(_db.workoutExercises).name,
-      set: SetEntry(
-        weightKg: (await getUnit()).fromKg(set.weightKg),
-        reps: set.reps,
-        durationSeconds: set.durationSeconds,
-      ),
-    );
+  /// What to try next in each exercise of the planned workout, or of the last one without a plan.
+  static Future<List<({String exercise, SetEntry set})>> getSuggestions(PlanOfTheDay plan) async {
+    final template = plan.template == null || plan.isDone ? plan.next?.template : plan.template;
+    final List<(String, String?)> exercises;
+    // so far it may only have warm-up sets
+    WorkoutInstance? unfinished;
+    if (template != null) {
+      exercises = [for (final (i, name) in template.exerciseNames.indexed) (name, template.exerciseTargets[i])];
+      if (!plan.isDone) unfinished = plan.workout;
+    } else {
+      final latest = _db.select(_db.workouts)
+        ..where((w) => w.day.isSmallerOrEqualValue(dayKey(plan.today)))
+        ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)])
+        ..limit(1);
+      final workout = (await _load(await latest.get())).firstOrNull;
+      exercises = [for (final exercise in workout?.exercises ?? const <Exercise>[]) (exercise.name, exercise.target)];
+      if (!(workout?.isFinished ?? true)) unfinished = workout;
+    }
+    final unit = await getUnit();
+    return [
+      for (final (name, target) in exercises)
+        if (RepTarget.tryParse(target) case final target?)
+          if (suggestSet(
+            target,
+            [
+              for (final session in await getExerciseHistory(name))
+                if (session.workoutId != unfinished?.id) session.sets,
+            ],
+            unit: unit,
+            step: await getWeightStep(name),
+          )
+              case final set?)
+            (exercise: name, set: set),
+    ];
   }
 
   /// Writes [workout], with weights in kg, to [db]. Call inside a transaction.

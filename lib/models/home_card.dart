@@ -4,7 +4,7 @@ enum HomeCard {
   eaten('Calories eaten'),
   weight('Weight'),
   plan('Plan of the day'),
-  recommendation('Recommendation');
+  recommendation('What to lift next');
 
   final String label;
 

@@ -179,6 +179,34 @@ void main() {
     });
   });
 
+  testWidgets('the suggested set is filled in with one tap', (tester) async {
+    Exercise bench(List<SetEntry> sets) => Exercise(id: 'curl', name: 'Curl', sets: sets, target: '3 sets of 6–8 reps');
+    await logWorkout(daysAgo(7), [bench([aSet(10, 12), aSet(20, 8), aSet(20, 8)])], template: 'arms', id: 'arms1');
+    await logWorkout(daysAgo(0), [bench([])], template: 'arms');
+    await startApp(tester);
+    await tap(tester, find.text('Workouts'));
+    await tap(tester, find.text('Start'));
+
+    // the step can be changed on the page of the exercise
+    await tap(tester, find.byTooltip('About Curl'));
+    await tap(tester, find.text('Weight step: 2.5 kg'));
+    await type(tester, field('Add at a time (kg)'), '0');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Enter a weight'), findsOneWidget);
+    await type(tester, field('Add at a time (kg)'), '1');
+    await tap(tester, find.text('Save'));
+    expect(find.text('Weight step: 1.0 kg'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.text('Try 6 reps • 21.0 kg'));
+    expect(find.text('12 reps • 10.0 kg'), findsOneWidget);
+    expect(find.text('6 reps • 21.0 kg'), findsNWidgets(2));
+    expect(find.textContaining('Try '), findsNothing);
+    await tap(tester, find.byTooltip('More weight'));
+    expect(find.text('12 reps • 11.0 kg'), findsOneWidget);
+  });
+
   testWidgets('new sets need reps or a time', (tester) async {
     await logWorkout(daysAgo(0), [anExercise('Squat', [])]);
     await open(tester);
