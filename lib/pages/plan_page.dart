@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/muscle_sets.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/menu.dart';
+import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/template_items.dart';
 
@@ -21,6 +24,8 @@ class PlanPage extends StatefulWidget {
 class _PlanPageState extends State<PlanPage> {
   List<WorkoutTemplate> _templates = [];
   TrainingPlan? _plan;
+  ExerciseLibrary _library = ExerciseLibrary();
+  SetRange _range = usualSetRange;
 
   @override
   void initState() {
@@ -31,8 +36,12 @@ class _PlanPageState extends State<PlanPage> {
   Future<void> _load() async {
     final templates = await StorageService.getAllTemplates();
     final plan = await StorageService.getTrainingPlan();
+    final library = await StorageService.getExerciseLibrary();
+    final range = await StorageService.getSetRange();
     if (!mounted) return;
     setState(() {
+      _library = library;
+      _range = range;
       _templates = templates;
       _plan = plan;
     });
@@ -83,11 +92,28 @@ class _PlanPageState extends State<PlanPage> {
                   ],
                 ),
               ),
+            // workouts in turns don't say how often there is one
+            if (plan != null && !plan.rotates && !plan.isEmpty) ...[
+              const SizedBox(height: 14),
+              _buildMuscles(plan.week.nonNulls.toList()),
+            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _buildMuscles(List<WorkoutTemplate> templates) => GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle('Sets per muscle', eyebrow: 'Each week'),
+            const SizedBox(height: 8),
+            MuscleBars(MuscleSets.planned(templates, _library), _library, range: _range, onChanged: _load),
+            if (templates.any((template) => template.exerciseTargets.contains(null))) const NoTargetNote(),
+          ],
+        ),
+      );
 
   List<Widget> _buildWeek(TrainingPlan plan) => [
         for (final (i, template) in plan.week.indexed)

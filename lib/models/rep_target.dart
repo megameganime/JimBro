@@ -13,6 +13,9 @@ class RepTarget {
     this.maxWarmUps = 0,
   });
 
+  /// About how many sets there are without the warm-ups.
+  int get workingSets => ((minSets + maxSets - minWarmUps - maxWarmUps) / 2).round().clamp(0, maxSets);
+
   static final _pattern = RegExp(r'^(\d+)(?:–(\d+))? sets? of (\d+)(?:–(\d+))? reps?'
       r'(?:, including (\d+)(?:–(\d+))? warm-up sets?)?$');
 

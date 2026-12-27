@@ -317,6 +317,10 @@ Future<Set<Equipment>?> _askEquipment(BuildContext context, Set<Equipment> owned
   );
 }
 
+/// Opens the library to look around, optionally with the exercises for one [muscle].
+Future<void> openLibrary(BuildContext context, {String? muscle}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExerciseLibraryPage(initialMuscle: muscle)));
+
 /// Opens the library to pick an exercise.
 Future<ExerciseInfo?> pickExercise(BuildContext context, {String? muscle}) => Navigator.of(context).push<ExerciseInfo>(
       MaterialPageRoute(builder: (_) => ExerciseLibraryPage(selecting: true, initialMuscle: muscle)),

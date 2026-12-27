@@ -242,6 +242,28 @@ class $SettingsTable extends Settings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _muscleSetsMinMeta = const VerificationMeta(
+    'muscleSetsMin',
+  );
+  @override
+  late final GeneratedColumn<int> muscleSetsMin = GeneratedColumn<int>(
+    'muscle_sets_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _muscleSetsMaxMeta = const VerificationMeta(
+    'muscleSetsMax',
+  );
+  @override
+  late final GeneratedColumn<int> muscleSetsMax = GeneratedColumn<int>(
+    'muscle_sets_max',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -263,6 +285,8 @@ class $SettingsTable extends Settings
     equipment,
     platesKg,
     platesLb,
+    muscleSetsMin,
+    muscleSetsMax,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -414,6 +438,24 @@ class $SettingsTable extends Settings
         platesLb.isAcceptableOrUnknown(data['plates_lb']!, _platesLbMeta),
       );
     }
+    if (data.containsKey('muscle_sets_min')) {
+      context.handle(
+        _muscleSetsMinMeta,
+        muscleSetsMin.isAcceptableOrUnknown(
+          data['muscle_sets_min']!,
+          _muscleSetsMinMeta,
+        ),
+      );
+    }
+    if (data.containsKey('muscle_sets_max')) {
+      context.handle(
+        _muscleSetsMaxMeta,
+        muscleSetsMax.isAcceptableOrUnknown(
+          data['muscle_sets_max']!,
+          _muscleSetsMaxMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -499,6 +541,14 @@ class $SettingsTable extends Settings
         DriftSqlType.string,
         data['${effectivePrefix}plates_lb'],
       ),
+      muscleSetsMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}muscle_sets_min'],
+      ),
+      muscleSetsMax: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}muscle_sets_max'],
+      ),
     );
   }
 
@@ -528,6 +578,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final String? equipment;
   final String? platesKg;
   final String? platesLb;
+  final int? muscleSetsMin;
+  final int? muscleSetsMax;
   const SettingsRow({
     required this.id,
     required this.darkMode,
@@ -548,6 +600,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.equipment,
     this.platesKg,
     this.platesLb,
+    this.muscleSetsMin,
+    this.muscleSetsMax,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -592,6 +646,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     }
     if (!nullToAbsent || platesLb != null) {
       map['plates_lb'] = Variable<String>(platesLb);
+    }
+    if (!nullToAbsent || muscleSetsMin != null) {
+      map['muscle_sets_min'] = Variable<int>(muscleSetsMin);
+    }
+    if (!nullToAbsent || muscleSetsMax != null) {
+      map['muscle_sets_max'] = Variable<int>(muscleSetsMax);
     }
     return map;
   }
@@ -639,6 +699,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       platesLb: platesLb == null && nullToAbsent
           ? const Value.absent()
           : Value(platesLb),
+      muscleSetsMin: muscleSetsMin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(muscleSetsMin),
+      muscleSetsMax: muscleSetsMax == null && nullToAbsent
+          ? const Value.absent()
+          : Value(muscleSetsMax),
     );
   }
 
@@ -671,6 +737,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       equipment: serializer.fromJson<String?>(json['equipment']),
       platesKg: serializer.fromJson<String?>(json['platesKg']),
       platesLb: serializer.fromJson<String?>(json['platesLb']),
+      muscleSetsMin: serializer.fromJson<int?>(json['muscleSetsMin']),
+      muscleSetsMax: serializer.fromJson<int?>(json['muscleSetsMax']),
     );
   }
   @override
@@ -698,6 +766,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'equipment': serializer.toJson<String?>(equipment),
       'platesKg': serializer.toJson<String?>(platesKg),
       'platesLb': serializer.toJson<String?>(platesLb),
+      'muscleSetsMin': serializer.toJson<int?>(muscleSetsMin),
+      'muscleSetsMax': serializer.toJson<int?>(muscleSetsMax),
     };
   }
 
@@ -721,6 +791,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<String?> equipment = const Value.absent(),
     Value<String?> platesKg = const Value.absent(),
     Value<String?> platesLb = const Value.absent(),
+    Value<int?> muscleSetsMin = const Value.absent(),
+    Value<int?> muscleSetsMax = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     darkMode: darkMode ?? this.darkMode,
@@ -749,6 +821,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     equipment: equipment.present ? equipment.value : this.equipment,
     platesKg: platesKg.present ? platesKg.value : this.platesKg,
     platesLb: platesLb.present ? platesLb.value : this.platesLb,
+    muscleSetsMin: muscleSetsMin.present
+        ? muscleSetsMin.value
+        : this.muscleSetsMin,
+    muscleSetsMax: muscleSetsMax.present
+        ? muscleSetsMax.value
+        : this.muscleSetsMax,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
     return SettingsRow(
@@ -793,6 +871,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       equipment: data.equipment.present ? data.equipment.value : this.equipment,
       platesKg: data.platesKg.present ? data.platesKg.value : this.platesKg,
       platesLb: data.platesLb.present ? data.platesLb.value : this.platesLb,
+      muscleSetsMin: data.muscleSetsMin.present
+          ? data.muscleSetsMin.value
+          : this.muscleSetsMin,
+      muscleSetsMax: data.muscleSetsMax.present
+          ? data.muscleSetsMax.value
+          : this.muscleSetsMax,
     );
   }
 
@@ -817,13 +901,15 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('updateCheckDay: $updateCheckDay, ')
           ..write('equipment: $equipment, ')
           ..write('platesKg: $platesKg, ')
-          ..write('platesLb: $platesLb')
+          ..write('platesLb: $platesLb, ')
+          ..write('muscleSetsMin: $muscleSetsMin, ')
+          ..write('muscleSetsMax: $muscleSetsMax')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     darkMode,
     useLbs,
@@ -843,7 +929,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     equipment,
     platesKg,
     platesLb,
-  );
+    muscleSetsMin,
+    muscleSetsMax,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -866,7 +954,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.updateCheckDay == this.updateCheckDay &&
           other.equipment == this.equipment &&
           other.platesKg == this.platesKg &&
-          other.platesLb == this.platesLb);
+          other.platesLb == this.platesLb &&
+          other.muscleSetsMin == this.muscleSetsMin &&
+          other.muscleSetsMax == this.muscleSetsMax);
 }
 
 class SettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -889,6 +979,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<String?> equipment;
   final Value<String?> platesKg;
   final Value<String?> platesLb;
+  final Value<int?> muscleSetsMin;
+  final Value<int?> muscleSetsMax;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.darkMode = const Value.absent(),
@@ -909,6 +1001,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.equipment = const Value.absent(),
     this.platesKg = const Value.absent(),
     this.platesLb = const Value.absent(),
+    this.muscleSetsMin = const Value.absent(),
+    this.muscleSetsMax = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -930,6 +1024,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.equipment = const Value.absent(),
     this.platesKg = const Value.absent(),
     this.platesLb = const Value.absent(),
+    this.muscleSetsMin = const Value.absent(),
+    this.muscleSetsMax = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -951,6 +1047,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<String>? equipment,
     Expression<String>? platesKg,
     Expression<String>? platesLb,
+    Expression<int>? muscleSetsMin,
+    Expression<int>? muscleSetsMax,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -974,6 +1072,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (equipment != null) 'equipment': equipment,
       if (platesKg != null) 'plates_kg': platesKg,
       if (platesLb != null) 'plates_lb': platesLb,
+      if (muscleSetsMin != null) 'muscle_sets_min': muscleSetsMin,
+      if (muscleSetsMax != null) 'muscle_sets_max': muscleSetsMax,
     });
   }
 
@@ -997,6 +1097,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<String?>? equipment,
     Value<String?>? platesKg,
     Value<String?>? platesLb,
+    Value<int?>? muscleSetsMin,
+    Value<int?>? muscleSetsMax,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -1019,6 +1121,8 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       equipment: equipment ?? this.equipment,
       platesKg: platesKg ?? this.platesKg,
       platesLb: platesLb ?? this.platesLb,
+      muscleSetsMin: muscleSetsMin ?? this.muscleSetsMin,
+      muscleSetsMax: muscleSetsMax ?? this.muscleSetsMax,
     );
   }
 
@@ -1084,6 +1188,12 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (platesLb.present) {
       map['plates_lb'] = Variable<String>(platesLb.value);
     }
+    if (muscleSetsMin.present) {
+      map['muscle_sets_min'] = Variable<int>(muscleSetsMin.value);
+    }
+    if (muscleSetsMax.present) {
+      map['muscle_sets_max'] = Variable<int>(muscleSetsMax.value);
+    }
     return map;
   }
 
@@ -1108,7 +1218,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('updateCheckDay: $updateCheckDay, ')
           ..write('equipment: $equipment, ')
           ..write('platesKg: $platesKg, ')
-          ..write('platesLb: $platesLb')
+          ..write('platesLb: $platesLb, ')
+          ..write('muscleSetsMin: $muscleSetsMin, ')
+          ..write('muscleSetsMax: $muscleSetsMax')
           ..write(')'))
         .toString();
   }
@@ -8141,6 +8253,8 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<String?> equipment,
       Value<String?> platesKg,
       Value<String?> platesLb,
+      Value<int?> muscleSetsMin,
+      Value<int?> muscleSetsMax,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -8163,6 +8277,8 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<String?> equipment,
       Value<String?> platesKg,
       Value<String?> platesLb,
+      Value<int?> muscleSetsMin,
+      Value<int?> muscleSetsMax,
     });
 
 class $$SettingsTableFilterComposer
@@ -8266,6 +8382,16 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get platesLb => $composableBuilder(
     column: $table.platesLb,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get muscleSetsMin => $composableBuilder(
+    column: $table.muscleSetsMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get muscleSetsMax => $composableBuilder(
+    column: $table.muscleSetsMax,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -8373,6 +8499,16 @@ class $$SettingsTableOrderingComposer
     column: $table.platesLb,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get muscleSetsMin => $composableBuilder(
+    column: $table.muscleSetsMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get muscleSetsMax => $composableBuilder(
+    column: $table.muscleSetsMax,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -8462,6 +8598,16 @@ class $$SettingsTableAnnotationComposer
 
   GeneratedColumn<String> get platesLb =>
       $composableBuilder(column: $table.platesLb, builder: (column) => column);
+
+  GeneratedColumn<int> get muscleSetsMin => $composableBuilder(
+    column: $table.muscleSetsMin,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get muscleSetsMax => $composableBuilder(
+    column: $table.muscleSetsMax,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsTableTableManager
@@ -8514,6 +8660,8 @@ class $$SettingsTableTableManager
                 Value<String?> equipment = const Value.absent(),
                 Value<String?> platesKg = const Value.absent(),
                 Value<String?> platesLb = const Value.absent(),
+                Value<int?> muscleSetsMin = const Value.absent(),
+                Value<int?> muscleSetsMax = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 darkMode: darkMode,
@@ -8534,6 +8682,8 @@ class $$SettingsTableTableManager
                 equipment: equipment,
                 platesKg: platesKg,
                 platesLb: platesLb,
+                muscleSetsMin: muscleSetsMin,
+                muscleSetsMax: muscleSetsMax,
               ),
           createCompanionCallback:
               ({
@@ -8556,6 +8706,8 @@ class $$SettingsTableTableManager
                 Value<String?> equipment = const Value.absent(),
                 Value<String?> platesKg = const Value.absent(),
                 Value<String?> platesLb = const Value.absent(),
+                Value<int?> muscleSetsMin = const Value.absent(),
+                Value<int?> muscleSetsMax = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 darkMode: darkMode,
@@ -8576,6 +8728,8 @@ class $$SettingsTableTableManager
                 equipment: equipment,
                 platesKg: platesKg,
                 platesLb: platesLb,
+                muscleSetsMin: muscleSetsMin,
+                muscleSetsMax: muscleSetsMax,
               ),
           withReferenceMapper: (p0) => p0
               .map(

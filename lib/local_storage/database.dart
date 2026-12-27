@@ -43,6 +43,9 @@ class Settings extends Table {
   // the bar and plates for each unit, see BarSetup
   TextColumn get platesKg => text().nullable()();
   TextColumn get platesLb => text().nullable()();
+  // sets per muscle group and week to aim for, or null for the usual ones
+  IntColumn get muscleSetsMin => integer().nullable()();
+  IntColumn get muscleSetsMax => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -420,6 +423,8 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
             await m.addColumn(settings, settings.platesLb);
+            await m.addColumn(settings, settings.muscleSetsMin);
+            await m.addColumn(settings, settings.muscleSetsMax);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);
               await m.addColumn(customExercises, customExercises.kind);

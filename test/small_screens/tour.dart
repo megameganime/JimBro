@@ -383,7 +383,7 @@ class _Tour {
     });
     await press(find.text('Close'));
     await step('set-type', () => press(find.byTooltip('Type of set 2 of Bench')));
-    await step('reps-left', () => press(find.textContaining('Reps left')));
+    await step('reps-left', () => press(find.ancestor(of: find.textContaining('Reps left'), matching: find.byWidgetPredicate((widget) => widget is PopupMenuEntry))));
     await cancel();
     await step('training-time', () async {
       await press(find.text('Add Exercise'));
@@ -432,6 +432,8 @@ class _Tour {
     });
     await keyboard();
     await closeSuggestions();
+    await step('template-muscles', () => press(find.text('Sets per muscle')));
+    await press(find.text('Close'));
     await step('change-order', () => press(find.text('Change order')));
     await cancel();
     await step('target', () => press(find.textContaining('Target: ').last));
@@ -478,9 +480,19 @@ class _Tour {
   }
 
   Future<void> _stats() async {
+    await logWorkout(daysAgo(0), name: 'Everything', [
+      for (final (name, sets) in [('Barbell Bench Press', 14), ('Pull-Up', 9), ('DB Curl', 24), ('My very own cable exercise', 3)])
+        anExercise(name, [for (var i = 0; i < sets; i++) aSet(20, 10)]),
+    ]);
     await step('stats', () => press(find.text('Stats')));
     await step('stats-activity', () => scrollTo(find.text('Calories burned')));
     await step('stats-activity-weeks', () => press(find.text('Weeks')));
+    await step('stats-muscles', () => scrollTo(find.text('Sets per muscle')));
+    await step('muscle-range', () => press(find.byTooltip('Change how many sets to aim for')));
+    await keyboard();
+    await cancel();
+    await step('muscle', () => press(find.bySemanticsLabel(RegExp('^Chest: '))));
+    await press(find.text('Close'));
     await step('stats-calories', () => scrollTo(find.text('Calories per day')));
     await scrollTo(find.text('Add training'));
     await step('add-training', () => press(find.text('Add training')));

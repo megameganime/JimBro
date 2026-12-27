@@ -11,6 +11,7 @@ import 'package:jim_bro/logic/burn_rate.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
 import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/health_data.dart';
+import 'package:jim_bro/logic/muscle_sets.dart';
 import 'package:jim_bro/logic/plates.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/suggestion.dart';
@@ -789,6 +790,25 @@ class StorageService {
       ..orderBy([(w) => OrderingTerm.asc(w.rowId)]);
     return _load(await query.get());
   }
+
+  /// Workouts from the day of [start] up to, but not including, the day of [end].
+  static Future<List<WorkoutInstance>> getWorkoutsBetween(DateTime start, DateTime end) async {
+    final query = _db.select(_db.workouts)
+      ..where((w) => w.day.isBiggerOrEqualValue(dayKey(start)) & w.day.isSmallerThanValue(dayKey(end)))
+      ..orderBy([(w) => OrderingTerm.asc(w.day), (w) => OrderingTerm.asc(w.rowId)]);
+    return _load(await query.get());
+  }
+
+  /// How many sets the user wants to do per muscle group and week.
+  static Future<SetRange> getSetRange() async {
+    final settings = await _db.select(_db.settings).getSingle();
+    final min = settings.muscleSetsMin, max = settings.muscleSetsMax;
+    return min == null || max == null ? usualSetRange : (min: min, max: max);
+  }
+
+  static Future<void> saveSetRange(SetRange range) => _db
+      .update(_db.settings)
+      .write(SettingsCompanion(muscleSetsMin: Value(range.min), muscleSetsMax: Value(range.max)));
 
   /// Deletes a workout. Returns what brings it back exactly as it was, with the time and calories
   /// that were entered for it.

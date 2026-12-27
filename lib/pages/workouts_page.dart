@@ -16,6 +16,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/score_badge.dart';
@@ -119,20 +120,17 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     void Function(List<ExerciseEditorState>) onChanged,
   ) {
     if (exercises.length < 2) return const SizedBox.shrink();
-    return Align(
-      alignment: Alignment.centerRight,
-      child: TextButton.icon(
-        icon: const Icon(Icons.swap_vert),
-        label: const Text('Change order'),
-        onPressed: () async {
-          final order = await showReorderDialog(
-            context,
-            title: 'Change order',
-            labels: [for (final exercise in exercises) exercise.displayName],
-          );
-          if (order != null && context.mounted) onChanged(ExerciseEditorState.sort(exercises, order));
-        },
-      ),
+    return TextButton.icon(
+      icon: const Icon(Icons.swap_vert),
+      label: const Text('Change order'),
+      onPressed: () async {
+        final order = await showReorderDialog(
+          context,
+          title: 'Change order',
+          labels: [for (final exercise in exercises) exercise.displayName],
+        );
+        if (order != null && context.mounted) onChanged(ExerciseEditorState.sort(exercises, order));
+      },
     );
   }
 
@@ -307,7 +305,27 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _changeOrderButton(ctx, exercises, (sorted) => setDialogState(() => exercises = sorted)),
+                  if (exercises.isNotEmpty)
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.bar_chart),
+                          label: const Text('Sets per muscle'),
+                          onPressed: () => showTemplateMuscles(
+                            ctx,
+                            WorkoutTemplate(
+                              id: '',
+                              name: nameCtrl.text,
+                              exerciseNames: [for (final exercise in exercises) exercise.nameController.text],
+                              exerciseTargets: [for (final exercise in exercises) exercise.target],
+                            ),
+                            _library,
+                          ),
+                        ),
+                        _changeOrderButton(ctx, exercises, (sorted) => setDialogState(() => exercises = sorted)),
+                      ],
+                    ),
                   Column(
                     children: [
                       for (var i = 0; i < exercises.length; i++)
@@ -448,7 +466,10 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                   decoration: const InputDecoration(labelText: 'Load template'),
                 ),
                 const SizedBox(height: 12),
-                _changeOrderButton(ctx, exercises, (sorted) => setDialogState(() => exercises.setAll(0, sorted))),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _changeOrderButton(ctx, exercises, (sorted) => setDialogState(() => exercises.setAll(0, sorted))),
+                ),
                 Column(
                   children: [
                     for (var i = 0; i < exercises.length; i++)

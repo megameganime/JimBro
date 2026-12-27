@@ -17,6 +17,7 @@ import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_chart.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/profile_form.dart';
 
 /// The user's body details and activity, and what can be estimated from them.
@@ -122,6 +123,7 @@ class _StatsPageState extends State<StatsPage> {
               for (final card in [
                 _buildDetails(analysis),
                 _buildActivity(plan),
+                const MuscleSetsCard(),
                 if (!analysis.isTooYoung) ...[
                   _buildBmi(analysis),
                   _buildComposition(analysis),
