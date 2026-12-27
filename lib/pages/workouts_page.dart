@@ -10,6 +10,7 @@ import 'package:jim_bro/logic/workout_score.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/pages/training_page.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
@@ -506,6 +507,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         await _afterChange();
       });
 
+  Future<void> _train(WorkoutInstance inst) async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // undoing would undo the new sets too
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrainingPage(inst)));
+    if (mounted) await _afterChange();
+  }
+
   /// Starts the same workout again today.
   Future<void> _repeatWorkout(WorkoutInstance inst) async {
     setState(() => _selectedDate = DateTime.now());
@@ -608,6 +615,14 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               ),
               const SizedBox(height: 6),
               Text('$loggedTotal of $previousTotal sets from last time', style: const TextStyle(fontSize: 12)),
+            ],
+            if (!inst.isFinished) ...[
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.play_arrow, size: 20),
+                label: Text(inst.exercises.any((exercise) => exercise.sets.isNotEmpty) ? 'Continue' : 'Start'),
+                onPressed: () => _train(inst),
+              ),
             ],
           ],
         ),

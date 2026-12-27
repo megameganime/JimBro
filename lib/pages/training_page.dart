@@ -1,0 +1,439 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:jim_bro/data/exercise_library.dart';
+import 'package:jim_bro/local_storage/storage_service.dart';
+import 'package:jim_bro/logic/formats.dart';
+import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/pages/exercise_library_page.dart';
+import 'package:jim_bro/services/reminders.dart';
+import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/exercise_editor.dart';
+import 'package:jim_bro/widgets/glass.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+/// Logs the sets of a workout one after the other while training. Everything is saved right away.
+class TrainingPage extends StatefulWidget {
+  /// With weights in the user's unit, as it comes from the storage.
+  final WorkoutInstance workout;
+
+  const TrainingPage(this.workout, {super.key});
+
+  @override
+  State<TrainingPage> createState() => _TrainingPageState();
+}
+
+class _TrainingPageState extends State<TrainingPage> {
+  List<ExerciseTraining>? _exercises;
+  final _keys = <ExerciseTraining, GlobalKey>{};
+  ExerciseLibrary _library = ExerciseLibrary();
+  WeightUnit _unit = WeightUnit.kg;
+
+  /// The set whose numbers can be changed.
+  SetPosition? _open;
+  bool _missesReps = false;
+  Future<void> _saved = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _keepScreenOn(true);
+  }
+
+  @override
+  void dispose() {
+    _keepScreenOn(false);
+    super.dispose();
+  }
+
+  static Future<void> _keepScreenOn(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (error) {
+      debugPrint('Screen not kept on: $error'); // some Linux desktops can't
+    }
+  }
+
+  Future<void> _load() async {
+    final workout = widget.workout;
+    final unit = await StorageService.getUnit();
+    final library = ExerciseLibrary(await StorageService.getCustomExercises());
+    final names = [for (final exercise in workout.exercises) exercise.name];
+    final lastTime = await StorageService.getLastTime(workout.templateId, names, before: workout.date);
+    if (!mounted) return;
+    final exercises = [
+      for (final exercise in workout.exercises)
+        ExerciseTraining(exercise, lastTime: findSets(exercise.id, exercise.name, lastTime)),
+    ];
+    setState(() {
+      _unit = unit;
+      _library = library;
+      _exercises = exercises;
+      _open = findNextSet(exercises);
+    });
+    // go on where the user left off
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showOpen());
+  }
+
+  void _showOpen() {
+    final open = _open, context = open == null ? null : _keys[_exercises![open.exercise]]?.currentContext;
+    if (context == null) return;
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
+
+  Future<void> _save({bool finished = false}) {
+    final workout = widget.workout.copyWith(
+      exercises: [for (final exercise in _exercises!) exercise.toExercise()],
+      finished: finished,
+    );
+    // one after the other, so an older state never replaces a newer one
+    final previous = _saved;
+    return _saved = () async {
+      try {
+        await previous;
+      } catch (_) {
+        // this saves everything again
+      }
+      await StorageService.saveWorkoutInstance(workout);
+    }();
+  }
+
+  void _log(int exercise, int set) {
+    final exercises = _exercises!, training = exercises[exercise];
+    if (!training.isComplete(set)) {
+      return setState(() {
+        _open = (exercise: exercise, set: set);
+        _missesReps = true;
+      });
+    }
+    setState(() {
+      training.log(set);
+      _missesReps = false;
+      _open = findNextSet(exercises, after: exercise);
+    });
+    _save();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showOpen());
+  }
+
+  void _takeBack(int exercise, int set) {
+    setState(() {
+      _exercises![exercise].takeBack(set);
+      _open = (exercise: exercise, set: _exercises![exercise].logged.length);
+    });
+    _save();
+  }
+
+  void _change(int exercise, int set, SetEntry entry) {
+    final training = _exercises![exercise];
+    setState(() {
+      training.change(set, entry);
+      if (training.isComplete(set)) _missesReps = false;
+    });
+    if (training.isLogged(set)) _save();
+  }
+
+  void _remove(int exercise, int set) {
+    final training = _exercises![exercise], wasLogged = training.isLogged(set);
+    setState(() {
+      training.remove(set);
+      _open = findNextSet(_exercises!, after: exercise);
+    });
+    if (wasLogged) _save();
+  }
+
+  void _addSet(int exercise) => setState(() {
+        final training = _exercises![exercise]..addSet();
+        _open = (exercise: exercise, set: training.sets.length - 1);
+      });
+
+  Future<void> _addExercise() async {
+    final picked = await pickExercise(context);
+    if (picked == null) return;
+    final lastTime = await StorageService.getEarlierExercises(names: [picked.name], before: widget.workout.date);
+    final library = ExerciseLibrary(await StorageService.getCustomExercises()); // it may be a new one
+    if (!mounted) return;
+    setState(() {
+      _library = library;
+      _exercises!.add(ExerciseTraining(
+        Exercise(id: picked.id, name: picked.name, sets: []),
+        lastTime: findSets(picked.id, picked.name, lastTime),
+      ));
+      _open = findNextSet(_exercises!, after: _exercises!.length - 1);
+    });
+    await _save();
+    _showOpen();
+  }
+
+  Future<void> _finish() async {
+    await _save(finished: true);
+    unawaited(Reminders.instance.update()); // workouts burn calories
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final exercises = _exercises;
+    return GlassScaffold(
+      appBar: glassAppBar(
+        context,
+        title: Padding(padding: const EdgeInsets.only(right: 16), child: Text(widget.workout.name ?? 'Workout')),
+      ),
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          padding: glassPagePadding(context, maxWidth: 620),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (exercises != null) ...[
+                for (final (index, exercise) in exercises.indexed)
+                  Padding(
+                    key: _keys.putIfAbsent(exercise, GlobalKey.new),
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: _buildExercise(index, exercise),
+                  ),
+                TextButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Exercise'),
+                  onPressed: _addExercise,
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.flag, size: 20),
+                  label: const Text('Finish workout'),
+                  onPressed: _finish,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExercise(int index, ExerciseTraining training) {
+    final exercise = training.exercise, sets = training.sets, info = _library.find(exercise.name);
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  exercise.name,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: context.palette.ink),
+                ),
+              ),
+              if (info != null)
+                IconButton(
+                  tooltip: 'About ${exercise.name}',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.info_outline, size: 20),
+                  onPressed: () => showExerciseInfo(context, info, _library),
+                ),
+            ],
+          ),
+          if (exercise.target case final target?) TargetText(target),
+          const SizedBox(height: 8),
+          if (sets.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GradientBar(
+                value: training.logged.length / sets.length,
+                height: 5,
+                semanticLabel: '${exercise.name} sets',
+              ),
+            ),
+          for (final (i, set) in sets.indexed) _buildSet(index, training, i, set),
+          TextButton.icon(
+            icon: const Icon(Icons.add, size: 20),
+            label: const Text('Add Set'),
+            onPressed: () => _addSet(index),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSet(int index, ExerciseTraining training, int i, SetEntry set) {
+    final p = context.palette;
+    final isLogged = training.isLogged(i), isOpen = _open == (exercise: index, set: i);
+    final name = 'set ${i + 1} of ${training.exercise.name}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _open = isOpen ? null : (exercise: index, set: i)),
+          child: Row(
+            children: [
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(22),
+                child: Text('${i + 1}', style: TextStyle(color: p.muted)),
+              ),
+              Expanded(
+                child: Text(
+                  training.isComplete(i) ? describeSet(set, _unit) : 'New set',
+                  style: TextStyle(
+                    color: isLogged ? p.ink : p.ink2,
+                    fontWeight: isLogged ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: isLogged ? 'Take back $name' : 'Log $name',
+                iconSize: 32,
+                isSelected: isLogged,
+                color: isOpen ? p.ink : p.muted,
+                icon: const Icon(Icons.check_circle_outline),
+                selectedIcon: Icon(Icons.check_circle, color: p.green),
+                onPressed: () => isLogged ? _takeBack(index, i) : _log(index, i),
+              ),
+            ],
+          ),
+        ),
+        if (isOpen)
+          _SetFields(
+            // new fields for another set, but not when only its numbers change
+            key: ValueKey((index, i, isLogged, training.sets.length)),
+            set: set,
+            unit: _unit,
+            error: _missesReps ? 'Enter the reps' : null,
+            onChanged: (changed) => _change(index, i, changed),
+            onRemove: () => _remove(index, i),
+          ),
+      ],
+    );
+  }
+}
+
+/// Changes the numbers of a set with buttons or by typing.
+class _SetFields extends StatefulWidget {
+  final SetEntry set;
+  final WeightUnit unit;
+  final String? error;
+  final ValueChanged<SetEntry> onChanged;
+  final VoidCallback onRemove;
+
+  const _SetFields({
+    super.key,
+    required this.set,
+    required this.unit,
+    required this.error,
+    required this.onChanged,
+    required this.onRemove,
+  });
+
+  @override
+  State<_SetFields> createState() => _SetFieldsState();
+}
+
+class _SetFieldsState extends State<_SetFields> {
+  late final _reps = TextEditingController(text: widget.set.reps == 0 ? '' : '${widget.set.reps}');
+  late final _weight = TextEditingController(text: Formats.decimal(widget.set.weightKg));
+  late final _seconds = TextEditingController(text: '${widget.set.durationSeconds ?? ''}');
+
+  @override
+  void dispose() {
+    for (final controller in [_reps, _weight, _seconds]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  int get _repsNow => int.tryParse(_reps.text) ?? 0;
+  double get _weightNow => widget.unit.tryParse(_weight.text) ?? 0;
+
+  void _changed() => widget.onChanged(SetEntry(
+        reps: _repsNow,
+        weightKg: _weightNow,
+        durationSeconds: int.tryParse(_seconds.text),
+      ));
+
+  void _setReps(int reps) {
+    _reps.text = '${reps < 0 ? 0 : reps}';
+    _changed();
+  }
+
+  void _setWeight(double weight) {
+    _weight.text = Formats.decimal(weight);
+    _changed();
+  }
+
+  Widget _field(TextEditingController controller, String label, {String? error, bool decimal = false}) => TextField(
+        controller: controller,
+        textAlign: TextAlign.center,
+        keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: error,
+          errorMaxLines: 2,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        ),
+        // so typing replaces the number
+        onTap: () => controller.selection = TextSelection(baseOffset: 0, extentOffset: controller.text.length),
+        onChanged: (_) => _changed(),
+      );
+
+  Widget _stepper(Widget field, {required String name, required VoidCallback less, required VoidCallback more}) => Row(
+        children: [
+          IconButton(
+            tooltip: 'Less $name',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.remove),
+            onPressed: less,
+          ),
+          Expanded(child: field),
+          IconButton(
+            tooltip: 'More $name',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add),
+            onPressed: more,
+          ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 6, 8, 10),
+      child: Column(
+        children: [
+          FieldPair(
+            _stepper(
+              _field(_reps, 'Reps', error: widget.error),
+              name: 'reps',
+              less: () => _setReps(_repsNow - 1),
+              more: () => _setReps(_repsNow + 1),
+            ),
+            _stepper(
+              _field(_weight, unit.label, decimal: true),
+              name: 'weight',
+              less: () => _setWeight(unit.previousStep(_weightNow)),
+              more: () => _setWeight(unit.nextStep(_weightNow)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const SizedBox(width: 40),
+              SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec')),
+              const Spacer(),
+              IconButton(tooltip: 'Remove set', icon: const Icon(Icons.delete_outline), onPressed: widget.onRemove),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

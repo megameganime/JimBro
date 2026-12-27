@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jim_bro/logic/formats.dart';
 
 /// Reads a number typed with a decimal point or comma. Returns null when [text] is not a
@@ -41,4 +43,7 @@ enum WeightUnit {
 
   /// The next multiple of [step] above [value], both in this unit.
   double nextStep(double value) => (((value + 0.05) / step).floor() + 1) * step;
+
+  /// The next multiple of [step] below [value], both in this unit, but never less than nothing.
+  double previousStep(double value) => max(0, (((value - 0.05) / step).ceil() - 1) * step);
 }
