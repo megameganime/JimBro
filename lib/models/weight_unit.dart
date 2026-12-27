@@ -38,6 +38,16 @@ enum WeightUnit {
   /// Formats the [grams] of something to eat, in grams or ounces.
   String formatFood(double grams) => this == kg ? '${grams.round()} g' : '${Formats.decimal(grams / 28.349523)} oz';
 
+  /// The unit for something to eat.
+  String get foodLabel => this == kg ? 'g' : 'oz';
+
+  double fromGrams(double grams) => this == kg ? grams : grams / 28.349523;
+
+  double toGrams(double value) => this == kg ? value : value * 28.349523;
+
+  /// Such as 2 or 1.5.
+  String formatCount(double count) => Formats.decimal(count, (count - count.round()).abs() < 0.05 ? 0 : 1);
+
   /// Reads a weight typed in this unit. Returns null when [text] is not a valid weight.
   double? tryParse(String text) => tryParseDecimal(text);
 

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, mergeSort;
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/backup.dart';
@@ -22,6 +22,7 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
@@ -159,16 +160,72 @@ class StorageService {
   static Future<BodyProfile?> getProfileForAi() async => await getAiFeatures() ? getProfile() : null;
 
   // ----- Calories -----
-  /// Saves the total for the day of [entry], replacing an earlier one. Zero removes the day.
+  /// Saves the calories of the day of [entry] that aren't logged as foods, replacing earlier ones.
+  /// Zero removes them.
   static Future<void> saveCalories(CalorieEntry entry) => entry.kcal > 0
       ? _db.into(_db.calories).insertOnConflictUpdate(CaloriesCompanion.insert(day: dayKey(entry.date), kcal: entry.kcal))
       : (_db.delete(_db.calories)..where((c) => c.day.equals(dayKey(entry.date)))).go();
 
-  /// All logged days, oldest first.
-  static Future<List<CalorieEntry>> getCalories() async {
-    final rows = await (_db.select(_db.calories)..orderBy([(c) => OrderingTerm.asc(c.day)])).get();
-    return [for (final row in rows) CalorieEntry(DateTime.parse(row.day), row.kcal)];
+  /// The calories of each logged day, oldest first.
+  static Future<List<CalorieEntry>> getCalories() async => _sumUp(await getFoods());
+
+  static List<CalorieEntry> _sumUp(List<FoodEntry> foods) {
+    final days = <DateTime, int>{};
+    for (final food in foods) {
+      days[food.day] = (days[food.day] ?? 0) + food.kcal;
+    }
+    return [for (final MapEntry(key: day, value: kcal) in days.entries) CalorieEntry(day, kcal)];
   }
+
+  /// Everything that was eaten, oldest first.
+  static Future<List<FoodEntry>> getFoods() async {
+    final rows = await (_db.select(_db.foodEntries)..orderBy([(f) => OrderingTerm.asc(f.id)])).get();
+    final foods = [
+      for (final row in await _db.select(_db.calories).get())
+        FoodEntry(day: DateTime.parse(row.day), kcal: row.kcal, isTotal: true),
+      for (final row in rows)
+        FoodEntry(
+          id: row.id,
+          day: DateTime.parse(row.day),
+          minutes: row.minutes,
+          meal: MealKind.values.asNameMap()[row.meal],
+          name: row.name,
+          grams: row.grams,
+          kcal: row.kcal,
+          protein: row.protein,
+        ),
+    ];
+    // keeps the order within a day
+    mergeSort(foods, compare: (a, b) => a.day.compareTo(b.day));
+    return foods;
+  }
+
+  /// Saves [entries], replacing the ones with the same id. Returns the ids.
+  static Future<List<int>> saveFoods(List<FoodEntry> entries) => _db.transaction(() async => [
+        for (final entry in entries)
+          (await _db.into(_db.foodEntries).insertReturning(
+                FoodEntriesCompanion.insert(
+                  id: Value.absentIfNull(entry.id),
+                  day: dayKey(entry.day),
+                  minutes: Value(entry.minutes),
+                  meal: Value(entry.meal?.name),
+                  name: Value(textOrNull(entry.name)),
+                  grams: Value(entry.grams),
+                  kcal: entry.kcal,
+                  protein: Value(entry.protein),
+                ),
+                mode: InsertMode.insertOrReplace,
+              ))
+              .id,
+      ]);
+
+  static Future<void> deleteFoods(List<int> ids) => (_db.delete(_db.foodEntries)..where((f) => f.id.isIn(ids))).go();
+
+  /// Grams of protein per day set by the user, or null for the recommended ones.
+  static Future<int?> getProteinGoal() async => (await _db.select(_db.settings).getSingle()).proteinGoal;
+
+  static Future<void> saveProteinGoal(int? grams) =>
+      _db.update(_db.settings).write(SettingsCompanion(proteinGoal: Value(grams)));
 
   // ----- Activity -----
   /// Saves what the user did, replacing the entry with the same id, or what another app measured.
@@ -469,12 +526,14 @@ class StorageService {
 
   /// What was eaten and burned, compared with the goal.
   static Future<CaloriePlan> getCaloriePlan() async {
-    final analysis = await getBodyAnalysis();
+    final analysis = await getBodyAnalysis(), foods = await getFoods();
     final plan = CaloriePlan(
       analysis: analysis,
       goal: await getCalorieGoal(),
       burnGoal: await getBurnGoal(),
-      entries: await getCalories(),
+      ownProteinGoal: await getProteinGoal(),
+      foods: foods,
+      entries: _sumUp(foods),
       activities: await _getActivities(analysis.burnRate),
       meals: await getMealTimes(),
       now: DateTime.now(),

@@ -7,6 +7,8 @@ import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/food_entry.dart';
+import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/plan_page.dart';
@@ -54,6 +56,11 @@ Future<void> _fillApp({required bool darkMode, required WeightUnit unit}) async 
     await StorageService.upsertDatedWeight(WeightEntry(daysAgo(days), 124.4 - days / 100 + days % 4));
   }
   await StorageService.saveWeightGoal(65);
+  await StorageService.saveFoods([
+    FoodEntry(day: daysAgo(1), meal: MealKind.breakfast, name: 'whole-wheat bread', grams: 96, kcal: 242, protein: 12),
+    FoodEntry(day: daysAgo(1), meal: MealKind.breakfast, name: 'My own very long name of a home-made spread', grams: 30, kcal: 142),
+    FoodEntry(day: daysAgo(1), meal: MealKind.dinner, kcal: 850),
+  ]);
   await StorageService.saveCalorieGoal(2350);
   await StorageService.saveReminders(const ReminderSettings(weighIn: 22 * 60 + 30, meals: true, burn: 22 * 60));
   await StorageService.saveProfile(BodyProfile(
@@ -211,13 +218,30 @@ class _Tour {
 
   Future<void> _home() async {
     await step('home');
-    await step('log-calories', () => press(find.byTooltip('Log calories')));
-    await step('log-calories-suggestions', () => press(field('Add (kcal)')));
+    await step('log-food', () => press(find.byTooltip('Log food')));
+    await step('log-calories-suggestions', () => press(field('Calories (kcal)')));
     await keyboard();
     await closeSuggestions();
     await step('calorie-day', () => press(find.byTooltip('Pick date')));
     await cancel();
     await cancel();
+    await press(find.byTooltip('Log food'));
+    await step('log-food-suggestions', () async {
+      await press(field('Food (optional)'));
+      await tester.enterText(field('Food (optional)'), 'whole');
+      await tester.pumpAndSettle();
+    });
+    await keyboard();
+    await step('log-food-picked', () => press(find.text('whole-wheat bread')));
+    await press(find.text('Save'));
+    await step('protein-goal', () => press(find.textContaining(' of 155 g')));
+    await cancel();
+    await step('food', () => press(find.byTooltip('Everything eaten')));
+    await step('food-yesterday', () => press(find.byTooltip('Day before')));
+    await scrollTo(find.byTooltip('Log breakfast again today'));
+    await step('food-again', () => press(find.byTooltip('Log breakfast again today')));
+    await press(find.text('Undo'));
+    await back();
     await step('calorie-goal', () => press(find.text('2350 kcal')));
     await keyboard();
     await cancel();

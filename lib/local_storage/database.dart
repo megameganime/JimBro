@@ -46,6 +46,8 @@ class Settings extends Table {
   // sets per muscle group and week to aim for, or null for the usual ones
   IntColumn get muscleSetsMin => integer().nullable()();
   IntColumn get muscleSetsMax => integer().nullable()();
+  // grams per day, or null for the recommended ones
+  IntColumn get proteinGoal => integer().nullable()();
   // whether logged weights and calories say how much to eat, instead of a formula
   BoolColumn get measuredNeeds => boolean().withDefault(const Constant(false))();
 
@@ -63,7 +65,23 @@ class Weights extends Table {
   Set<Column> get primaryKey => {day};
 }
 
-/// Calories eaten per day.
+/// Everything eaten, one row for each food. See also [Calories].
+@DataClassName('FoodEntryRow')
+class FoodEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get day => text()();
+  // after midnight, or null when it was logged on another day
+  IntColumn get minutes => integer().nullable()();
+  TextColumn get meal => text().nullable()();
+  // null when only the calories are known
+  TextColumn get name => text().nullable()();
+  RealColumn get grams => real().nullable()();
+  IntColumn get kcal => integer()();
+  RealColumn get protein => real().nullable()();
+}
+
+/// Calories of days that were logged as a single number, before there were [FoodEntries]. Both are
+/// added up.
 @DataClassName('CaloriesRow')
 class Calories extends Table {
   TextColumn get day => text()();
@@ -340,6 +358,7 @@ class WeeksOff extends Table {
   WorkoutSets,
   CustomExercises,
   Calories,
+  FoodEntries,
   Profiles,
   MealTimes,
   Activities,
@@ -447,6 +466,7 @@ class AppDatabase extends _$AppDatabase {
           if (from < 12) {
             await m.createTable(favoriteExercises);
             await m.createTable(trainingGoals);
+            await m.createTable(foodEntries);
             await m.createTable(weeksOff);
             await m.addColumn(settings, settings.equipment);
             await m.addColumn(settings, settings.platesKg);
@@ -454,6 +474,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.muscleSetsMin);
             await m.addColumn(settings, settings.muscleSetsMax);
             await m.addColumn(settings, settings.measuredNeeds);
+            await m.addColumn(settings, settings.proteinGoal);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);
               await m.addColumn(customExercises, customExercises.kind);

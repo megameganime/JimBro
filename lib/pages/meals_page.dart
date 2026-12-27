@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/data/dishes.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
-import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/food.dart';
+import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
@@ -40,21 +41,39 @@ class _MealsPageState extends State<MealsPage> {
     });
   }
 
-  Future<void> _saveEaten(int kcal) async {
-    await StorageService.saveCalories(CalorieEntry(DateTime.now(), kcal));
+  Future<void> _reload() async {
     await Reminders.instance.update();
     if (mounted) await _load();
   }
 
-  Future<void> _logDish(Dish dish, int eatenBefore) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await _saveEaten(eatenBefore + dish.kcal);
+  Future<void> _logDish(Dish dish, MealKind meal) async {
+    final messenger = ScaffoldMessenger.of(context), now = DateTime.now();
+    final foods = [
+      for (final portion in dish.portions)
+        FoodEntry(
+          day: now,
+          minutes: now.hour * 60 + now.minute,
+          meal: meal,
+          name: portion.food.name,
+          grams: portion.grams,
+          kcal: portion.kcal.round(),
+          protein: portion.protein,
+        ),
+    ];
+    final ids = await StorageService.saveFoods(foods);
+    await _reload();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('Logged ${dish.kcal} kcal'),
+        content: Text('Logged ${foods.fold(0, (sum, food) => sum + food.kcal)} kcal'),
         persist: false,
-        action: SnackBarAction(label: 'Undo', onPressed: () => _saveEaten(eatenBefore)),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            await StorageService.deleteFoods(ids);
+            await _reload();
+          },
+        ),
       ));
   }
 
@@ -174,7 +193,7 @@ class _MealsPageState extends State<MealsPage> {
                       children: [
                         Text(dish.name, style: TextStyle(fontWeight: FontWeight.bold, color: p.ink)),
                         const SizedBox(height: 2),
-                        Text('${dish.kcal} kcal', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: p.green)),
+                        Text('${dish.kcal} kcal • ${dish.protein.round()} g protein', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: p.green)),
                         const SizedBox(height: 2),
                         Text(dish.describe(_unit), style: TextStyle(fontSize: 13, color: p.ink2, height: 1.35)),
                       ],
@@ -184,7 +203,7 @@ class _MealsPageState extends State<MealsPage> {
                   IconButton(
                     icon: const Icon(Icons.add_circle_outline),
                     tooltip: 'Log ${dish.name}',
-                    onPressed: () => _logDish(dish, plan.eatenToday),
+                    onPressed: () => _logDish(dish, meal.kind),
                   ),
                 ],
               ),

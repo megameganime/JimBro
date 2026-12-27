@@ -54,8 +54,8 @@ void main() {
     await type(tester, field('Weight Goal (kg)'), '75');
     await save(tester);
 
-    await tap(tester, find.byTooltip('Log calories'));
-    await type(tester, field('Calories eaten (kcal)'), '1450');
+    await tap(tester, find.byTooltip('Log food'));
+    await type(tester, field('Calories (kcal)'), '1450');
     await save(tester);
 
     await tap(tester, find.byTooltip('Goal for eating'));

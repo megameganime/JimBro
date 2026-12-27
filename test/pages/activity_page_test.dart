@@ -233,8 +233,8 @@ void main() {
     await StorageService.saveReminders(const ReminderSettings(burn: 600));
     await startApp(tester, size: const Size(390, 1600));
     expect(find.text('Burn it off'), findsNothing);
-    await tap(tester, find.byTooltip('Log calories'));
-    await type(tester, field('Calories eaten (kcal)'), '2300');
+    await tap(tester, find.byTooltip('Log food'));
+    await type(tester, field('Calories (kcal)'), '2300');
     await tap(tester, find.text('Save'));
     expect(find.text('What to eat'), findsNothing);
     expect(notifications.planned.single.title, startsWith('300 kcal over'));

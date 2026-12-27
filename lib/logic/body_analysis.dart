@@ -235,6 +235,16 @@ class BodyAnalysis {
     return (kcal / 50).round() * 50;
   }();
 
+  /// Grams of protein per day that help to build muscle. More than 1.6 g per kilogram didn't help
+  /// further in a review of 49 studies with adults (Morton et al. 2018). Fat needs little protein,
+  /// so weight above the limit for obesity isn't counted.
+  late final int? recommendedProtein = () {
+    final weight = weightKg, height = _heightM, limits = _bmiLimits;
+    if (weight == null || isMinor) return null;
+    final counted = height == null || limits == null ? weight : min(weight, limits.obese * height * height);
+    return (counted * 1.6 / 5).round() * 5;
+  }();
+
   /// Muscle that can be built per month with regular training and enough food.
   late final Range? monthlyMuscleKg = () {
     final weight = weightKg, training = profile.training;

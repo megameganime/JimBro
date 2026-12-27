@@ -12,6 +12,7 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -168,6 +169,9 @@ void main() {
       await StorageService.saveActivity(ActivityEntry(day: DateTime(2026, 12, 9), activity: running, effort: running.usual, minutes: 30));
       await StorageService.saveActivity(ActivityEntry(
           day: DateTime(2026, 12, 9), activity: otherActivity, otherName: 'Golf', minutes: 90, kcal: 300, isMeasured: true));
+      await StorageService.saveFoods([FoodEntry(day: DateTime(2026, 12, 10), name: 'egg', kcal: 78)]);
+      expect((await StorageService.getCalories()).single.kcal, 2078, reason: 'on top of what was logged before');
+      expect(await StorageService.getProteinGoal(), isNull);
       expect(await StorageService.getHomeOrder(), HomeCard.values);
       expect(await StorageService.getBurnGoal(), isNull);
       await StorageService.saveBurnGoal((kcal: 2000, weekly: true));

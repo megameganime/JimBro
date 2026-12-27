@@ -68,22 +68,23 @@ void main() {
   testWidgets('calories are added up during the day and can be corrected', (tester) async {
     await startApp(tester);
     expect(find.text('Nothing logged yet'), findsOneWidget);
-    final log = find.byTooltip('Log calories');
+    final log = find.byTooltip('Log food');
 
     await tap(tester, log);
     await tap(tester, find.text('Save'));
     expect(find.text('Enter a valid number'), findsOneWidget);
-    await type(tester, field('Calories eaten (kcal)'), '600');
+    await type(tester, field('Calories (kcal)'), '600');
     await tap(tester, find.text('Save'));
     expect(find.text('600'), findsWidgets);
 
     await tap(tester, log);
-    await type(tester, field('Add (kcal)'), '850');
+    await type(tester, field('Calories (kcal)'), '850');
     await tap(tester, find.text('Save'));
     expect((await StorageService.getCalories()).single.kcal, 1450);
 
-    await tap(tester, log);
-    await type(tester, field('Eaten so far (kcal)'), '1400');
+    await tap(tester, find.text('1450').first);
+    await tap(tester, find.text('850 kcal'));
+    await type(tester, field('Calories (kcal)'), '800');
     await tap(tester, find.text('Save'));
     expect((await StorageService.getCalories()).single.kcal, 1400);
   });
@@ -210,14 +211,13 @@ void main() {
       expect(await StorageService.getUnit(), WeightUnit.lb);
     });
 
-    testWidgets('a tap on a number logs it, and one on the bar changes the goal', (tester) async {
+    testWidgets('a tap on a number logs or lists it, and one on the bar changes the goal', (tester) async {
       await logWeight();
       await StorageService.saveCalories(CalorieEntry(DateTime.now(), 1234));
       await StorageService.saveCalorieGoal(2000);
       await StorageService.saveBurnGoal((kcal: 500, weekly: false));
       await startApp(tester);
       for (final (shown, dialog) in [
-        ('1234', 'Add (kcal)'),
         ('766 kcal left', 'Per day (kcal)'),
         ('500 kcal left', 'Per day (kcal)'),
         ('80.0', 'Current Weight (kg)'),
@@ -227,6 +227,10 @@ void main() {
         expect(field(dialog), findsOneWidget, reason: shown);
         await tap(tester, find.text('Cancel'));
       }
+      await tap(tester, find.text('1234').first);
+      expect(find.text('Without a meal'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tap(tester, find.text('0').first);
       expect(find.text('Log activity'), findsOneWidget);
     });

@@ -13,6 +13,7 @@ import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -31,6 +32,7 @@ Future<void> _fill() async {
   await StorageService.setFavorite('lib-pull-up', true);
   await StorageService.upsertDatedWeight(WeightEntry(daysAgo(2), 80));
   await StorageService.saveCalories(CalorieEntry(daysAgo(2), 2100));
+  await StorageService.saveFoods([FoodEntry(day: daysAgo(2), meal: MealKind.lunch, name: 'egg', grams: 50, kcal: 78, protein: 6.3)]);
   await StorageService.saveProfile(BodyProfile(birthDate: DateTime(1998, 5, 4), gender: Gender.female, heightCm: 170));
   await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);
   await StorageService.saveCustomExercise(const ExerciseInfo(id: 'own', name: 'Farmer walk', muscle: 'Back', isCustom: true));

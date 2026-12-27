@@ -4,6 +4,7 @@ import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/calorie_needs.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
+import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 
 /// When too much was eaten.
@@ -32,7 +33,13 @@ class CaloriePlan {
   /// Not set by default, and separate from [goal].
   final BurnGoal? burnGoal;
 
-  /// All logged days, oldest first.
+  /// Grams of protein per day set by the user.
+  final int? ownProteinGoal;
+
+  /// Everything that was eaten, oldest first.
+  final List<FoodEntry> foods;
+
+  /// The sum of each logged day, oldest first.
   final List<CalorieEntry> entries;
 
   /// Everything that burned calories, logged workouts included.
@@ -46,6 +53,8 @@ class CaloriePlan {
     required this.analysis,
     this.goal,
     this.burnGoal,
+    this.ownProteinGoal,
+    this.foods = const [],
     this.entries = const [],
     this.activities = const [],
     this.meals = MealTime.recommended,
@@ -59,6 +68,8 @@ class CaloriePlan {
         analysis: analysis ?? this.analysis,
         goal: goal,
         burnGoal: burnGoal,
+        ownProteinGoal: ownProteinGoal,
+        foods: foods,
         entries: entries,
         activities: activities,
         meals: meals,
@@ -87,6 +98,19 @@ class CaloriePlan {
   late final int? left = budget == null ? null : budget! - eatenToday;
 
   int eatenOn(DateTime day) => entries.where((entry) => _isSameDay(entry.date, day)).firstOrNull?.kcal ?? 0;
+
+  /// Grams of protein in what was eaten on [day], as far as it's known.
+  int proteinOn(DateTime day) =>
+      foods.where((food) => _isSameDay(food.day, day)).fold(0.0, (sum, food) => sum + (food.protein ?? 0)).round();
+
+  /// Nothing is recommended to people under 18, and a goal isn't shown to them either.
+  late final int? proteinGoal = analysis.isMinor ? null : ownProteinGoal ?? analysis.recommendedProtein;
+
+  /// Whether the user logs foods, so that their protein says something.
+  late final bool knowsProtein = () {
+    final since = DateTime(now.year, now.month, now.day - 14);
+    return foods.any((food) => food.protein != null && !food.day.isBefore(since));
+  }();
 
   int burnedOn(DateTime day) => _activitiesOn(day).fold(0, (sum, activity) => sum + activity.countedKcal);
 
@@ -165,12 +189,15 @@ class CaloriePlan {
     if (budget == null || left == null || left < _margin) return const <({MealTime meal, int kcal})>[];
     final minutes = now.hour * 60 + now.minute;
     var ahead = <MealTime>[];
+    // two snacks a day can't be told apart
+    final logged = {for (final food in foods) if (_isSameDay(food.day, now)) ?food.meal}
+      ..removeWhere((kind) => meals.where((meal) => meal.kind == kind).length != 1);
     var plannedBefore = 0;
     for (final meal in meals) {
       final planned = plannedFor(meal)!;
-      // there is no list of what was eaten, so a meal counts as eaten when its time is near and
-      // most of its calories were logged
-      final isEaten = meal.minutes <= minutes + 60 && eatenToday >= plannedBefore + planned / 2;
+      // the calories may have been logged without a meal, so it also counts as eaten when its time
+      // is near and most of its calories were logged
+      final isEaten = logged.contains(meal.kind) || meal.minutes <= minutes + 60 && eatenToday >= plannedBefore + planned / 2;
       if (!isEaten && meal.minutes > minutes - 60) ahead.add(meal);
       plannedBefore += planned;
     }

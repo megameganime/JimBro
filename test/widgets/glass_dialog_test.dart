@@ -35,12 +35,12 @@ void main() {
       await StorageService.saveCalories(CalorieEntry(daysAgo(index + 1), kcal));
     }
     await startApp(tester, size: const Size(568, 320));
-    await tap(tester, find.byTooltip('Log calories'));
-    await tap(tester, field('Calories eaten (kcal)'));
+    await tap(tester, find.byTooltip('Log food'));
+    await tap(tester, field('Calories (kcal)'));
     tester.view.viewInsets = const FakeViewPadding(bottom: 160);
     await tester.pumpAndSettle();
-    expect(field('Calories eaten (kcal)').hitTestable(), findsOneWidget);
-    expect(tester.getRect(field('Calories eaten (kcal)')).bottom, lessThanOrEqualTo(160));
+    expect(field('Calories (kcal)').hitTestable(), findsOneWidget);
+    expect(tester.getRect(field('Calories (kcal)')).bottom, lessThanOrEqualTo(160));
     final suggestions = find.ancestor(of: find.text('2100').last, matching: find.byType(ListView));
     expect(tester.getRect(suggestions).bottom, lessThanOrEqualTo(160));
   });

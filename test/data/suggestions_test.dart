@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/dishes.dart';
+import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 
@@ -36,10 +37,11 @@ void main() {
   });
 
   test('amounts are whole pieces or 5 g, in the unit of the user', () {
-    const eggs = Food('egg', 155, piece: (one: 'egg', many: 'eggs', grams: 50));
-    const rice = Food('cooked rice', 130);
+    const eggs = Food('egg', 155, 12.6, piece: (one: 'egg', many: 'eggs', grams: 50));
+    const rice = Food('cooked rice', 130, 2.7);
     const dish = Dish('Egg fried rice', [Portion(eggs, 100), Portion(rice, 200)]);
     expect(dish.kcal, 415);
+    expect(dish.protein, closeTo(18, 0.01));
     expect(dish.describe(WeightUnit.kg), '2 eggs, 200 g cooked rice');
     expect(dish.scaled(0.5).describe(WeightUnit.kg), '1 egg, 100 g cooked rice');
     expect(dish.scaled(0.1).describe(WeightUnit.lb), '1 egg, 0.7 oz cooked rice');

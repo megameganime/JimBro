@@ -264,6 +264,17 @@ class $SettingsTable extends Settings
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _proteinGoalMeta = const VerificationMeta(
+    'proteinGoal',
+  );
+  @override
+  late final GeneratedColumn<int> proteinGoal = GeneratedColumn<int>(
+    'protein_goal',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _measuredNeedsMeta = const VerificationMeta(
     'measuredNeeds',
   );
@@ -302,6 +313,7 @@ class $SettingsTable extends Settings
     platesLb,
     muscleSetsMin,
     muscleSetsMax,
+    proteinGoal,
     measuredNeeds,
   ];
   @override
@@ -472,6 +484,15 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('protein_goal')) {
+      context.handle(
+        _proteinGoalMeta,
+        proteinGoal.isAcceptableOrUnknown(
+          data['protein_goal']!,
+          _proteinGoalMeta,
+        ),
+      );
+    }
     if (data.containsKey('measured_needs')) {
       context.handle(
         _measuredNeedsMeta,
@@ -574,6 +595,10 @@ class $SettingsTable extends Settings
         DriftSqlType.int,
         data['${effectivePrefix}muscle_sets_max'],
       ),
+      proteinGoal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}protein_goal'],
+      ),
       measuredNeeds: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}measured_needs'],
@@ -609,6 +634,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final String? platesLb;
   final int? muscleSetsMin;
   final int? muscleSetsMax;
+  final int? proteinGoal;
   final bool measuredNeeds;
   const SettingsRow({
     required this.id,
@@ -632,6 +658,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.platesLb,
     this.muscleSetsMin,
     this.muscleSetsMax,
+    this.proteinGoal,
     required this.measuredNeeds,
   });
   @override
@@ -683,6 +710,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     }
     if (!nullToAbsent || muscleSetsMax != null) {
       map['muscle_sets_max'] = Variable<int>(muscleSetsMax);
+    }
+    if (!nullToAbsent || proteinGoal != null) {
+      map['protein_goal'] = Variable<int>(proteinGoal);
     }
     map['measured_needs'] = Variable<bool>(measuredNeeds);
     return map;
@@ -737,6 +767,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       muscleSetsMax: muscleSetsMax == null && nullToAbsent
           ? const Value.absent()
           : Value(muscleSetsMax),
+      proteinGoal: proteinGoal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proteinGoal),
       measuredNeeds: Value(measuredNeeds),
     );
   }
@@ -772,6 +805,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       platesLb: serializer.fromJson<String?>(json['platesLb']),
       muscleSetsMin: serializer.fromJson<int?>(json['muscleSetsMin']),
       muscleSetsMax: serializer.fromJson<int?>(json['muscleSetsMax']),
+      proteinGoal: serializer.fromJson<int?>(json['proteinGoal']),
       measuredNeeds: serializer.fromJson<bool>(json['measuredNeeds']),
     );
   }
@@ -802,6 +836,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'platesLb': serializer.toJson<String?>(platesLb),
       'muscleSetsMin': serializer.toJson<int?>(muscleSetsMin),
       'muscleSetsMax': serializer.toJson<int?>(muscleSetsMax),
+      'proteinGoal': serializer.toJson<int?>(proteinGoal),
       'measuredNeeds': serializer.toJson<bool>(measuredNeeds),
     };
   }
@@ -828,6 +863,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<String?> platesLb = const Value.absent(),
     Value<int?> muscleSetsMin = const Value.absent(),
     Value<int?> muscleSetsMax = const Value.absent(),
+    Value<int?> proteinGoal = const Value.absent(),
     bool? measuredNeeds,
   }) => SettingsRow(
     id: id ?? this.id,
@@ -863,6 +899,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     muscleSetsMax: muscleSetsMax.present
         ? muscleSetsMax.value
         : this.muscleSetsMax,
+    proteinGoal: proteinGoal.present ? proteinGoal.value : this.proteinGoal,
     measuredNeeds: measuredNeeds ?? this.measuredNeeds,
   );
   SettingsRow copyWithCompanion(SettingsCompanion data) {
@@ -914,6 +951,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       muscleSetsMax: data.muscleSetsMax.present
           ? data.muscleSetsMax.value
           : this.muscleSetsMax,
+      proteinGoal: data.proteinGoal.present
+          ? data.proteinGoal.value
+          : this.proteinGoal,
       measuredNeeds: data.measuredNeeds.present
           ? data.measuredNeeds.value
           : this.measuredNeeds,
@@ -944,6 +984,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('platesLb: $platesLb, ')
           ..write('muscleSetsMin: $muscleSetsMin, ')
           ..write('muscleSetsMax: $muscleSetsMax, ')
+          ..write('proteinGoal: $proteinGoal, ')
           ..write('measuredNeeds: $measuredNeeds')
           ..write(')'))
         .toString();
@@ -972,6 +1013,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     platesLb,
     muscleSetsMin,
     muscleSetsMax,
+    proteinGoal,
     measuredNeeds,
   ]);
   @override
@@ -999,6 +1041,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.platesLb == this.platesLb &&
           other.muscleSetsMin == this.muscleSetsMin &&
           other.muscleSetsMax == this.muscleSetsMax &&
+          other.proteinGoal == this.proteinGoal &&
           other.measuredNeeds == this.measuredNeeds);
 }
 
@@ -1024,6 +1067,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<String?> platesLb;
   final Value<int?> muscleSetsMin;
   final Value<int?> muscleSetsMax;
+  final Value<int?> proteinGoal;
   final Value<bool> measuredNeeds;
   const SettingsCompanion({
     this.id = const Value.absent(),
@@ -1047,6 +1091,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.platesLb = const Value.absent(),
     this.muscleSetsMin = const Value.absent(),
     this.muscleSetsMax = const Value.absent(),
+    this.proteinGoal = const Value.absent(),
     this.measuredNeeds = const Value.absent(),
   });
   SettingsCompanion.insert({
@@ -1071,6 +1116,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     this.platesLb = const Value.absent(),
     this.muscleSetsMin = const Value.absent(),
     this.muscleSetsMax = const Value.absent(),
+    this.proteinGoal = const Value.absent(),
     this.measuredNeeds = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
@@ -1095,6 +1141,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Expression<String>? platesLb,
     Expression<int>? muscleSetsMin,
     Expression<int>? muscleSetsMax,
+    Expression<int>? proteinGoal,
     Expression<bool>? measuredNeeds,
   }) {
     return RawValuesInsertable({
@@ -1121,6 +1168,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       if (platesLb != null) 'plates_lb': platesLb,
       if (muscleSetsMin != null) 'muscle_sets_min': muscleSetsMin,
       if (muscleSetsMax != null) 'muscle_sets_max': muscleSetsMax,
+      if (proteinGoal != null) 'protein_goal': proteinGoal,
       if (measuredNeeds != null) 'measured_needs': measuredNeeds,
     });
   }
@@ -1147,6 +1195,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<String?>? platesLb,
     Value<int?>? muscleSetsMin,
     Value<int?>? muscleSetsMax,
+    Value<int?>? proteinGoal,
     Value<bool>? measuredNeeds,
   }) {
     return SettingsCompanion(
@@ -1172,6 +1221,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
       platesLb: platesLb ?? this.platesLb,
       muscleSetsMin: muscleSetsMin ?? this.muscleSetsMin,
       muscleSetsMax: muscleSetsMax ?? this.muscleSetsMax,
+      proteinGoal: proteinGoal ?? this.proteinGoal,
       measuredNeeds: measuredNeeds ?? this.measuredNeeds,
     );
   }
@@ -1244,6 +1294,9 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (muscleSetsMax.present) {
       map['muscle_sets_max'] = Variable<int>(muscleSetsMax.value);
     }
+    if (proteinGoal.present) {
+      map['protein_goal'] = Variable<int>(proteinGoal.value);
+    }
     if (measuredNeeds.present) {
       map['measured_needs'] = Variable<bool>(measuredNeeds.value);
     }
@@ -1274,6 +1327,7 @@ class SettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('platesLb: $platesLb, ')
           ..write('muscleSetsMin: $muscleSetsMin, ')
           ..write('muscleSetsMax: $muscleSetsMax, ')
+          ..write('proteinGoal: $proteinGoal, ')
           ..write('measuredNeeds: $measuredNeeds')
           ..write(')'))
         .toString();
@@ -4506,6 +4560,491 @@ class CaloriesCompanion extends UpdateCompanion<CaloriesRow> {
           ..write('day: $day, ')
           ..write('kcal: $kcal, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FoodEntriesTable extends FoodEntries
+    with TableInfo<$FoodEntriesTable, FoodEntryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FoodEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mealMeta = const VerificationMeta('meal');
+  @override
+  late final GeneratedColumn<String> meal = GeneratedColumn<String>(
+    'meal',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gramsMeta = const VerificationMeta('grams');
+  @override
+  late final GeneratedColumn<double> grams = GeneratedColumn<double>(
+    'grams',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _kcalMeta = const VerificationMeta('kcal');
+  @override
+  late final GeneratedColumn<int> kcal = GeneratedColumn<int>(
+    'kcal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proteinMeta = const VerificationMeta(
+    'protein',
+  );
+  @override
+  late final GeneratedColumn<double> protein = GeneratedColumn<double>(
+    'protein',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    day,
+    minutes,
+    meal,
+    name,
+    grams,
+    kcal,
+    protein,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'food_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FoodEntryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    }
+    if (data.containsKey('meal')) {
+      context.handle(
+        _mealMeta,
+        meal.isAcceptableOrUnknown(data['meal']!, _mealMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('grams')) {
+      context.handle(
+        _gramsMeta,
+        grams.isAcceptableOrUnknown(data['grams']!, _gramsMeta),
+      );
+    }
+    if (data.containsKey('kcal')) {
+      context.handle(
+        _kcalMeta,
+        kcal.isAcceptableOrUnknown(data['kcal']!, _kcalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kcalMeta);
+    }
+    if (data.containsKey('protein')) {
+      context.handle(
+        _proteinMeta,
+        protein.isAcceptableOrUnknown(data['protein']!, _proteinMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FoodEntryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FoodEntryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      ),
+      meal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meal'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      grams: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}grams'],
+      ),
+      kcal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}kcal'],
+      )!,
+      protein: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}protein'],
+      ),
+    );
+  }
+
+  @override
+  $FoodEntriesTable createAlias(String alias) {
+    return $FoodEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
+  final int id;
+  final String day;
+  final int? minutes;
+  final String? meal;
+  final String? name;
+  final double? grams;
+  final int kcal;
+  final double? protein;
+  const FoodEntryRow({
+    required this.id,
+    required this.day,
+    this.minutes,
+    this.meal,
+    this.name,
+    this.grams,
+    required this.kcal,
+    this.protein,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['day'] = Variable<String>(day);
+    if (!nullToAbsent || minutes != null) {
+      map['minutes'] = Variable<int>(minutes);
+    }
+    if (!nullToAbsent || meal != null) {
+      map['meal'] = Variable<String>(meal);
+    }
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || grams != null) {
+      map['grams'] = Variable<double>(grams);
+    }
+    map['kcal'] = Variable<int>(kcal);
+    if (!nullToAbsent || protein != null) {
+      map['protein'] = Variable<double>(protein);
+    }
+    return map;
+  }
+
+  FoodEntriesCompanion toCompanion(bool nullToAbsent) {
+    return FoodEntriesCompanion(
+      id: Value(id),
+      day: Value(day),
+      minutes: minutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minutes),
+      meal: meal == null && nullToAbsent ? const Value.absent() : Value(meal),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      grams: grams == null && nullToAbsent
+          ? const Value.absent()
+          : Value(grams),
+      kcal: Value(kcal),
+      protein: protein == null && nullToAbsent
+          ? const Value.absent()
+          : Value(protein),
+    );
+  }
+
+  factory FoodEntryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FoodEntryRow(
+      id: serializer.fromJson<int>(json['id']),
+      day: serializer.fromJson<String>(json['day']),
+      minutes: serializer.fromJson<int?>(json['minutes']),
+      meal: serializer.fromJson<String?>(json['meal']),
+      name: serializer.fromJson<String?>(json['name']),
+      grams: serializer.fromJson<double?>(json['grams']),
+      kcal: serializer.fromJson<int>(json['kcal']),
+      protein: serializer.fromJson<double?>(json['protein']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'day': serializer.toJson<String>(day),
+      'minutes': serializer.toJson<int?>(minutes),
+      'meal': serializer.toJson<String?>(meal),
+      'name': serializer.toJson<String?>(name),
+      'grams': serializer.toJson<double?>(grams),
+      'kcal': serializer.toJson<int>(kcal),
+      'protein': serializer.toJson<double?>(protein),
+    };
+  }
+
+  FoodEntryRow copyWith({
+    int? id,
+    String? day,
+    Value<int?> minutes = const Value.absent(),
+    Value<String?> meal = const Value.absent(),
+    Value<String?> name = const Value.absent(),
+    Value<double?> grams = const Value.absent(),
+    int? kcal,
+    Value<double?> protein = const Value.absent(),
+  }) => FoodEntryRow(
+    id: id ?? this.id,
+    day: day ?? this.day,
+    minutes: minutes.present ? minutes.value : this.minutes,
+    meal: meal.present ? meal.value : this.meal,
+    name: name.present ? name.value : this.name,
+    grams: grams.present ? grams.value : this.grams,
+    kcal: kcal ?? this.kcal,
+    protein: protein.present ? protein.value : this.protein,
+  );
+  FoodEntryRow copyWithCompanion(FoodEntriesCompanion data) {
+    return FoodEntryRow(
+      id: data.id.present ? data.id.value : this.id,
+      day: data.day.present ? data.day.value : this.day,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+      meal: data.meal.present ? data.meal.value : this.meal,
+      name: data.name.present ? data.name.value : this.name,
+      grams: data.grams.present ? data.grams.value : this.grams,
+      kcal: data.kcal.present ? data.kcal.value : this.kcal,
+      protein: data.protein.present ? data.protein.value : this.protein,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FoodEntryRow(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('minutes: $minutes, ')
+          ..write('meal: $meal, ')
+          ..write('name: $name, ')
+          ..write('grams: $grams, ')
+          ..write('kcal: $kcal, ')
+          ..write('protein: $protein')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, day, minutes, meal, name, grams, kcal, protein);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FoodEntryRow &&
+          other.id == this.id &&
+          other.day == this.day &&
+          other.minutes == this.minutes &&
+          other.meal == this.meal &&
+          other.name == this.name &&
+          other.grams == this.grams &&
+          other.kcal == this.kcal &&
+          other.protein == this.protein);
+}
+
+class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
+  final Value<int> id;
+  final Value<String> day;
+  final Value<int?> minutes;
+  final Value<String?> meal;
+  final Value<String?> name;
+  final Value<double?> grams;
+  final Value<int> kcal;
+  final Value<double?> protein;
+  const FoodEntriesCompanion({
+    this.id = const Value.absent(),
+    this.day = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.meal = const Value.absent(),
+    this.name = const Value.absent(),
+    this.grams = const Value.absent(),
+    this.kcal = const Value.absent(),
+    this.protein = const Value.absent(),
+  });
+  FoodEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String day,
+    this.minutes = const Value.absent(),
+    this.meal = const Value.absent(),
+    this.name = const Value.absent(),
+    this.grams = const Value.absent(),
+    required int kcal,
+    this.protein = const Value.absent(),
+  }) : day = Value(day),
+       kcal = Value(kcal);
+  static Insertable<FoodEntryRow> custom({
+    Expression<int>? id,
+    Expression<String>? day,
+    Expression<int>? minutes,
+    Expression<String>? meal,
+    Expression<String>? name,
+    Expression<double>? grams,
+    Expression<int>? kcal,
+    Expression<double>? protein,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (day != null) 'day': day,
+      if (minutes != null) 'minutes': minutes,
+      if (meal != null) 'meal': meal,
+      if (name != null) 'name': name,
+      if (grams != null) 'grams': grams,
+      if (kcal != null) 'kcal': kcal,
+      if (protein != null) 'protein': protein,
+    });
+  }
+
+  FoodEntriesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? day,
+    Value<int?>? minutes,
+    Value<String?>? meal,
+    Value<String?>? name,
+    Value<double?>? grams,
+    Value<int>? kcal,
+    Value<double?>? protein,
+  }) {
+    return FoodEntriesCompanion(
+      id: id ?? this.id,
+      day: day ?? this.day,
+      minutes: minutes ?? this.minutes,
+      meal: meal ?? this.meal,
+      name: name ?? this.name,
+      grams: grams ?? this.grams,
+      kcal: kcal ?? this.kcal,
+      protein: protein ?? this.protein,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    if (meal.present) {
+      map['meal'] = Variable<String>(meal.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (grams.present) {
+      map['grams'] = Variable<double>(grams.value);
+    }
+    if (kcal.present) {
+      map['kcal'] = Variable<int>(kcal.value);
+    }
+    if (protein.present) {
+      map['protein'] = Variable<double>(protein.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FoodEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('minutes: $minutes, ')
+          ..write('meal: $meal, ')
+          ..write('name: $name, ')
+          ..write('grams: $grams, ')
+          ..write('kcal: $kcal, ')
+          ..write('protein: $protein')
           ..write(')'))
         .toString();
   }
@@ -8705,6 +9244,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $CaloriesTable calories = $CaloriesTable(this);
+  late final $FoodEntriesTable foodEntries = $FoodEntriesTable(this);
   late final $ProfilesTable profiles = $ProfilesTable(this);
   late final $MealTimesTable mealTimes = $MealTimesTable(this);
   late final $ActivitiesTable activities = $ActivitiesTable(this);
@@ -8750,6 +9290,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutSets,
     customExercises,
     calories,
+    foodEntries,
     profiles,
     mealTimes,
     activities,
@@ -8822,6 +9363,7 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<String?> platesLb,
       Value<int?> muscleSetsMin,
       Value<int?> muscleSetsMax,
+      Value<int?> proteinGoal,
       Value<bool> measuredNeeds,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
@@ -8847,6 +9389,7 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<String?> platesLb,
       Value<int?> muscleSetsMin,
       Value<int?> muscleSetsMax,
+      Value<int?> proteinGoal,
       Value<bool> measuredNeeds,
     });
 
@@ -8961,6 +9504,11 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<int> get muscleSetsMax => $composableBuilder(
     column: $table.muscleSetsMax,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get proteinGoal => $composableBuilder(
+    column: $table.proteinGoal,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9084,6 +9632,11 @@ class $$SettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get proteinGoal => $composableBuilder(
+    column: $table.proteinGoal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get measuredNeeds => $composableBuilder(
     column: $table.measuredNeeds,
     builder: (column) => ColumnOrderings(column),
@@ -9188,6 +9741,11 @@ class $$SettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get proteinGoal => $composableBuilder(
+    column: $table.proteinGoal,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get measuredNeeds => $composableBuilder(
     column: $table.measuredNeeds,
     builder: (column) => column,
@@ -9246,6 +9804,7 @@ class $$SettingsTableTableManager
                 Value<String?> platesLb = const Value.absent(),
                 Value<int?> muscleSetsMin = const Value.absent(),
                 Value<int?> muscleSetsMax = const Value.absent(),
+                Value<int?> proteinGoal = const Value.absent(),
                 Value<bool> measuredNeeds = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
@@ -9269,6 +9828,7 @@ class $$SettingsTableTableManager
                 platesLb: platesLb,
                 muscleSetsMin: muscleSetsMin,
                 muscleSetsMax: muscleSetsMax,
+                proteinGoal: proteinGoal,
                 measuredNeeds: measuredNeeds,
               ),
           createCompanionCallback:
@@ -9294,6 +9854,7 @@ class $$SettingsTableTableManager
                 Value<String?> platesLb = const Value.absent(),
                 Value<int?> muscleSetsMin = const Value.absent(),
                 Value<int?> muscleSetsMax = const Value.absent(),
+                Value<int?> proteinGoal = const Value.absent(),
                 Value<bool> measuredNeeds = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
@@ -9317,6 +9878,7 @@ class $$SettingsTableTableManager
                 platesLb: platesLb,
                 muscleSetsMin: muscleSetsMin,
                 muscleSetsMax: muscleSetsMax,
+                proteinGoal: proteinGoal,
                 measuredNeeds: measuredNeeds,
               ),
           withReferenceMapper: (p0) => p0
@@ -11871,6 +12433,266 @@ typedef $$CaloriesTableProcessedTableManager =
       $$CaloriesTableUpdateCompanionBuilder,
       (CaloriesRow, BaseReferences<_$AppDatabase, $CaloriesTable, CaloriesRow>),
       CaloriesRow,
+      PrefetchHooks Function()
+    >;
+typedef $$FoodEntriesTableCreateCompanionBuilder =
+    FoodEntriesCompanion Function({
+      Value<int> id,
+      required String day,
+      Value<int?> minutes,
+      Value<String?> meal,
+      Value<String?> name,
+      Value<double?> grams,
+      required int kcal,
+      Value<double?> protein,
+    });
+typedef $$FoodEntriesTableUpdateCompanionBuilder =
+    FoodEntriesCompanion Function({
+      Value<int> id,
+      Value<String> day,
+      Value<int?> minutes,
+      Value<String?> meal,
+      Value<String?> name,
+      Value<double?> grams,
+      Value<int> kcal,
+      Value<double?> protein,
+    });
+
+class $$FoodEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $FoodEntriesTable> {
+  $$FoodEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get meal => $composableBuilder(
+    column: $table.meal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get grams => $composableBuilder(
+    column: $table.grams,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get kcal => $composableBuilder(
+    column: $table.kcal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get protein => $composableBuilder(
+    column: $table.protein,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FoodEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FoodEntriesTable> {
+  $$FoodEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get meal => $composableBuilder(
+    column: $table.meal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get grams => $composableBuilder(
+    column: $table.grams,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get kcal => $composableBuilder(
+    column: $table.kcal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get protein => $composableBuilder(
+    column: $table.protein,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FoodEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FoodEntriesTable> {
+  $$FoodEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+
+  GeneratedColumn<String> get meal =>
+      $composableBuilder(column: $table.meal, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get grams =>
+      $composableBuilder(column: $table.grams, builder: (column) => column);
+
+  GeneratedColumn<int> get kcal =>
+      $composableBuilder(column: $table.kcal, builder: (column) => column);
+
+  GeneratedColumn<double> get protein =>
+      $composableBuilder(column: $table.protein, builder: (column) => column);
+}
+
+class $$FoodEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FoodEntriesTable,
+          FoodEntryRow,
+          $$FoodEntriesTableFilterComposer,
+          $$FoodEntriesTableOrderingComposer,
+          $$FoodEntriesTableAnnotationComposer,
+          $$FoodEntriesTableCreateCompanionBuilder,
+          $$FoodEntriesTableUpdateCompanionBuilder,
+          (
+            FoodEntryRow,
+            BaseReferences<_$AppDatabase, $FoodEntriesTable, FoodEntryRow>,
+          ),
+          FoodEntryRow,
+          PrefetchHooks Function()
+        > {
+  $$FoodEntriesTableTableManager(_$AppDatabase db, $FoodEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FoodEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FoodEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FoodEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<int?> minutes = const Value.absent(),
+                Value<String?> meal = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<double?> grams = const Value.absent(),
+                Value<int> kcal = const Value.absent(),
+                Value<double?> protein = const Value.absent(),
+              }) => FoodEntriesCompanion(
+                id: id,
+                day: day,
+                minutes: minutes,
+                meal: meal,
+                name: name,
+                grams: grams,
+                kcal: kcal,
+                protein: protein,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String day,
+                Value<int?> minutes = const Value.absent(),
+                Value<String?> meal = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<double?> grams = const Value.absent(),
+                required int kcal,
+                Value<double?> protein = const Value.absent(),
+              }) => FoodEntriesCompanion.insert(
+                id: id,
+                day: day,
+                minutes: minutes,
+                meal: meal,
+                name: name,
+                grams: grams,
+                kcal: kcal,
+                protein: protein,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FoodEntriesTable, FoodEntryRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FoodEntriesTable,
+                    FoodEntryRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FoodEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FoodEntriesTable,
+      FoodEntryRow,
+      $$FoodEntriesTableFilterComposer,
+      $$FoodEntriesTableOrderingComposer,
+      $$FoodEntriesTableAnnotationComposer,
+      $$FoodEntriesTableCreateCompanionBuilder,
+      $$FoodEntriesTableUpdateCompanionBuilder,
+      (
+        FoodEntryRow,
+        BaseReferences<_$AppDatabase, $FoodEntriesTable, FoodEntryRow>,
+      ),
+      FoodEntryRow,
       PrefetchHooks Function()
     >;
 typedef $$ProfilesTableCreateCompanionBuilder =
@@ -14447,6 +15269,8 @@ class $AppDatabaseManager {
       $$CustomExercisesTableTableManager(_db, _db.customExercises);
   $$CaloriesTableTableManager get calories =>
       $$CaloriesTableTableManager(_db, _db.calories);
+  $$FoodEntriesTableTableManager get foodEntries =>
+      $$FoodEntriesTableTableManager(_db, _db.foodEntries);
   $$ProfilesTableTableManager get profiles =>
       $$ProfilesTableTableManager(_db, _db.profiles);
   $$MealTimesTableTableManager get mealTimes =>
