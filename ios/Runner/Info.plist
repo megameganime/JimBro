@@ -25,7 +25,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>JimBro keeps the progress photos you take inside the app.</string>
+	<string>JimBro reads barcodes of food with the camera, and keeps the progress photos you take inside the app.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>JimBro copies the progress photos you choose into the app.</string>
 	<key>NSHealthShareUsageDescription</key>

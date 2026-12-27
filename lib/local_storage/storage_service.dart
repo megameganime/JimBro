@@ -32,6 +32,7 @@ import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/meal_choices.dart';
 import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/rep_target.dart';
+import 'package:jim_bro/models/product.dart';
 import 'package:jim_bro/models/shared_template.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
@@ -280,6 +281,37 @@ class StorageService {
       ]);
 
   static Future<void> deleteFoods(List<int> ids) => (_db.delete(_db.foodEntries)..where((f) => f.id.isIn(ids))).go();
+
+  /// What is known about a scanned [barcode], or null.
+  static Future<Product?> getProduct(String barcode) async {
+    final row = await (_db.select(_db.foodProducts)..where((p) => p.barcode.equals(barcode))).getSingleOrNull();
+    return row == null
+        ? null
+        : Product(
+            barcode: row.barcode,
+            name: row.name,
+            kcal: row.kcal,
+            protein: row.protein,
+            serving: row.servingGrams,
+            isLookedUp: row.lookedUp,
+          );
+  }
+
+  static Future<void> saveProduct(Product product) =>
+      _db.into(_db.foodProducts).insertOnConflictUpdate(FoodProductsCompanion.insert(
+            barcode: product.barcode,
+            name: product.name,
+            kcal: Value(product.kcal),
+            protein: Value(product.protein),
+            servingGrams: Value(product.serving),
+            lookedUp: Value(product.isLookedUp),
+          ));
+
+  /// Whether the user agreed to send barcodes to Open Food Facts.
+  static Future<bool> mayLookUpProducts() async => (await _db.select(_db.settings).getSingle()).productLookups;
+
+  static Future<void> allowProductLookups() =>
+      _db.update(_db.settings).write(const SettingsCompanion(productLookups: Value(true)));
 
   /// Grams of protein per day set by the user, or null for the recommended ones.
   static Future<int?> getProteinGoal() async => (await _db.select(_db.settings).getSingle()).proteinGoal;

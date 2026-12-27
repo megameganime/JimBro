@@ -21,6 +21,7 @@ import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/measurement.dart';
+import 'package:jim_bro/models/product.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
 
@@ -41,6 +42,7 @@ Future<void> _fill() async {
   await StorageService.hideDish('Almonds');
   await StorageService.saveOwnDish((id: null, meals: {MealKind.snack}, dish: const Dish('Toast', [Portion(Foods.bread, 32)])));
   await StorageService.saveFoods([FoodEntry(day: daysAgo(2), meal: MealKind.lunch, name: 'egg', grams: 50, kcal: 78, protein: 6.3)]);
+  await StorageService.saveProduct(const Product(barcode: jarBarcode, name: 'Hazelnut spread', kcal: 539));
   await StorageService.saveProfile(BodyProfile(birthDate: DateTime(1998, 5, 4), gender: Gender.female, heightCm: 170));
   await StorageService.saveMeasurement(Measurement(daysAgo(4), const {BodyMeasure.waist: 70}));
   await StorageService.saveMealTimes(const [MealTime(MealKind.lunch, 720)]);

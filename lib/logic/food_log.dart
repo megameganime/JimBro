@@ -2,6 +2,7 @@ import 'package:jim_bro/data/foods.dart';
 import 'package:jim_bro/models/food.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/product.dart';
 
 /// A food the app has or the user logged before.
 class KnownFood {
@@ -13,7 +14,7 @@ class KnownFood {
 
   /// The amount and values of the last time, or of a usual amount.
   final double? grams;
-  final int kcal;
+  final int? kcal;
   final double? protein;
 
   const KnownFood._(this.name, this._kcal, this._protein, this.piece, this.grams, this.kcal, this.protein);
@@ -28,6 +29,22 @@ class KnownFood {
     final grams = last.grams, protein = last.protein;
     double? perGram(num? value) => grams == null || grams == 0 || value == null ? null : value / grams;
     return KnownFood._(last.name!, perGram(last.kcal), perGram(protein), null, grams, last.kcal, protein);
+  }
+
+  /// A product with a barcode. Its values are more exact than the ones of the [last] time.
+  factory KnownFood.product(Product product, FoodEntry? last) {
+    final grams = last?.grams ?? product.serving ?? 100;
+    final kcal = product.kcal == null ? null : product.kcal! / 100;
+    final protein = product.protein == null ? null : product.protein! / 100;
+    return KnownFood._(
+      product.name,
+      kcal,
+      protein,
+      null,
+      grams,
+      kcal == null ? null : (kcal * grams).round(),
+      protein == null ? null : protein * grams,
+    );
   }
 
   /// The calories of another amount, if that can be known.
@@ -62,6 +79,13 @@ class FoodLog {
         if (!counts.containsKey(_key(food.name))) food.name,
     ];
   }();
+
+  /// What the barcode of [product] stands for. The user may have given it the name of another food.
+  KnownFood? findProduct(Product product) {
+    if (Foods.find(product.name) != null) return find(product.name);
+    if (product.kcal == null && !product.isLookedUp) return find(product.name);
+    return KnownFood.product(product, _last[_key(product.name)]);
+  }
 
   KnownFood? find(String name) {
     final last = _last[_key(name)], food = Foods.find(name);

@@ -50,7 +50,7 @@
 - Dates and decimals in the format of your region.
 - One file to back up all your data and restore it on any device, and tables of your workouts and weights for other programs.
 - Undo for workouts, exercises, activities and weekly training you deleted by mistake.
-- No account. Your data is stored in a database on your device, and JimBro never sends it to anyone. The backups that Android and iOS make of the phone can include it.
+- No account. Your data is stored in a database on your device, and JimBro never sends it to anyone. When you scan a barcode, only its number goes to [Open Food Facts](https://world.openfoodfacts.org), after you agreed. The backups that Android and iOS make of the phone can include it.
 
 ## Where the numbers come from
 

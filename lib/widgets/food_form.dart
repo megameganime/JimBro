@@ -8,10 +8,12 @@ import 'package:jim_bro/logic/weight_trend.dart' show daysBetween;
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
+import 'package:jim_bro/models/product.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart' show textOrNull;
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/product_dialog.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 
 /// Lets the user log what they ate on [day], or change an [entry]. The calories alone are enough.
@@ -49,6 +51,9 @@ class _FoodFormState extends State<_FoodForm> {
   late KnownFood? _food = _log.find(_name.text);
   String? _amountError, _kcalError, _proteinError;
 
+  /// What the user scanned, to remember what they enter for it.
+  ScannedFood? _scanned;
+
   static int get _minutesNow => TimeOfDay.now().hour * 60 + TimeOfDay.now().minute;
 
   static String _format(double? grams) =>
@@ -83,22 +88,54 @@ class _FoodFormState extends State<_FoodForm> {
     return piece == null ? widget.unit.toGrams(value) : value * piece.grams;
   }
 
+  Future<void> _scan() async {
+    final scanned = await showProductDialog(context);
+    if (scanned == null || !mounted) return;
+    final product = scanned.product;
+    setState(() {
+      _scanned = scanned;
+      if (product == null) return;
+      _name.text = product.name;
+      _fillIn(_log.findProduct(product));
+    });
+  }
+
   void _changeName(String text) {
     final food = _log.find(text), before = _food;
+    if (text.trim().isEmpty) {
+      _scanned = null;
+    } else if (_scanned?.product != null) {
+      if (food == null) return; // a better name for the same product
+      _scanned = null;
+    }
     if (food?.name == before?.name) return;
-    setState(() {
-      _food = food;
-      if (food == null) {
-        // these belonged to the other food
-        for (final controller in [_amount, _kcal, _protein]) {
-          controller.clear();
-        }
-        return;
-      }
-      _showAmount(food.grams);
-      _kcal.text = '${food.kcal}';
-      _protein.text = _format(food.protein);
-    });
+    setState(() => _fillIn(food));
+  }
+
+  void _fillIn(KnownFood? food) {
+    _food = food;
+    // without a food, these belonged to another one
+    _showAmount(food?.grams);
+    _kcal.text = '${food?.kcal ?? ''}';
+    _protein.text = _format(food?.protein);
+  }
+
+  /// Remembers the [name] and values of what was scanned.
+  Future<void> _saveProduct(String name, double? grams, int kcal, double? protein) async {
+    final scanned = _scanned, food = _food, before = scanned?.product;
+    if (scanned == null) return;
+    double? per100g(num? value) => grams == null || value == null ? null : value * 100 / grams;
+    // what wasn't changed is more exact than what was rounded for this amount
+    final sameKcal = grams != null && food?.kcalOf(grams) == kcal;
+    final sameProtein = grams != null && _format(food?.proteinOf(grams)) == _format(protein);
+    await StorageService.saveProduct(Product(
+      barcode: scanned.barcode,
+      name: name,
+      kcal: sameKcal || grams == null ? before?.kcal ?? per100g(kcal) : per100g(kcal),
+      protein: sameProtein || grams == null ? before?.protein ?? per100g(protein) : per100g(protein),
+      serving: before?.serving ?? grams,
+      isLookedUp: before?.isLookedUp ?? false,
+    ));
   }
 
   void _changeAmount(String _) {
@@ -126,14 +163,16 @@ class _FoodFormState extends State<_FoodForm> {
     });
     if (_kcalError != null || _amountError != null || _proteinError != null) return;
     if (entry != null && entry.isTotal) await StorageService.saveCalories(CalorieEntry(entry.day, 0));
-    final name = textOrNull(_name.text);
+    // a scanned product may have got a better name
+    final typed = textOrNull(_name.text), name = _scanned == null ? _food?.name ?? typed : _log.find(_name.text)?.name ?? typed;
+    if (name != null) await _saveProduct(name, _grams, kcal, protein);
     await StorageService.saveFoods([
       FoodEntry(
         id: entry?.id,
         day: _day,
         minutes: entry != null && DateUtils.isSameDay(entry.day, _day) ? entry.minutes : _minutesFor(_day),
         meal: _meal,
-        name: _food?.name ?? name,
+        name: name,
         grams: name == null ? null : _grams,
         kcal: kcal,
         protein: protein,
@@ -187,7 +226,11 @@ class _FoodFormState extends State<_FoodForm> {
             controller: _name,
             options: _log.names,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Food (optional)'),
+            decoration: InputDecoration(
+              labelText: 'Food (optional)',
+              helperText: _scanned?.product?.isLookedUp ?? false ? 'From Open Food Facts' : null,
+              suffixIcon: IconButton(tooltip: 'Scan a barcode', icon: const Icon(Icons.qr_code_scanner), onPressed: _scan),
+            ),
             onChanged: (text) {
               _changeName(text);
               setState(() {}); // the amount belongs to a food

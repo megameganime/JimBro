@@ -8,6 +8,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,9 +20,11 @@ import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/barcode_scanner.dart';
 import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/photo_picker.dart';
+import 'package:jim_bro/services/products.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/services/sharing.dart';
 import 'package:jim_bro/services/update_installer.dart';
@@ -125,6 +128,51 @@ class FakeFiles implements Files {
   Future<Uint8List?> open() async => cancels ? null : toOpen;
 }
 
+/// A camera that reads what a test holds in front of it.
+class FakeScanner extends BarcodeScanner {
+  /// Null while no camera is shown.
+  ValueChanged<String>? scan;
+
+  /// Whether the user denied access to the camera, or null when it works.
+  bool? isForbidden;
+
+  @override
+  bool isAvailable = true;
+
+  @override
+  Widget build({required ValueChanged<String> onScan, required Widget Function(bool isForbidden) onError}) {
+    scan = onScan;
+    return isForbidden == null ? const SizedBox.expand() : onError(isForbidden!);
+  }
+}
+
+/// The barcode of a jar that [answerAboutFood] knows.
+const jarBarcode = '3017624010701';
+
+/// Lets the app find a jar of nut spread, or get [status]. Returns what was asked.
+List<http.Request> answerAboutFood({int status = 200, Map<String, Object?>? product}) {
+  final requests = <http.Request>[];
+  Products.instance = Products(connect: () => MockClient((request) async {
+        requests.add(request);
+        final isKnown = product != null || request.url.path.endsWith(jarBarcode);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'status': isKnown ? 1 : 0,
+            if (isKnown)
+              'product': product ??
+                  {
+                    'product_name': 'Hazelnut spread',
+                    'brands': 'Example',
+                    'serving_quantity': 15,
+                    'nutriments': {'energy-kcal_100g': 539, 'proteins_100g': 6.3},
+                  },
+          })),
+          status,
+        );
+      }));
+  return requests;
+}
+
 /// Remembers what was shared.
 class FakeSharing extends Sharing {
   final texts = <String>[];
@@ -215,6 +263,8 @@ FakeNotifications useEmptyApp() {
   publish(null);
   Files.instance = FakeFiles();
   Sharing.instance = FakeSharing();
+  BarcodeScanner.instance = FakeScanner();
+  answerAboutFood();
   return notifications;
 }
 

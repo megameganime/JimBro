@@ -58,6 +58,8 @@ class Settings extends Table {
   IntColumn get proteinGoal => integer().nullable()();
   // what shouldn't be in suggested dishes, separated by commas
   TextColumn get leftOut => text().nullable()();
+  // whether barcodes may be sent to Open Food Facts
+  BoolColumn get productLookups => boolean().withDefault(const Constant(false))();
   // whether logged weights and calories say how much to eat, instead of a formula
   BoolColumn get measuredNeeds => boolean().withDefault(const Constant(false))();
 
@@ -88,6 +90,22 @@ class FoodEntries extends Table {
   RealColumn get grams => real().nullable()();
   IntColumn get kcal => integer()();
   RealColumn get protein => real().nullable()();
+}
+
+/// Packaged food the user scanned.
+@DataClassName('ProductRow')
+class FoodProducts extends Table {
+  TextColumn get barcode => text()();
+  TextColumn get name => text()();
+  // per 100 g
+  RealColumn get kcal => real().nullable()();
+  RealColumn get protein => real().nullable()();
+  RealColumn get servingGrams => real().nullable()();
+  // whether it comes from Open Food Facts
+  BoolColumn get lookedUp => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {barcode};
 }
 
 /// Dishes that shouldn't be suggested anymore.
@@ -416,6 +434,7 @@ class WeeksOff extends Table {
   CustomExercises,
   Calories,
   FoodEntries,
+  FoodProducts,
   HiddenDishes,
   OwnDishes,
   OwnDishFoods,
@@ -528,6 +547,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(favoriteExercises);
             await m.createTable(trainingGoals);
             await m.createTable(foodEntries);
+            await m.createTable(foodProducts);
             await m.createTable(measurements);
             await dateMeasurements();
             await m.createTable(hiddenDishes);
@@ -546,6 +566,7 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(settings, settings.measuredNeeds);
             await m.addColumn(settings, settings.proteinGoal);
             await m.addColumn(settings, settings.leftOut);
+            await m.addColumn(settings, settings.productLookups);
             await m.addColumn(settings, settings.measureReminderMinutes);
             if (from >= 2) {
               await m.addColumn(customExercises, customExercises.equipment);

@@ -268,6 +268,24 @@ class _Tour {
     await keyboard();
     await step('log-food-picked', () => press(find.text('whole-wheat bread')));
     await press(find.text('Save'));
+    await press(find.byTooltip('Log food'));
+    await step('barcode', () => press(find.byTooltip('Scan a barcode')));
+    await keyboard();
+    await step('barcode-mistake', () async {
+      await tester.enterText(field('Number below the barcode'), '12');
+      await press(find.text('Search'));
+    });
+    await tester.enterText(field('Number below the barcode'), '96385074');
+    await step('barcode-ask', () => press(find.text('Search')));
+    await step('barcode-unknown', () => press(find.text('Look up')));
+    await cancel();
+    answerAboutFood(status: 429);
+    await press(find.byTooltip('Scan a barcode'));
+    await tester.enterText(field('Number below the barcode'), jarBarcode);
+    await step('barcode-problem', () => press(find.text('Search')));
+    answerAboutFood();
+    await step('barcode-found', () => press(find.text('Try again')));
+    await cancel();
     await step('protein-goal', () => press(find.textContaining(' of 155 g')));
     await cancel();
     await step('food', () => press(find.byTooltip('Everything eaten')));
@@ -318,7 +336,8 @@ class _Tour {
 
     // the bread counts as one of the meals, depending on the time of the test
     await StorageService.deleteFoods([for (final food in await StorageService.getFoods()) if (food.id != null && DateUtils.isSameDay(food.day, daysAgo(0))) food.id!]);
-    await StorageService.saveMealTimes([const MealTime(MealKind.lunch, 23 * 60 + 58), const MealTime(MealKind.dinner, 23 * 60 + 59)]);
+    // in the last hour of the day, only the last one is left
+    await StorageService.saveMealTimes([for (final (i, kind) in MealKind.values.indexed) MealTime(kind, 23 * 60 + 56 + i)]);
     await step('meals', () async {
       await tester.pumpAndSettle();
       await press(find.text('What to eat'));
