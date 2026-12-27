@@ -12,6 +12,7 @@ import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_library_page.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
+import 'package:jim_bro/widgets/exercise_editor.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reorder_dialog.dart';
 import 'package:jim_bro/widgets/score_badge.dart';
@@ -57,7 +58,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     final comparisons = <String, ({List<Exercise> exercises, int? workoutScore})>{};
     for (final inst in instances) {
       final previous =
-          await _lastTime(inst.templateId, inst.exercises.map((exercise) => exercise.name), before: inst.date);
+          await StorageService.getLastTime(inst.templateId, inst.exercises.map((exercise) => exercise.name), before: inst.date);
       // finished workouts no longer show what was done last time, only how they compare
       if (!inst.isFinished) previousExercises[inst.id] = previous;
       final names = inst.exercises.map((exercise) => exercise.name);
@@ -78,13 +79,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
       _comparisons = comparisons;
       _usedNames = usedNames;
     });
-  }
-
-  /// What was done last time with a template. Without one, or when it's new, the same exercises
-  /// from any other workout.
-  Future<List<Exercise>> _lastTime(String? templateId, Iterable<String> names, {required DateTime before}) async {
-    final previous = await StorageService.getPreviousExercises(templateId: templateId, before: before);
-    return previous.isNotEmpty ? previous : StorageService.getEarlierExercises(names: names, before: before);
   }
 
   Future<List<WorkoutTemplate>> _loadTemplates() async =>
@@ -219,7 +213,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
             final t = _templates.firstWhere((tt) => tt.id == id);
             nameCtrl.text = t.name;
             final loadedExercises = ExerciseEditorState.fromTemplate(t);
-            final loadedPrevious = await _lastTime(id, t.exerciseNames, before: _selectedDate);
+            final loadedPrevious = await StorageService.getLastTime(id, t.exerciseNames, before: _selectedDate);
             if (selectedTemplateId != id) return;
             setDialogState(() {
               loadedTemplate = t;
@@ -316,7 +310,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                           return exercises[idx].buildEditor(
                             setDialogState,
                             onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                            previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                            previousSets: findSets(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
                             showAddSet: selectedTemplateId != null,
                             unit: _unit,
                             library: _library,
@@ -412,7 +406,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
           Future<void> loadPrevious(String? id) async {
             if (inst.isFinished) return;
             final names = [for (final exercise in exercises) exercise.nameController.text];
-            final loadedPrevious = await _lastTime(id, names, before: inst.date);
+            final loadedPrevious = await StorageService.getLastTime(id, names, before: inst.date);
             if (!ctx.mounted || selectedTemplateId != id) return;
             setDialogState(() => previousExercises = loadedPrevious);
           }
@@ -457,7 +451,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                         return exercises[idx].buildEditor(
                           setDialogState,
                           onRemove: () => setDialogState(() => exercises.removeAt(idx)),
-                          previousSets: _previousSetsForExercise(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
+                          previousSets: findSets(exercises[idx].id, exercises[idx].nameController.text, previousExercises),
                           unit: _unit,
                           library: _library,
                           reloadLibrary: _reloadLibrary,
@@ -496,20 +490,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
         });
       },
     );
-  }
-
-  /// [previous] is ordered newest first. Falls back to the name because workouts
-  /// saved by older versions may have different exercise ids than their template.
-  List<SetEntry> _previousSetsForExercise(String exerciseId, String exerciseName, List<Exercise> previous) {
-    for (final exercise in previous) {
-      if (exercise.id == exerciseId) return exercise.sets;
-    }
-    final name = exerciseName.trim().toLowerCase();
-    if (name.isEmpty) return [];
-    for (final exercise in previous) {
-      if (exercise.name.trim().toLowerCase() == name) return exercise.sets;
-    }
-    return [];
   }
 
   /// Workouts saved before they had names only have one if their template still existed.
@@ -590,7 +570,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
 
   Widget _buildInstanceTile(WorkoutInstance inst) {
     final previousByIndex = [
-      for (final ex in inst.exercises) _previousSetsForExercise(ex.id, ex.name, _previousExercises[inst.id] ?? []),
+      for (final ex in inst.exercises) findSets(ex.id, ex.name, _previousExercises[inst.id] ?? []),
     ];
     // sets logged so far compared to last time; extra sets don't count beyond an exercise's share
     final previousTotal = previousByIndex.fold(0, (sum, sets) => sum + sets.length);
@@ -637,7 +617,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
               final idx = i;
               final ex = inst.exercises[idx];
               final previousSets = previousByIndex[idx];
-              final lastSets = _previousSetsForExercise(ex.id, ex.name, comparison?.exercises ?? []);
+              final lastSets = findSets(ex.id, ex.name, comparison?.exercises ?? []);
               final exerciseScore = scoreSets(ex.sets, _unit);
               return ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -663,7 +643,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (ex.target != null) _TargetText(ex.target!),
+                    if (ex.target != null) TargetText(ex.target!),
                     if (exerciseScore > 0)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -677,12 +657,12 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                       const SizedBox(height: 4),
                       GradientBar(value: ex.sets.length / previousSets.length, height: 5, semanticLabel: '${ex.name} sets'),
                       const SizedBox(height: 6),
-                      _PreviousSets(previousSets, _unit),
+                      PreviousSets(previousSets, _unit),
                       const SizedBox(height: 6),
                     ],
                     for (final s in ex.sets)
                       Text(
-                        '- ${_describeSet(s, _unit)}',
+                        '- ${describeSet(s, _unit)}',
                         style: TextStyle(color: context.palette.ink, fontWeight: FontWeight.bold),
                       ),
                   ],
@@ -753,7 +733,7 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 editor.buildEditor(
                   setDialogState,
                   onRemove: () { deleteExercise(); },
-                  previousSets: _previousSetsForExercise(editor.id, editor.nameController.text, _previousExercises[inst.id] ?? []),
+                  previousSets: findSets(editor.id, editor.nameController.text, _previousExercises[inst.id] ?? []),
                   unit: _unit,
                   library: _library,
                   reloadLibrary: _reloadLibrary,
@@ -863,272 +843,6 @@ class WorkoutsPageState extends State<WorkoutsPage> {
                 ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// One line describing [set], whose weight is already in [unit].
-String _describeSet(SetEntry set, WeightUnit unit) =>
-    '${set.reps} reps • ${unit.format(set.weightKg)}${set.durationSeconds != null ? ' • ${set.durationSeconds}s' : ''}';
-
-/// What the template says to aim for.
-class _TargetText extends StatelessWidget {
-  final String target;
-
-  const _TargetText(this.target);
-
-  @override
-  Widget build(BuildContext context) =>
-      Text('Target: $target', style: TextStyle(color: context.palette.ink2, fontSize: 13));
-}
-
-/// Read-only box with the sets logged last time for an exercise.
-class _PreviousSets extends StatelessWidget {
-  final List<SetEntry> sets;
-  final WeightUnit unit;
-
-  const _PreviousSets(this.sets, this.unit);
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 4),
-          child: Text('Previous instance', style: TextStyle(color: p.muted, fontSize: 12)),
-        ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: p.soft,
-            border: Border.all(color: p.track),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final set in sets)
-                Text(
-                  _describeSet(set, unit),
-                  style: TextStyle(color: p.ink2),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// helper small editors used inside dialog; kept local for simplicity
-class ExerciseEditorState {
-  String id;
-  final DateTime createdAt;
-  final String? target;
-  final TextEditingController nameController;
-  final List<SetEditorState> setEditors = [];
-
-  ExerciseEditorState({String? id, DateTime? createdAt, String? name, this.target, List<SetEntry>? existingSets})
-      : id = id ?? Exercise.create(name ?? '').id,
-        createdAt = createdAt ?? DateTime.now(),
-        nameController = TextEditingController(text: name ?? '') {
-    if (existingSets != null) {
-      for (final s in existingSets) {
-        // create independent editor state copies so we don't mutate original objects
-        setEditors.add(SetEditorState.fromSetEntry(s));
-      }
-    }
-  }
-
-  static List<ExerciseEditorState> fromTemplate(WorkoutTemplate template) => [
-        for (var i = 0; i < template.exerciseNames.length; i++)
-          ExerciseEditorState(
-            id: i < template.exerciseIds.length ? template.exerciseIds[i] : null,
-            name: template.exerciseNames[i],
-            target: i < template.exerciseTargets.length ? template.exerciseTargets[i] : null,
-          ),
-      ];
-
-  String get displayName {
-    final name = nameController.text.trim();
-    return name.isEmpty ? 'Exercise' : name;
-  }
-
-  /// The typed values. Weights stay in the user's [unit]; saveWorkoutInstance converts them.
-  Exercise toExercise(WeightUnit unit, {String unnamed = 'Exercise'}) {
-    final name = nameController.text.trim();
-    return Exercise(
-      id: id,
-      name: name.isEmpty ? unnamed : name,
-      createdAt: createdAt,
-      target: target,
-      sets: [
-        for (final set in setEditors)
-          SetEntry(
-            weightKg: unit.tryParse(set.weightController.text) ?? 0.0,
-            reps: int.tryParse(set.repsController.text) ?? 0,
-            durationSeconds: int.tryParse(set.durationController.text),
-          ),
-      ],
-    );
-  }
-
-  /// Swap and guidance for exercises in the library; others can be added to it.
-  Widget _buildLibraryActions(
-    void Function(void Function()) setState,
-    ExerciseLibrary library,
-    Future<void> Function() reloadLibrary,
-  ) {
-    return ListenableBuilder(
-      listenable: nameController,
-      builder: (context, _) {
-        final name = nameController.text.trim();
-        if (name.isEmpty) return const SizedBox.shrink();
-        final info = library.find(name);
-        Widget button(IconData icon, String label, Future<void> Function() onPressed) => TextButton.icon(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-              icon: Icon(icon, size: 18),
-              label: Text(label),
-              onPressed: () async {
-                await onPressed();
-                await reloadLibrary();
-                if (context.mounted) setState(() {});
-              },
-            );
-        return Wrap(
-          children: info == null
-              ? [button(Icons.bookmark_add_outlined, 'Add to library', () => showExerciseForm(context, library, name: name))]
-              : [
-                  button(Icons.swap_horiz, 'Swap', () async {
-                    final replacement = await pickReplacement(context, info, library);
-                    if (replacement == null) return;
-                    id = replacement.id; // shows what was done last time for the new exercise
-                    nameController.text = replacement.name;
-                  }),
-                  button(Icons.info_outline, 'How to', () => showExerciseInfo(context, info, library)),
-                ],
-        );
-      },
-    );
-  }
-
-  Widget buildEditor(
-    void Function(void Function()) setState, {
-    required VoidCallback onRemove,
-    required ExerciseLibrary library,
-    required Future<void> Function() reloadLibrary,
-    required Iterable<String> nameOptions,
-    List<SetEntry> previousSets = const [],
-    bool showAddSet = true,
-    required WeightUnit unit,
-  }) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SuggestField(
-                    controller: nameController,
-                    options: nameOptions,
-                    maxLines: 3,
-                    onChanged: (_) => setState(() {}), // shows what was done last time for the new name
-                    decoration: const InputDecoration(labelText: 'Exercise name'),
-                  ),
-                ),
-                IconButton(icon: const Icon(Icons.delete), onPressed: onRemove),
-              ],
-            ),
-            _buildLibraryActions(setState, library, reloadLibrary),
-            if (target != null)
-              Padding(padding: const EdgeInsets.fromLTRB(8, 2, 8, 4), child: _TargetText(target!)),
-            if (previousSets.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              _PreviousSets(previousSets, unit),
-              const SizedBox(height: 4),
-            ],
-            Column(
-              children: [
-                for (var i = 0; i < setEditors.length; i++)
-                  (() {
-                    final idx = i;
-                    return setEditors[idx].buildEditor(setState, onRemove: () => setState(() => setEditors.removeAt(idx)), unit: unit, suggestions: [
-                      // the other sets of this workout, then the ones from last time
-                      for (final (j, set) in setEditors.indexed)
-                        if (j != idx) (reps: set.repsController.text, weight: set.weightController.text, seconds: set.durationController.text),
-                      for (final set in previousSets)
-                        (reps: '${set.reps}', weight: Formats.decimal(set.weightKg), seconds: '${set.durationSeconds ?? ''}'),
-                    ]);
-                  })(),
-                if (showAddSet)
-                  TextButton.icon(
-                    onPressed: () => setState(() => setEditors.add(SetEditorState())),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add Set'),
-                  ),
-              ],
-            )
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class SetEditorState {
-  final TextEditingController repsController = TextEditingController();
-  final TextEditingController weightController = TextEditingController();
-  final TextEditingController durationController = TextEditingController();
-
-  SetEditorState();
-
-  SetEditorState.fromSetEntry(SetEntry s) {
-    repsController.text = s.reps.toString();
-    // SetEntry.weightKg is holding display units if service converted on load
-    weightController.text = Formats.decimal(s.weightKg);
-    if (s.durationSeconds != null) durationController.text = s.durationSeconds.toString();
-  }
-
-  Widget buildEditor(
-    void Function(void Function()) setState, {
-    required VoidCallback onRemove,
-    required WeightUnit unit,
-    required List<({String reps, String weight, String seconds})> suggestions,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Builder(
-        builder: (context) {
-          // leave room for numbers like 170.5 on the narrowest screens
-          final padding = EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 300 ? 2 : 8, vertical: 8);
-          Widget field(TextEditingController controller, String label, Iterable<String> options, {required int flex, bool decimal = false}) => Expanded(
-                flex: flex,
-                child: SuggestField(
-                  controller: controller,
-                  options: options,
-                  decoration: InputDecoration(labelText: label, contentPadding: padding),
-                  keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-                ),
-              );
-          return Row(
-            children: [
-              field(repsController, 'Reps', suggestions.map((set) => set.reps), flex: 5),
-              const SizedBox(width: 6),
-              field(weightController, unit.label, suggestions.map((set) => set.weight), flex: 6, decimal: true),
-              const SizedBox(width: 6),
-              field(durationController, 'Sec', suggestions.map((set) => set.seconds), flex: 5),
-              IconButton(icon: const Icon(Icons.delete), visualDensity: VisualDensity.compact, onPressed: onRemove),
-            ],
-          );
-        },
       ),
     );
   }

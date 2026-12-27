@@ -590,6 +590,13 @@ class StorageService {
         });
   }
 
+  /// What was done last time with a template. Without one, or when it's new, the exercises with the
+  /// same [names] from any other workout.
+  static Future<List<Exercise>> getLastTime(String? templateId, Iterable<String> names, {required DateTime before}) async {
+    final previous = await getPreviousExercises(templateId: templateId, before: before);
+    return previous.isNotEmpty ? previous : getEarlierExercises(names: names, before: before);
+  }
+
   /// Exercises with logged sets from workouts of [templateId] on days before [before],
   /// newest first. Workouts on the same day are excluded, so an unfinished workout never
   /// hides what was done last time. Weights are returned in the user's preferred unit.
