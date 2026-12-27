@@ -60,7 +60,7 @@ class ReleaseFile {
 class AppRelease {
   final AppVersion version;
 
-  /// What changed.
+  /// What changed, without the rest of the text on the release page.
   final String notes;
 
   /// Where people can read about it and download it.
@@ -76,7 +76,7 @@ class AppRelease {
       if (version == null) return null;
       return AppRelease(
         version: version,
-        notes: (json['body'] as String? ?? '').replaceAll('\r\n', '\n').trim(),
+        notes: _changesIn((json['body'] as String? ?? '').replaceAll('\r\n', '\n')),
         page: Uri.parse(page),
         files: [
           for (final file in json['assets'] as List? ?? const [])
@@ -85,6 +85,12 @@ class AppRelease {
       );
     }
     return null;
+  }
+
+  /// The part between the first two "<!-->", which tool/release_notes.sh adds and GitHub hides.
+  static String _changesIn(String body) {
+    final parts = body.split('<!-->');
+    return (parts.length > 1 ? parts[1] : body).trim();
   }
 
   /// The file whose name ends with [suffix].

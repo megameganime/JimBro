@@ -366,7 +366,7 @@ class _Tour {
     await step('no-update', () => press(find.text('Check for updates')));
     publish(null, status: 403);
     await step('update-error', () => press(find.text('Check for updates')));
-    final update = publish('999.10.10', notes: [for (var i = 1; i < 25; i++) '- Something new number $i that is explained here'].join('\n'));
+    final update = publish('999.10.10', notes: ['### ✨ New Features', for (var i = 1; i < 25; i++) '- Something new number $i that is explained here', '### 🧩 Fixes', '- Fixed it'].join('\n'));
     await step('update', () => press(find.text('Check for updates')));
     await press(find.text('Update (62 MB)'));
     update.progress.add(0.4);

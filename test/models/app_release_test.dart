@@ -57,6 +57,11 @@ void main() {
       expect(release.files, isEmpty);
     });
 
+    test('only what changed is shown', () {
+      final release = AppRelease.tryParse({...json, 'body': 'Intro\r\n\r\n<!-->\r\n### Fixes\r\n- One\r\n\r\n<!-->\r\n\r\nOlder'})!;
+      expect(release.notes, '### Fixes\n- One');
+    });
+
     test('is nothing else', () {
       expect(AppRelease.tryParse({...json, 'tag_name': 'nightly'}), isNull);
       expect(AppRelease.tryParse({'message': 'Not Found'}), isNull);

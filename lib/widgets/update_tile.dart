@@ -119,7 +119,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           ? GradientBar(value: progress, semanticLabel: 'Downloaded')
           : error != null
               ? Text(error.message, style: TextStyle(color: context.palette.red))
-              : Text(release.notes),
+              : _Notes(release.notes),
       actions: [
         // once everything is downloaded, the files are being replaced
         TextButton(onPressed: progress == 1 ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
@@ -131,6 +131,43 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   : _install,
           child: Text(button),
         ),
+      ],
+    );
+  }
+}
+
+/// The headings and lists of CHANGELOG.md.
+class _Notes extends StatelessWidget {
+  final String notes;
+
+  const _Notes(this.notes);
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = notes.split('\n').where((line) => line.trim().isNotEmpty).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, line) in lines.indexed)
+          if (line.startsWith('#'))
+            Padding(
+              padding: EdgeInsets.only(top: index == 0 ? 0 : 12, bottom: 4),
+              child: Text(
+                line.replaceFirst(RegExp(r'^#+\s*'), ''),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            )
+          else if (line.startsWith('- '))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [const Text('•  '), Expanded(child: Text(line.substring(2)))],
+              ),
+            )
+          else
+            Text(line),
       ],
     );
   }

@@ -37,10 +37,12 @@ void main() {
   });
 
   testWidgets('shows what is new and how the download goes', (tester) async {
-    final update = publish('999.0.0');
+    final update = publish('999.0.0', notes: 'Welcome\n\n<!-->\n\n### Fixes\n- Something new\n\n<!-->\n\nWhich file to download');
     await check(tester);
     expect(find.text('Version 999.0.0'), findsOneWidget);
-    expect(find.text('- Something new'), findsOneWidget);
+    expect(find.text('Fixes'), findsOneWidget);
+    expect(find.text('Something new'), findsOneWidget);
+    expect(find.textContaining(RegExp('Welcome|download')), findsNothing);
     expect(find.byType(GradientBar), findsNothing);
 
     await tap(tester, find.text('Update (62 MB)'));
