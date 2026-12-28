@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
@@ -210,6 +211,62 @@ void main() {
       expect((await StorageService.getTrainingWeeks(plan)).isOff(mondayOf(plan.now)), isTrue);
     });
   }
+
+  Future<void> fill() async {
+    await savePushTemplate();
+    await logWorkout(DateTime(2026, 12, 10), name: 'My own name', [anExercise('Bench', [aSet(80, 8).copyWith(kind: SetKind.warmUp), aSet(100, 5)])]);
+    await StorageService.saveProfile(const BodyProfile(heightCm: 180, dailyLife: DailyLife.standing));
+    await StorageService.saveMeasurement(Measurement(DateTime(2026, 12, 1), const {BodyMeasure.waist: 88}));
+    await StorageService.saveFoods([FoodEntry(day: DateTime(2026, 12, 10), name: 'egg', kcal: 78)]);
+    await StorageService.savePinnedNote('Bench', 'Seat on 4');
+    await StorageService.setSolidCards(true);
+  }
+
+  for (var version = 1; version < 12; version++) {
+    test('a complete database that an app with database version $version opened still works', () async {
+      final file = aDatabaseFile();
+      useDatabase(file);
+      await fill();
+      await AppDatabase.reopen();
+      useDatabase(file, setup: ['PRAGMA user_version = $version']);
+
+      final workout = (await StorageService.getWorkoutInstancesForDate(DateTime(2026, 12, 10))).single;
+      expect([workout.name, workout.exercises.single.sets.first.kind], ['My own name', SetKind.warmUp]);
+      final profile = await StorageService.getProfile();
+      expect([profile.heightCm, profile.dailyLife], [180, DailyLife.standing]);
+      final measurement = (await StorageService.getMeasurements()).single;
+      expect([measurement.day, measurement.values], [DateTime(2026, 12), {BodyMeasure.waist: 88}]);
+      expect((await StorageService.getFoods()).single.name, 'egg');
+      expect(await StorageService.getPinnedNotes(), {'bench': 'Seat on 4'});
+      expect(await StorageService.getSolidCards(), isTrue);
+
+      // and it stays repaired
+      await AppDatabase.reopen();
+      useDatabase(file);
+      expect((await AppDatabase.instance.customSelect('PRAGMA user_version').getSingle()).data.values, [AppDatabase.instance.schemaVersion]);
+      expect(await StorageService.getSolidCards(), isTrue);
+    });
+  }
+
+  test('a database from a newer version is left exactly as it was', () async {
+    final file = aDatabaseFile();
+    useDatabase(file);
+    await fill();
+    await AppDatabase.reopen();
+    final newer = AppDatabase.instance.schemaVersion + 1;
+    useDatabase(file, setup: ['PRAGMA user_version = $newer']);
+    await expectLater(StorageService.getDarkMode(), throwsStateError);
+    await AppDatabase.reopen();
+
+    final before = file.readAsBytesSync();
+    useDatabase(file);
+    await expectLater(StorageService.getDarkMode(), throwsStateError);
+    await expectLater(StorageService.setDarkMode(false), throwsStateError);
+    expect(AppDatabase.instance.isFromNewerApp, isTrue);
+    await AppDatabase.reopen();
+    expect(listEquals(file.readAsBytesSync(), before), isTrue);
+    expect(file.parent.listSync(), hasLength(1), reason: 'nothing was left next to it');
+  });
 
   test('the old activity levels only say something about daily life at both ends', () async {
     for (final (stored, expected) in [

@@ -291,6 +291,23 @@ Future<void> startApp(WidgetTester tester, {Size size = const Size(390, 844), do
   await tester.pumpAndSettle();
 }
 
+/// Creates a file for a database that is deleted after the test.
+File aDatabaseFile() {
+  final folder = Directory.systemTemp.createTempSync('jimbro_test');
+  addTearDown(() async {
+    await AppDatabase.reopen(); // Windows doesn't delete open files
+    AppDatabase.open = AppDatabase.new;
+    folder.deleteSync(recursive: true);
+  });
+  return File('${folder.path}/jim_bro.sqlite');
+}
+
+/// Lets [file] be the database of the app. [setup] runs right before it's opened.
+void useDatabase(File file, {List<String> setup = const []}) {
+  AppDatabase.open = () => AppDatabase(NativeDatabase(file, setup: (db) => setup.forEach(db.execute)));
+  AppDatabase.instance = AppDatabase.open();
+}
+
 /// Saves a picture of the app to build/screenshots when the tests run with
 /// `--dart-define=SCREENSHOTS=true`.
 Future<void> screenshot(WidgetTester tester, String name) async {

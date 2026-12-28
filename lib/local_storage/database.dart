@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/local_storage/legacy_import.dart';
 import 'package:jim_bro/models/exercise_info.dart' show Equipment, ExerciseKind;
@@ -498,11 +499,28 @@ class AppDatabase extends _$AppDatabase {
 
   static AppDatabase? _instance;
 
+  /// Opens the database of the app. Tests replace it.
+  static AppDatabase Function() open = AppDatabase.new;
+
   /// The database used by the whole app, opened on first use.
-  static AppDatabase get instance => _instance ??= AppDatabase();
+  static AppDatabase get instance => _instance ??= open();
 
   /// Replaces the shared database, for example with an in-memory one.
   static set instance(AppDatabase database) => _instance = database;
+
+  /// Opens the file again on next use. A database that couldn't be opened never tries it again.
+  static Future<void> reopen() async {
+    final old = _instance;
+    _instance = null;
+    try {
+      await old?.close();
+    } catch (error) {
+      debugPrint('Database not closed: $error');
+    }
+  }
+
+  /// Whether a newer version of the app saved the data. This one can't open it.
+  bool isFromNewerApp = false;
 
   @override
   int get schemaVersion => 12;
@@ -523,113 +541,134 @@ class AppDatabase extends _$AppDatabase {
             await customStatement('PRAGMA user_version = $schemaVersion');
           });
         },
-        onUpgrade: (m, from, to) => transaction(() async {
-          if (from < 2) {
-            await m.createTable(customExercises);
-            await m.addColumn(templateExercises, templateExercises.target);
-            await m.addColumn(workoutExercises, workoutExercises.target);
+        onUpgrade: (m, from, to) {
+          if (from > to) {
+            // nothing may be written, not even the version number
+            isFromNewerApp = true;
+            throw StateError('The database has version $from, but this app only knows $to.');
           }
-          if (from < 3) {
-            await m.createTable(calories);
-            await m.createTable(profiles);
-            await m.addColumn(settings, settings.calorieGoal);
-            await m.addColumn(settings, settings.reminderMinutes);
-            await m.addColumn(settings, settings.aiFeatures);
+          return _upgrade(m, from);
+        },
+        beforeOpen: (details) => _enforceForeignKeys(),
+      );
+
+  /// Up to 1.3.0, the app wrote its own, lower version number into newer databases. So everything
+  /// may be there already, and only what is missing is added.
+  Future<void> _upgrade(Migrator m, int from) => transaction(() async {
+        Future<bool> has(TableInfo table, String column) async => (await customSelect(
+              'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+              variables: [Variable(table.actualTableName), Variable(column)],
+            ).get())
+                .isNotEmpty;
+        // returns whether the column was missing
+        Future<bool> add(TableInfo table, GeneratedColumn column) async {
+          if (await has(table, column.name)) return false;
+          await m.addColumn(table, column);
+          return true;
+        }
+
+        if (from < 2) {
+          await m.createTable(customExercises);
+          await add(templateExercises, templateExercises.target);
+          await add(workoutExercises, workoutExercises.target);
+        }
+        if (from < 3) {
+          await m.createTable(calories);
+          await m.createTable(profiles);
+          await add(settings, settings.calorieGoal);
+          await add(settings, settings.reminderMinutes);
+          await add(settings, settings.aiFeatures);
+        }
+        if (from < 4) {
+          await m.createTable(mealTimes);
+          await add(settings, settings.mealReminders);
+          await add(settings, settings.burnReminderMinutes);
+        }
+        if (from < 5) {
+          await m.createTable(activities);
+          await customStatement('CREATE INDEX IF NOT EXISTS activities_by_day ON activities (day)');
+          await m.createTable(trainingWeek);
+          // was about daily life and training together
+          if (await has(profiles, 'activity')) {
+            await m.renameColumn(profiles, 'activity', profiles.dailyLife);
+            await customStatement("UPDATE profiles SET daily_life = CASE daily_life "
+                "WHEN 'low' THEN 'sitting' WHEN 'veryHigh' THEN 'physicalWork' END");
           }
-          if (from < 4) {
-            await m.createTable(mealTimes);
-            await m.addColumn(settings, settings.mealReminders);
-            await m.addColumn(settings, settings.burnReminderMinutes);
-          }
-          if (from < 5) {
-            await m.createTable(activities);
-            await m.createIndex(activitiesByDay);
-            await m.createTable(trainingWeek);
-            // was about daily life and training together
-            if (from >= 3) {
-              await m.renameColumn(profiles, 'activity', profiles.dailyLife);
-              await customStatement("UPDATE profiles SET daily_life = CASE daily_life "
-                  "WHEN 'low' THEN 'sitting' WHEN 'veryHigh' THEN 'physicalWork' END");
-            }
-          }
-          if (from < 6) {
-            await m.createTable(steps);
-            await m.createTable(healthActivities);
-            await m.addColumn(settings, settings.healthApps);
-            if (from == 5) await m.addColumn(activities, activities.name);
-          }
-          if (from < 7) {
-            await m.addColumn(settings, settings.burnGoal);
-            await m.addColumn(settings, settings.burnGoalWeekly);
-          }
-          if (from < 8) await m.addColumn(settings, settings.homeOrder);
-          if (from < 9) {
-            await m.addColumn(workouts, workouts.name);
+        }
+        if (from < 6) {
+          await m.createTable(steps);
+          await m.createTable(healthActivities);
+          await add(settings, settings.healthApps);
+          await add(activities, activities.name);
+        }
+        if (from < 7) {
+          await add(settings, settings.burnGoal);
+          await add(settings, settings.burnGoalWeekly);
+        }
+        if (from < 8) await add(settings, settings.homeOrder);
+        if (from < 9) {
+          if (await add(workouts, workouts.name)) {
             await customStatement(
                 'UPDATE workouts SET name = (SELECT name FROM templates WHERE templates.id = workouts.template_id)');
             for (final template in presetTemplates) {
               await customStatement('UPDATE workouts SET name = ? WHERE template_id = ?', [template.name, template.id]);
             }
           }
-          if (from < 10) {
-            await m.addColumn(workouts, workouts.trainedSeconds);
-            await m.addColumn(workouts, workouts.lastSetAt);
-            await m.createTable(exerciseOptions);
-            await m.createTable(plannedWorkouts);
-            await m.createTable(previousData);
-            await m.addColumn(settings, settings.planRotates);
-            await m.addColumn(settings, settings.trainingReminderMinutes);
-          }
-          if (from < 11) await m.addColumn(settings, settings.updateCheckDay);
-          if (from < 12) {
-            await m.createTable(favoriteExercises);
-            await m.createTable(trainingGoals);
-            await m.createTable(foodEntries);
-            await m.createTable(foodProducts);
-            await m.createTable(deletedScaleDays);
-            await m.createTable(sharedRecords);
-            await m.createTable(measurements);
-            await dateMeasurements();
-            await m.createTable(hiddenDishes);
-            await m.createTable(ownDishes);
-            await m.createTable(ownDishFoods);
-            await m.createTable(weeksOff);
-            await m.addColumn(settings, settings.solidCards);
-            await m.addColumn(settings, settings.setupDone);
-            // whoever has an older version knows the app
-            await customStatement('UPDATE settings SET setup_done = 1');
-            await m.addColumn(settings, settings.equipment);
-            await m.addColumn(settings, settings.platesKg);
-            await m.addColumn(settings, settings.platesLb);
-            await m.addColumn(settings, settings.muscleSetsMin);
-            await m.addColumn(settings, settings.muscleSetsMax);
-            await m.addColumn(settings, settings.measuredNeeds);
-            await m.addColumn(settings, settings.proteinGoal);
-            await m.addColumn(settings, settings.leftOut);
-            await m.addColumn(settings, settings.productLookups);
-            await m.addColumn(settings, settings.healthWeight);
-            await m.addColumn(settings, settings.shareWorkoutsFrom);
-            await m.addColumn(settings, settings.shareWeightsFrom);
-            await m.addColumn(settings, settings.stepGoal);
-            await m.addColumn(weights, weights.app);
-            await m.addColumn(settings, settings.measureReminderMinutes);
-            if (from >= 2) {
-              await m.addColumn(customExercises, customExercises.equipment);
-              await m.addColumn(customExercises, customExercises.kind);
-            }
-            await m.addColumn(workouts, workouts.bodyWeightKg);
-            await m.addColumn(workouts, workouts.note);
-            await m.addColumn(workoutExercises, workoutExercises.note);
-            await m.addColumn(workoutExercises, workoutExercises.superset);
-            await m.addColumn(templateExercises, templateExercises.superset);
-            await m.addColumn(workoutSets, workoutSets.kind);
-            await m.addColumn(workoutSets, workoutSets.repsLeft);
-            if (from >= 10) await m.addColumn(exerciseOptions, exerciseOptions.note);
-          }
-          await customStatement('PRAGMA user_version = $schemaVersion');
-        }),
-        beforeOpen: (details) => _enforceForeignKeys(),
-      );
+        }
+        if (from < 10) {
+          await add(workouts, workouts.trainedSeconds);
+          await add(workouts, workouts.lastSetAt);
+          await m.createTable(exerciseOptions);
+          await m.createTable(plannedWorkouts);
+          await m.createTable(previousData);
+          await add(settings, settings.planRotates);
+          await add(settings, settings.trainingReminderMinutes);
+        }
+        if (from < 11) await add(settings, settings.updateCheckDay);
+        if (from < 12) {
+          await m.createTable(favoriteExercises);
+          await m.createTable(trainingGoals);
+          await m.createTable(foodEntries);
+          await m.createTable(foodProducts);
+          await m.createTable(deletedScaleDays);
+          await m.createTable(sharedRecords);
+          await m.createTable(measurements);
+          await dateMeasurements();
+          await m.createTable(hiddenDishes);
+          await m.createTable(ownDishes);
+          await m.createTable(ownDishFoods);
+          await m.createTable(weeksOff);
+          await add(settings, settings.solidCards);
+          // whoever has an older version knows the app
+          if (await add(settings, settings.setupDone)) await customStatement('UPDATE settings SET setup_done = 1');
+          await add(settings, settings.equipment);
+          await add(settings, settings.platesKg);
+          await add(settings, settings.platesLb);
+          await add(settings, settings.muscleSetsMin);
+          await add(settings, settings.muscleSetsMax);
+          await add(settings, settings.measuredNeeds);
+          await add(settings, settings.proteinGoal);
+          await add(settings, settings.leftOut);
+          await add(settings, settings.productLookups);
+          await add(settings, settings.healthWeight);
+          await add(settings, settings.shareWorkoutsFrom);
+          await add(settings, settings.shareWeightsFrom);
+          await add(settings, settings.stepGoal);
+          await add(weights, weights.app);
+          await add(settings, settings.measureReminderMinutes);
+          await add(customExercises, customExercises.equipment);
+          await add(customExercises, customExercises.kind);
+          await add(workouts, workouts.bodyWeightKg);
+          await add(workouts, workouts.note);
+          await add(workoutExercises, workoutExercises.note);
+          await add(workoutExercises, workoutExercises.superset);
+          await add(templateExercises, templateExercises.superset);
+          await add(workoutSets, workoutSets.kind);
+          await add(workoutSets, workoutSets.repsLeft);
+          await add(exerciseOptions, exerciseOptions.note);
+        }
+        await customStatement('PRAGMA user_version = $schemaVersion');
+      });
 
   Future<void> _enforceForeignKeys() => customStatement('PRAGMA foreign_keys = ON');
 
