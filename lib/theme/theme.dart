@@ -68,7 +68,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     glass: Color(0xA8FFFFFF),
     glassLine: Color(0xD9FFFFFF),
     nav: Color(0xB8FFFFFF),
-    green: Color(0xFF0A6340),
+    green: Color(0xFF085637),
     red: Color(0xFFB4262B),
     shadow: Color(0x1F10121E),
     lifting: Color(0xFF6A48F5),
@@ -166,7 +166,7 @@ ThemeData appTheme({required bool dark, required bool solid}) =>
 ThemeData _buildTheme(AppPalette p, Brightness brightness) {
   const blue = Color(0xFF2F8CFF);
   final isDark = brightness == Brightness.dark;
-  final link = isDark ? const Color(0xFF7CB4FF) : const Color(0xFF1F63D6);
+  final link = isDark ? const Color(0xFF7CB4FF) : const Color(0xFF1A59C4);
 
   final scheme = ColorScheme.fromSeed(seedColor: blue, brightness: brightness).copyWith(
     primary: link,
