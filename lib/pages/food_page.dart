@@ -9,6 +9,7 @@ import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/food_form.dart';
+import 'package:jim_bro/widgets/day_change.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/protein_row.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
@@ -22,7 +23,7 @@ class FoodPage extends StatefulWidget {
   State<FoodPage> createState() => _FoodPageState();
 }
 
-class _FoodPageState extends State<FoodPage> {
+class _FoodPageState extends State<FoodPage> with DayChange {
   CaloriePlan? _plan;
   WeightUnit _unit = WeightUnit.kg;
   int _daysAgo = 0;
@@ -37,6 +38,9 @@ class _FoodPageState extends State<FoodPage> {
     super.initState();
     _load();
   }
+
+  @override
+  void onNewDay(DateTime lastDay) => _load();
 
   Future<void> _load() async {
     final plan = await StorageService.getCaloriePlan();

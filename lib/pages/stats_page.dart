@@ -17,6 +17,7 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_chart.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
+import 'package:jim_bro/widgets/day_change.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/profile_form.dart';
@@ -30,7 +31,7 @@ class StatsPage extends StatefulWidget {
   State<StatsPage> createState() => _StatsPageState();
 }
 
-class _StatsPageState extends State<StatsPage> {
+class _StatsPageState extends State<StatsPage> with DayChange {
   CaloriePlan? _plan;
   WeightUnit _unit = WeightUnit.kg;
   TrainingPlan _trainingPlan = const TrainingPlan();
@@ -48,6 +49,9 @@ class _StatsPageState extends State<StatsPage> {
     HealthSync.instance.removeListener(_load);
     super.dispose();
   }
+
+  @override
+  void onNewDay(DateTime lastDay) => _load();
 
   Future<void> _load() async {
     final unit = await StorageService.getUnit();

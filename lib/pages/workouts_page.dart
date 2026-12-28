@@ -15,6 +15,7 @@ import 'package:jim_bro/pages/training_page.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart';
+import 'package:jim_bro/widgets/day_change.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/muscle_sets.dart';
 import 'package:jim_bro/widgets/notes.dart';
@@ -40,7 +41,7 @@ class WorkoutsPage extends StatefulWidget {
   WorkoutsPageState createState() => WorkoutsPageState();
 }
 
-class WorkoutsPageState extends State<WorkoutsPage> {
+class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
   DateTime _selectedDate = DateTime.now();
   List<WorkoutInstance> _instances = [];
   // what was done last time, by workout instance id
@@ -60,6 +61,14 @@ class WorkoutsPageState extends State<WorkoutsPage> {
     _loadAll().then((_) {
       if (widget.create && mounted) _showCreateWorkoutDialog();
     });
+  }
+
+  @override
+  void onNewDay(DateTime lastDay) {
+    // a dialog or a workout on top of this page belongs to the day it was opened on
+    final isInFront = ModalRoute.of(context)?.isCurrent ?? false;
+    if (isInFront && DateUtils.isSameDay(_selectedDate, lastDay)) _selectedDate = DateTime.now();
+    _loadAll();
   }
 
   Future<void> _loadAll() async {

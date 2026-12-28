@@ -17,6 +17,7 @@ import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
 import 'package:jim_bro/widgets/burned_card.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
+import 'package:jim_bro/widgets/day_change.dart';
 import 'package:jim_bro/widgets/exercise_editor.dart' show describeSet;
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/logo.dart';
@@ -33,7 +34,7 @@ class HomePage extends StatefulWidget {
   HomePageState createState() => HomePageState();
 }
 
-class HomePageState extends State<HomePage> with RouteAware {
+class HomePageState extends State<HomePage> with RouteAware, DayChange {
   List<({String exercise, ExerciseKind kind, SetEntry set})> _suggestions = [];
   WeightUnit _unit = WeightUnit.kg;
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
@@ -73,6 +74,9 @@ class HomePageState extends State<HomePage> with RouteAware {
       _isOfferingUpdate = false;
     }
   }
+
+  @override
+  void onNewDay(DateTime lastDay) => _loadAll();
 
   void _loadAll() {
     _load();
