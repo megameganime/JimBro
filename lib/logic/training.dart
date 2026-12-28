@@ -21,11 +21,17 @@ class ExerciseTraining {
   ExerciseTraining(this.exercise, {Exercise? lastTime, this.kind = ExerciseKind.weight})
       : note = exercise.note,
         logged = [...exercise.sets],
-        planned = [
-          ...withKinds(lastTime?.sets ?? const [], RepTarget.tryParse(exercise.target)).skip(exercise.sets.length),
-        ],
+        planned = _plan(exercise, lastTime).skip(exercise.sets.length).toList(),
         lastNote = lastTime?.note {
     if (logged.isEmpty && planned.isEmpty) addSet();
+    _addMissing();
+  }
+
+  static List<SetEntry> _plan(Exercise exercise, Exercise? lastTime) {
+    final target = RepTarget.tryParse(exercise.target);
+    final sets = withKinds(lastTime?.sets ?? const [], target);
+    // last time may have been for another target, such as before an easier week
+    return target == null || lastTime?.target == exercise.target ? sets : fitToTarget(sets, target);
   }
 
   /// Both kinds, in the order they are shown.
@@ -41,20 +47,29 @@ class ExerciseTraining {
   void change(int index, SetEntry set) =>
       isLogged(index) ? logged[index] = set : planned[index - logged.length] = set;
 
-  /// Marks a planned set as done. Returns its new index, behind the ones done before it.
+  /// Marks a planned set as done, and plans another one if it was the last but the target asks for
+  /// more. Returns its new index, behind the ones done before it.
   int log(int index) {
     logged.add(planned.removeAt(index - logged.length));
-    return logged.length - 1;
+    final logIndex = logged.length - 1;
+    _addMissing();
+    return logIndex;
+  }
+
+  void _addMissing() {
+    if (planned.isEmpty && needsMoreSets(logged, RepTarget.tryParse(exercise.target))) _addSetLike(_withoutDrops(logged));
   }
 
   /// Marks a set as not done after all, but keeps its numbers.
   void takeBack(int index) => planned.insert(0, logged.removeAt(index));
 
   /// Adds a set to do, like the one before it.
-  void addSet() {
-    final last = sets.lastOrNull ?? SetEntry(weightKg: 0, reps: 0);
+  void addSet() => _addSetLike(sets);
+
+  void _addSetLike(List<SetEntry> before) {
+    final last = before.lastOrNull ?? SetEntry(weightKg: 0, reps: 0);
     planned.add(last.copyWith(
-      kind: nextKind([for (final set in sets) set.kind], RepTarget.tryParse(exercise.target)),
+      kind: nextKind([for (final set in before) set.kind], RepTarget.tryParse(exercise.target)),
       repsLeft: () => null,
     ));
   }
@@ -97,6 +112,35 @@ List<SetEntry> withKinds(List<SetEntry> sets, RepTarget? target) {
     for (final (i, set) in sets.indexed)
       set.copyWith(kind: set.kind ?? (i < warmUps ? SetKind.warmUp : SetKind.working), repsLeft: () => null),
   ];
+}
+
+/// Drop sets belong to the set before them.
+List<SetEntry> _withoutDrops(Iterable<SetEntry> sets) => [
+      for (final set in sets)
+        if (set.kind != SetKind.drop) set,
+    ];
+
+/// Whether the [target] asks for more than these [sets]. With only a few warm-ups, that's when all
+/// other sets are done.
+bool needsMoreSets(Iterable<SetEntry> sets, RepTarget? target) {
+  if (target == null) return false;
+  final done = _withoutDrops(sets), others = done.where((set) => !set.isWarmUp).length;
+  return done.length < target.minSets ||
+      done.length < target.maxSets && others < target.maxSets - target.maxWarmUps;
+}
+
+/// Leaves out those of the [sets] that are more than the [target] asks for.
+List<SetEntry> fitToTarget(List<SetEntry> sets, RepTarget target) {
+  final kept = <SetEntry>[];
+  var keepsDrops = false;
+  for (final set in sets) {
+    if (set.kind != SetKind.drop) {
+      keepsDrops = needsMoreSets(kept, target) &&
+          (!set.isWarmUp || kept.where((other) => other.isWarmUp).length < target.maxWarmUps);
+    }
+    if (keepsDrops) kept.add(set);
+  }
+  return kept;
 }
 
 /// What a new set behind the ones [before] it is for: a warm-up until there are as many as the

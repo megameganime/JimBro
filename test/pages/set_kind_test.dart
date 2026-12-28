@@ -59,6 +59,27 @@ void main() {
     expect(find.text('- 10 reps • 40.0 kg • Warm-up'), findsOneWidget);
   });
 
+  testWidgets('a warm-up can be changed to a normal set, and that is saved', (tester) async {
+    const target = '3–4 sets of 6–8 reps, including 1–2 warm-up sets';
+    await logWorkout(daysAgo(0), name: 'Push', [Exercise(id: 'b', name: 'Bench', sets: [], target: target)]);
+    await open(tester, 'Start');
+    expect(find.text('New warm-up set'), findsOneWidget);
+    await tap(tester, find.byTooltip('Type of set 1 of Bench'));
+    await tap(tester, item('Normal set'));
+    expect(find.text('New set'), findsOneWidget);
+    expect(find.text('W'), findsNothing);
+    await type(tester, field('Reps'), '8');
+    await tap(tester, find.byTooltip('Log set 1 of Bench'));
+    expect((await today()).exercises.single.sets.single.kind, SetKind.working);
+
+    // the next one is there right away, until the target is reached
+    expect(find.text('8 reps • 0.0 kg'), findsNWidgets(2));
+    await tap(tester, find.byTooltip('Log set 2 of Bench'));
+    await tap(tester, find.byTooltip('Log set 3 of Bench'));
+    expect([for (final set in (await today()).exercises.single.sets) set.kind], List.filled(3, SetKind.working));
+    expect(find.byTooltip('Log set 4 of Bench'), findsNothing);
+  });
+
   testWidgets('leaving out the warm-up lowers the score', (tester) async {
     final working = aSet(80, 8).copyWith(kind: SetKind.working);
     await logWorkout(daysAgo(7), [anExercise('Bench', [aSet(40, 10).copyWith(kind: SetKind.warmUp), working])]);

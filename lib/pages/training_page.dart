@@ -520,7 +520,11 @@ class _TrainingPageState extends State<TrainingPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      training.isComplete(i) ? describeSet(set, _unit, training.kind) : 'New set',
+                      training.isComplete(i)
+                          ? describeSet(set, _unit, training.kind)
+                          : set.isWarmUp
+                              ? 'New warm-up set'
+                              : 'New set',
                       style: TextStyle(
                         color: isLogged ? p.ink : p.ink2,
                         fontWeight: isLogged ? FontWeight.bold : FontWeight.normal,

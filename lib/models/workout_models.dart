@@ -275,7 +275,7 @@ class Exercise {
 
 /// What a set was for.
 enum SetKind {
-  working('Working set', ''),
+  working('Normal set', ''),
   warmUp('Warm-up', 'W'),
   drop('Drop set', 'D'),
   failure('To failure', 'F');

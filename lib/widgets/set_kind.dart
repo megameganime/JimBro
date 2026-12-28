@@ -83,9 +83,15 @@ class SetKindButton extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               heightFactor: 1,
-              child: Text(
-                mark.isEmpty ? '$number' : mark,
-                style: TextStyle(color: mark.isEmpty ? p.muted : p.ink, fontWeight: mark.isEmpty ? null : FontWeight.bold),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    mark.isEmpty ? '$number' : mark,
+                    style: TextStyle(color: mark.isEmpty ? p.muted : p.ink, fontWeight: mark.isEmpty ? null : FontWeight.bold),
+                  ),
+                  Icon(Icons.arrow_drop_down, size: 18, color: p.muted),
+                ],
               ),
             ),
           ),

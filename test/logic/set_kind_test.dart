@@ -52,6 +52,55 @@ void main() {
     expect(scoreSets(marked, WeightUnit.kg), greaterThan(scoreSets([_working(80, 8)], WeightUnit.kg)));
   });
 
+  group('the target', () {
+    final drop = aSet(60, 10).copyWith(kind: SetKind.drop);
+    List<SetEntry> sets(int warmUps, int working) =>
+        [...List.filled(warmUps, _warmUp(40, 10)), ...List.filled(working, _working(80, 8))];
+
+    test('asks for more sets until all working sets are done', () {
+      bool more(int warmUps, int working) => needsMoreSets(sets(warmUps, working), _target); // 4–6 sets, 1–2 warm-ups
+      expect([more(0, 0), more(1, 3), more(1, 4), more(2, 3), more(2, 4)], [true, true, false, true, false]);
+      expect([more(0, 3), more(0, 4)], [true, false], reason: 'warm-ups that were changed to normal sets');
+      expect(needsMoreSets(sets(0, 1), null), isFalse);
+      expect(needsMoreSets([...sets(1, 3), drop, drop], _target), isTrue, reason: 'drop sets are part of a set');
+    });
+
+    test('plans the next set after the last one', () {
+      final training = ExerciseTraining(Exercise(id: 'b', name: 'Bench', sets: [], target: '$_target'));
+      training.change(0, _warmUp(40, 10));
+      for (var i = 0; i < 5; i++) {
+        expect(training.planned, hasLength(1));
+        expect(training.log(i), i);
+      }
+      expect(training.isDone, isTrue);
+      expect(kinds(training.logged), [w, x, x, x, x]);
+
+      // another one is still possible
+      training.addSet();
+      training.log(5);
+      expect(training.isDone, isTrue);
+    });
+
+    test('goes on after a drop set with the weight before it', () {
+      final training = ExerciseTraining(
+          Exercise(id: 'b', name: 'Bench', sets: [...sets(1, 1), drop], target: '$_target'));
+      final next = training.planned.single;
+      expect((next.weightKg, next.kind), (80, x));
+    });
+
+    test('leaves out sets of last time when there are fewer now', () {
+      const easy = RepTarget(minSets: 3, maxSets: 4, minReps: 6, maxReps: 8, minWarmUps: 1, maxWarmUps: 2);
+      expect(kinds(fitToTarget([...sets(2, 3), drop], easy)), [w, w, x, x]);
+      expect(kinds(fitToTarget([...sets(1, 2), drop, _working(80, 7)], easy)), [w, x, x, SetKind.drop]);
+      List<SetKind?> plan(String? lastTarget) => kinds(ExerciseTraining(
+            Exercise(id: 'b', name: 'Bench', sets: [], target: '$easy'),
+            lastTime: Exercise(id: 'b', name: 'Bench', sets: sets(2, 4), target: lastTarget),
+          ).planned);
+      expect(plan('$_target'), [w, w, x, x]);
+      expect(plan('$easy'), [w, w, x, x, x, x], reason: 'the user did more on purpose');
+    });
+  });
+
   test('suggestions only look at working sets', () {
     SetEntry? suggest(List<SetEntry> last) => suggestSet(_target, [last], unit: WeightUnit.kg);
     // warm-ups with the same weight as the working sets, such as none
