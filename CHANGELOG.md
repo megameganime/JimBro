@@ -2,6 +2,22 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.3.1
+
+### ✨ New Features
+- Easier versions of the built-in workouts, for a starting week and a deload week
+- Cardio has its own score, apart from the score of your workouts
+
+### 🚀 Improvements
+- After a set, the next one opens until you reach the target
+- Warm-up sets count for the score again
+- It's easier to see what the letter of a set means and to change a warm-up to a normal set
+
+### 🧩 Fixes
+- The app shows the new day when it stayed open overnight
+- On computers, data that a newer version saved is left alone instead of damaged. If an older version already damaged yours, it can be opened again
+- The app says so when your data can't be opened or a set can't be saved, and lets you try again
+
 ## 1.3.0
 
 ### ✨ New Features
