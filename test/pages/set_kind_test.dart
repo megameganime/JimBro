@@ -55,16 +55,16 @@ void main() {
       anExercise('Bench', [aSet(40, 10).copyWith(kind: SetKind.warmUp), aSet(80, 8).copyWith(kind: SetKind.working)]),
     ]);
     await open(tester, 'Push');
-    expect(find.text(' = last time'), findsNWidgets(2), reason: 'the older warm-up counts, so this one does too');
+    expect(find.text(' = last time'), findsNWidgets(2));
     expect(find.text('- 10 reps • 40.0 kg • Warm-up'), findsOneWidget);
   });
 
-  testWidgets('leaving out the warm-up does not change the score', (tester) async {
+  testWidgets('leaving out the warm-up lowers the score', (tester) async {
     final working = aSet(80, 8).copyWith(kind: SetKind.working);
     await logWorkout(daysAgo(7), [anExercise('Bench', [aSet(40, 10).copyWith(kind: SetKind.warmUp), working])]);
     await logWorkout(daysAgo(0), name: 'Push', finished: true, [anExercise('Bench', [working])]);
     await open(tester, 'Push');
-    expect(find.text(' = last time'), findsNWidgets(2));
+    expect(find.byIcon(Icons.arrow_drop_down), findsNWidgets(2), reason: 'exercise and workout');
   });
 
   testWidgets('exercises can be connected to a superset, in templates too', (tester) async {

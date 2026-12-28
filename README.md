@@ -27,7 +27,7 @@
 - Notes for workouts and exercises.
 - Weight and reps suggested for the next workout, for every exercise with a target.
 - A training plan by weekday or in turns, shown on the home page as the plan of the day.
-- A score for every exercise and workout, compared with the last time you did it.
+- A score for every exercise, workout and cardio activity, compared with the last time you did it.
 - Start from a built-in template or your own, change the order, and swap exercises for alternatives.
 - Repeat an earlier workout with one tap, or save it as a template.
 - A calendar that highlights the days you trained.

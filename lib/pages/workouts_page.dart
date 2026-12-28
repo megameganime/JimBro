@@ -765,6 +765,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
                         child: ScoreBadge(
                           score: exerciseScore,
                           previous: last == null ? null : rule.scoreOf(last),
+                          isCardio: rule.isCardio(ex),
                           inProgress: !inst.isFinished && ex.sets.length < (last?.sets.length ?? 0),
                         ),
                       ),

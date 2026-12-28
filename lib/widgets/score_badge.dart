@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
-/// Score of an exercise or workout and how it compares to [previous]. Tapping it explains it.
+/// Score of an exercise, workout or cardio and how it compares to [previous]. Tapping it explains it.
 class ScoreBadge extends StatelessWidget {
   final int score;
 
@@ -12,7 +12,12 @@ class ScoreBadge extends StatelessWidget {
   /// Not everything is logged yet, so the score isn't rated as better or worse.
   final bool inProgress;
 
-  const ScoreBadge({super.key, required this.score, this.previous, this.inProgress = false});
+  /// Cardio is rated in another way, so its score says what it is.
+  final bool isCardio;
+
+  const ScoreBadge({super.key, required this.score, this.previous, this.inProgress = false, this.isCardio = false});
+
+  String get _name => isCardio ? 'Cardio score' : 'Score';
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +35,7 @@ class ScoreBadge extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Score $score$comparison',
+      label: '$_name $score$comparison',
       excludeSemantics: true,
       child: Material(
         color: color.withValues(alpha: 0.12),
@@ -43,7 +48,7 @@ class ScoreBadge extends StatelessWidget {
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Score $score', style: style),
+                Text('$_name $score', style: style),
                 if (change == null) ...[
                   if (previous != null) Text(' / $previous last time', style: style),
                 ] else if (change == 0)
@@ -60,13 +65,16 @@ class ScoreBadge extends StatelessWidget {
     );
   }
 
-  static Future<void> _explain(BuildContext context) => showGlassDialog(
+  Future<void> _explain(BuildContext context) => showGlassDialog(
         context: context,
         builder: (ctx) => GlassDialog(
-          title: const Text('Score'),
-          content: const Text(
-            'More weight, more reps, longer sets and more sets all raise the score. Warm-up sets don\'t count.\n\n'
-            'The arrow shows the change since the last time you did the same exercise or workout.',
+          title: Text(_name),
+          content: Text(
+            isCardio
+                ? 'Longer and harder cardio raises the score. It isn\'t part of the score of your workouts.\n\n'
+                    'The arrow shows the change since the last time you did the same.'
+                : 'More weight, more reps, longer sets and more sets all raise the score.\n\n'
+                    'The arrow shows the change since the last time you did the same exercise or workout.',
           ),
           actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
         ),

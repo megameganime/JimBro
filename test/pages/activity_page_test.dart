@@ -62,6 +62,23 @@ void main() {
     expect(await saved(), isEmpty);
   });
 
+  testWidgets('cardio has a score of its own, compared with the last time', (tester) async {
+    await StorageService.upsertDatedWeight(WeightEntry(daysAgo(9), 80));
+    for (final (days, minutes) in [(7, 20), (0, 30)]) {
+      await StorageService.saveActivity(
+          ActivityEntry(day: daysAgo(days), activity: running, effort: running.usual, minutes: minutes));
+    }
+    await logWorkout(daysAgo(0), [anExercise('Bench', [aSet(80, 8)])]);
+    await startApp(tester, size: const Size(390, 1600));
+    await tap(tester, find.text('Activity'));
+    expect(find.text('Cardio score 255'), findsOneWidget);
+    expect(find.text('85'), findsOneWidget, reason: 'better than last time');
+    expect(find.text('Cardio score 170'), findsOneWidget);
+    expect(find.textContaining('Cardio score'), findsNWidgets(2), reason: 'not for the workout');
+    await tap(tester, find.text('Cardio score 255'));
+    expect(find.textContaining("isn't part of the score of your workouts"), findsOneWidget);
+  });
+
   testWidgets('something else needs its calories', (tester) async {
     await startApp(tester);
     await tap(tester, find.text('Activity'));

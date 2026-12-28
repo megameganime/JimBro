@@ -56,13 +56,22 @@ void main() {
   });
 
   test('both sides of a comparison are scored the same way', () {
-    Exercise pullUps(double? body, [SetKind? kind = SetKind.working]) => Exercise(
-        id: 'p', name: 'Pull-Up', sets: [aSet(0, 8).copyWith(kind: SetKind.warmUp), aSet(0, 8).copyWith(kind: kind)], bodyWeightKg: body);
+    Exercise pullUps(double? body) => Exercise(id: 'p', name: 'Pull-Up', sets: [aSet(0, 8)], bodyWeightKg: body);
     ScoreRule rule(List<Exercise> compared) => ScoreRule(WeightUnit.kg, ExerciseLibrary(), compared);
     expect(rule([pullUps(80), pullUps(70)]).useBodyWeight, isTrue);
     final unknown = rule([pullUps(80), pullUps(null)]);
     expect(unknown.scoreOf(pullUps(80)), unknown.scoreOf(pullUps(null)));
-    expect([unknown.countWarmUps, rule([pullUps(80), pullUps(80, null)]).countWarmUps], [false, true]);
+  });
+
+  test('cardio in a workout has its own score', () {
+    final library = ExerciseLibrary(const [ExerciseInfo(id: 'own', name: 'Treadmill', muscle: 'cardio', isCustom: true)]);
+    final bench = anExercise('Bench', [aSet(80, 8)]);
+    final cardio = [for (final name in ['Light Cardio', 'Treadmill']) anExercise(name, [aSet(0, 0, 600)])];
+    final rule = ScoreRule(WeightUnit.kg, library, [bench, ...cardio]);
+    expect(cardio.map(rule.isCardio), [true, true]);
+    expect(rule.isCardio(bench), isFalse);
+    expect(rule.scoreOf(cardio.first), greaterThan(0));
+    expect(rule.scoreOfWorkout(WorkoutInstance(id: 'w', date: DateTime.now(), exercises: [bench, ...cardio])), rule.scoreOf(bench));
   });
 
   test('a workout is worth the sum of its exercises', () {

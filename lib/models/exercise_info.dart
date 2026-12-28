@@ -67,6 +67,9 @@ class ExerciseInfo {
     this.isCustom = false,
   });
 
+  /// Whether it's cardio, which is rated apart from weight lifting.
+  bool get isCardio => id == 'lib-light-cardio' || muscle.trim().toLowerCase() == 'cardio';
+
   /// What was really moved in a set with [weight] by someone of [bodyWeight], both in the same unit.
   /// Without a body weight, only what was added counts.
   double loadOf(double weight, double? bodyWeight) => switch (kind) {

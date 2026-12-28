@@ -46,11 +46,10 @@ void main() {
     expect(kinds(training.sets), [w, x]);
   });
 
-  test('warm-ups do not change the score, unless it is compared with older sets', () {
+  test('warm-ups count for the score like any other set', () {
     final marked = [_warmUp(40, 10), _working(80, 8)], old = [aSet(40, 10), aSet(80, 8)];
-    expect(scoreSets(marked, WeightUnit.kg), scoreSets([_working(80, 8)], WeightUnit.kg));
-    expect(scoreSets(marked, WeightUnit.kg, countWarmUps: true), scoreSets(old, WeightUnit.kg));
-    expect([haveOldSets(marked), haveOldSets(old), haveOldSets([])], [false, true, false]);
+    expect(scoreSets(marked, WeightUnit.kg), scoreSets(old, WeightUnit.kg));
+    expect(scoreSets(marked, WeightUnit.kg), greaterThan(scoreSets([_working(80, 8)], WeightUnit.kg)));
   });
 
   test('suggestions only look at working sets', () {

@@ -23,17 +23,9 @@ double scoreSet(SetEntry set, WeightUnit unit, {ExerciseInfo? exercise, double? 
   return ((exercise?.loadOf(weight, bodyWeightKg) ?? weight) + 20) * (reps + 30) / 20;
 }
 
-/// Warm-up sets don't count. Older sets don't say whether they were one, so to compare with them,
-/// [countWarmUps] has to be true on both sides.
-int scoreSets(
-  Iterable<SetEntry> sets,
-  WeightUnit unit, {
-  bool countWarmUps = false,
-  ExerciseInfo? exercise,
-  double? bodyWeightKg,
-}) =>
+/// The sum of all [sets], warm-ups included.
+int scoreSets(Iterable<SetEntry> sets, WeightUnit unit, {ExerciseInfo? exercise, double? bodyWeightKg}) =>
     sets
-        .where((set) => countWarmUps || !set.isWarmUp)
         .fold(0.0, (sum, set) => sum + scoreSet(set, unit, exercise: exercise, bodyWeightKg: bodyWeightKg))
         .round();
 
@@ -41,26 +33,22 @@ int scoreSets(
 class ScoreRule {
   final WeightUnit unit;
   final ExerciseLibrary library;
-  final bool countWarmUps;
   final bool useBodyWeight;
 
   ScoreRule(this.unit, this.library, Iterable<Exercise> compared)
-      : countWarmUps = compared.any((exercise) => haveOldSets(exercise.sets)),
-        useBodyWeight = compared.every((exercise) => exercise.bodyWeightKg != null);
+      : useBodyWeight = compared.every((exercise) => exercise.bodyWeightKg != null);
 
   int scoreOf(Exercise exercise) => scoreSets(
         exercise.sets,
         unit,
-        countWarmUps: countWarmUps,
         exercise: library.find(exercise.name),
         bodyWeightKg: useBodyWeight ? exercise.bodyWeightKg : null,
       );
 
-  /// The sum of what its exercises show, so the numbers on screen add up.
-  int scoreOfWorkout(WorkoutInstance workout) =>
-      workout.exercises.fold(0, (sum, exercise) => sum + scoreOf(exercise));
-}
+  bool isCardio(Exercise exercise) => library.find(exercise.name)?.isCardio ?? false;
 
-/// Whether any of the [sets] was logged before they had a kind.
-bool haveOldSets(Iterable<SetEntry> sets) => sets.any((set) => set.kind == null);
+  /// The sum of what its exercises show, so the numbers on screen add up. Cardio has its own score.
+  int scoreOfWorkout(WorkoutInstance workout) =>
+      workout.exercises.where((exercise) => !isCardio(exercise)).fold(0, (sum, exercise) => sum + scoreOf(exercise));
+}
 

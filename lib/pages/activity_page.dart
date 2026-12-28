@@ -3,6 +3,7 @@ import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/activity_stats.dart';
 import 'package:jim_bro/logic/calorie_plan.dart';
+import 'package:jim_bro/logic/cardio_score.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/models/activity_entry.dart';
 import 'package:jim_bro/models/length_unit.dart';
@@ -13,6 +14,7 @@ import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/activity_form.dart';
 import 'package:jim_bro/widgets/day_change.dart';
 import 'package:jim_bro/widgets/glass.dart';
+import 'package:jim_bro/widgets/score_badge.dart';
 import 'package:jim_bro/widgets/steps_card.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
 
@@ -171,6 +173,14 @@ class _ActivityPageState extends State<ActivityPage> with DayChange {
                 ].join(', '),
                 value: entry.isInSteps ? 'In your steps' : _describeKcal(entry),
                 isKnown: entry.kcal != null && !entry.isInSteps,
+                score: switch (scoreCardio(entry, plan.analysis.burnRate)) {
+                  final score? => ScoreBadge(
+                      score: score,
+                      previous: scoreLastCardio(entry, plan.activities, plan.analysis.burnRate),
+                      isCardio: true,
+                    ),
+                  null => null,
+                },
                 trailing: Icon(Icons.edit, size: 18, color: context.palette.muted),
               ),
             ),
@@ -269,9 +279,11 @@ class _ActivityRow extends StatelessWidget {
 
   /// Whether [value] is a number, and not the reason why there is none.
   final bool isKnown;
+  final Widget? score;
   final Widget? trailing;
 
-  const _ActivityRow(this.activity, {this.name, this.details, this.value, this.isKnown = true, this.trailing});
+  const _ActivityRow(this.activity,
+      {this.name, this.details, this.value, this.isKnown = true, this.score, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -297,6 +309,7 @@ class _ActivityRow extends StatelessWidget {
                     Text(name ?? activity.name, style: TextStyle(fontWeight: FontWeight.bold, color: p.ink)),
                     if (details case final details?)
                       Text(details[0].toUpperCase() + details.substring(1), style: TextStyle(fontSize: 13, color: p.muted)),
+                    if (score case final score?) Padding(padding: const EdgeInsets.only(top: 4), child: score),
                   ],
                 ),
                 if (value case final value?)
