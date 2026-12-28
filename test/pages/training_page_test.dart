@@ -129,6 +129,7 @@ void main() {
     await open(tester);
     await tap(tester, find.byTooltip('Plates'));
     expect(find.text('25 + 15 on each side'), findsOneWidget);
+    expect(find.textContaining('10 reps • 20.0 kg • '), findsOneWidget);
     await tap(tester, find.text('Add warm-up sets'));
     expect(find.text('10 reps • 20.0 kg • Warm-up'), findsOneWidget);
     expect(find.text('3 reps • 75.0 kg • Warm-up'), findsOneWidget);

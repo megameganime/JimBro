@@ -52,7 +52,7 @@ Future<PlatesChoice?> showPlates(
               const SizedBox(height: 6),
               for (final set in warmUps)
                 Text(
-                  '${set.reps} reps â€¢ ${unit.format(set.weightKg)} â€¢ ${setup.below(set.weightKg)!.description}',
+                  '${set.reps} reps • ${unit.format(set.weightKg)} • ${setup.below(set.weightKg)!.description}',
                   style: TextStyle(color: ctx.palette.ink2, height: 1.5),
                 ),
               const SizedBox(height: 10),
