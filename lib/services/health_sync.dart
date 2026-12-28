@@ -17,6 +17,7 @@ class HealthSync extends ChangeNotifier {
   HealthSync(this.apps);
 
   Future<void>? _lastJob;
+  AppLifecycleListener? _listener;
 
   /// Health Connect has nothing from more than 30 days before it was allowed.
   static const _allDays = 30;
@@ -24,7 +25,7 @@ class HealthSync extends ChangeNotifier {
   /// Reads what is new now, and each time the user comes back to the app. What they logged is
   /// shared when they leave it, so it's there in the app they open next.
   Future<void> start() {
-    AppLifecycleListener(onResume: update, onHide: share);
+    _listener ??= AppLifecycleListener(onResume: update, onHide: share);
     return update(days: _allDays);
   }
 

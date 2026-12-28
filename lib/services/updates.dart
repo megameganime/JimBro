@@ -74,13 +74,14 @@ class Updates {
   Future<AppRelease?> checkDaily() async {
     final now = DateTime.now();
     if (_lastTry case final last? when now.difference(last).abs() < const Duration(hours: 1)) return null;
-    if (await StorageService.wasUpdateChecked()) return null;
-    _lastTry = now;
     try {
+      if (await StorageService.wasUpdateChecked()) return null;
+      _lastTry = now;
       final release = await check();
       await StorageService.saveUpdateCheck();
       return release == null || wayOf(release) == UpdateWay.website ? null : release;
-    } on UpdateException {
+    } catch (error) {
+      debugPrint('Not checked for updates: $error');
       return null;
     }
   }

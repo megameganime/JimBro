@@ -281,15 +281,18 @@ Future<void> loadFonts() async {
   }
 }
 
-Future<void> startApp(WidgetTester tester, {Size size = const Size(390, 844), double textScale = 1, bool isNew = false}) async {
+Future<void> startApp(WidgetTester tester, {Size size = const Size(390, 844), double textScale = 1, bool isNew = false, MyApp? app}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
-  await tester.pumpWidget(ChangeNotifierProvider(create: (_) => ThemeProvider(), child: MyApp(isNew: isNew)));
+  await tester.pumpWidget(ChangeNotifierProvider(create: (_) => ThemeProvider(), child: app ?? MyApp(isNew: isNew)));
   await tester.pumpAndSettle();
 }
+
+/// Lets nothing be saved, like a full device does, until it's turned off again.
+Future<void> refuseToSave(bool refuse) => AppDatabase.instance.customStatement('PRAGMA query_only = ${refuse ? 'ON' : 'OFF'}');
 
 /// Creates a file for a database that is deleted after the test.
 File aDatabaseFile() {

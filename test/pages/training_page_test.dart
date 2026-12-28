@@ -58,6 +58,49 @@ void main() {
     expect(find.text('Continue'), findsNothing);
   });
 
+  testWidgets('sets that could not be saved are pointed out until they are', (tester) async {
+    await start(tester);
+    final problem = find.textContaining("Your last changes aren't saved");
+    await refuseToSave(true);
+    await tap(tester, find.byTooltip('Log set 1 of Bench'));
+    expect(problem, findsOneWidget);
+    expect(find.textContaining('Rest '), findsOneWidget, reason: 'the timer still runs');
+    await tap(tester, find.text('Try again'));
+    expect(problem, findsOneWidget);
+    expect(await sets(), [[], []]);
+    await tap(tester, find.text('Finish workout'));
+    expect(problem, findsOneWidget, reason: 'the page stays open');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Stay'));
+    expect(problem, findsOneWidget);
+    await refuseToSave(false);
+    await tap(tester, find.text('Try again'));
+    expect(problem, findsNothing);
+    expect(await sets(), [[(60.0, 10)], []]);
+  });
+
+  testWidgets('a set that could not be saved is saved with the next one, or when leaving', (tester) async {
+    await start(tester);
+    final problem = find.textContaining("Your last changes aren't saved");
+    await refuseToSave(true);
+    await tap(tester, find.byTooltip('Log set 1 of Bench'));
+    await refuseToSave(false);
+    await tap(tester, find.byTooltip('Log set 2 of Bench'));
+    expect(problem, findsNothing);
+    expect(await sets(), [[(60.0, 10), (80.0, 8)], []]);
+
+    await refuseToSave(true);
+    await tap(tester, find.byTooltip('Log set 1 of Dips'));
+    expect(problem, findsOneWidget);
+    await refuseToSave(false);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Finish workout'), findsNothing, reason: 'back on the page with the workouts');
+    expect(await sets(), [[(60.0, 10), (80.0, 8)], [(0.0, 12)]]);
+  });
+
   testWidgets('buttons and typing change the numbers', (tester) async {
     await start(tester);
     await tap(tester, find.byTooltip('More weight'));

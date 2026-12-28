@@ -30,7 +30,7 @@ class _UpdateTileState extends State<UpdateTile> {
     String? error;
     try {
       release = await Updates.instance.check();
-      await StorageService.saveUpdateCheck(); // so the home page doesn't ask again today
+      unawaited(StorageService.saveUpdateCheck()); // so the home page doesn't ask again today
     } on UpdateException catch (exception) {
       error = exception.message;
     }

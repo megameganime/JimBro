@@ -11,8 +11,12 @@ class ThemeProvider with ChangeNotifier {
   }
 
   Future<void> load() async {
-    _isDark = await StorageService.getDarkMode();
-    _solidCards = await StorageService.getSolidCards();
+    try {
+      _isDark = await StorageService.getDarkMode();
+      _solidCards = await StorageService.getSolidCards();
+    } catch (error) {
+      debugPrint('Look not loaded: $error'); // the first page says that nothing can be read
+    }
     notifyListeners();
   }
 

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:jim_bro/data/preset_templates.dart';
+import 'package:jim_bro/local_storage/database_file_web.dart' if (dart.library.io) 'package:jim_bro/local_storage/database_file_io.dart';
 import 'package:jim_bro/local_storage/legacy_import.dart';
 import 'package:jim_bro/models/exercise_info.dart' show Equipment, ExerciseKind;
 import 'package:jim_bro/models/workout_models.dart' show SetKind;
@@ -518,6 +519,10 @@ class AppDatabase extends _$AppDatabase {
       debugPrint('Database not closed: $error');
     }
   }
+
+  /// Reads the file of the app's database as it is, also when it can't be opened. Null when there is
+  /// none. Tests replace it.
+  static Future<Uint8List?> Function() readFile = () => readDatabaseFile('jim_bro');
 
   /// Whether a newer version of the app saved the data. This one can't open it.
   bool isFromNewerApp = false;

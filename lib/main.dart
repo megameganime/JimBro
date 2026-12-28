@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
@@ -13,6 +16,7 @@ import 'package:jim_bro/pages/plan_page.dart';
 import 'package:jim_bro/pages/settings_page.dart';
 import 'package:jim_bro/pages/setup_page.dart';
 import 'package:jim_bro/pages/stats_page.dart';
+import 'package:jim_bro/pages/unreadable_page.dart';
 import 'package:jim_bro/pages/weight_edit_page.dart';
 import 'package:jim_bro/pages/workouts_page.dart';
 import 'package:provider/provider.dart';
@@ -20,24 +24,34 @@ import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
+import 'package:jim_bro/widgets/data_problem.dart';
 import 'package:jim_bro/widgets/glass.dart';
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   Formats.follow(binding.platformDispatcher.locale);
-  final isNew = await StorageService.needsSetup().catchError((Object error) {
-    debugPrint('Setup not checked: $error');
-    return false;
-  });
-  runApp(
-    ChangeNotifierProvider(
-      create: (context) => ThemeProvider(),
-      child: MyApp(isNew: isNew),
-    ),
-  );
+  PlatformDispatcher.instance.onError = (error, _) {
+    noticeProblem(error);
+    return false; // it's still written to the log
+  };
+  final app = await MyApp.open();
+  runApp(ChangeNotifierProvider(create: (context) => ThemeProvider(), child: app));
+  await Updates.instance.cleanUp();
+  if (app.isReadable) await startServices();
+}
+
+/// Starts what runs next to the pages, once the data can be read.
+Future<void> startServices() async {
   await Reminders.instance.update();
   await HealthSync.instance.start();
-  await Updates.instance.cleanUp();
+}
+
+final _navigatorKey = GlobalKey<NavigatorState>();
+
+/// Tells the user when [error] means that something wasn't saved and nobody took care of it.
+void noticeProblem(Object error) {
+  final context = _navigatorKey.currentContext;
+  if (context != null && isDataProblem(error)) unawaited(showDataProblem(context));
 }
 
 final RouteObserver<ModalRoute<void>> routeObserver = RouteObserver<ModalRoute<void>>();
@@ -46,7 +60,20 @@ class MyApp extends StatelessWidget {
   /// Whether to start with the pages for new users.
   final bool isNew;
 
-  const MyApp({super.key, this.isNew = false});
+  /// Whether the data could be opened.
+  final bool isReadable;
+
+  const MyApp({super.key, this.isNew = false, this.isReadable = true});
+
+  /// Opens the data to find out which page comes first.
+  static Future<MyApp> open() async {
+    try {
+      return MyApp(isNew: await StorageService.needsSetup());
+    } catch (error) {
+      debugPrint('Data not opened: $error');
+      return const MyApp(isReadable: false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +82,12 @@ class MyApp extends StatelessWidget {
       title: 'JimBro',
       theme: themes.theme,
       highContrastTheme: themes.highContrastTheme,
-      home: isNew ? const SetupPage() : const HomePage(),
+      navigatorKey: _navigatorKey,
+      home: !isReadable
+          ? const UnreadablePage()
+          : isNew
+              ? const SetupPage()
+              : const HomePage(),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: Formats.calendars,
       localeResolutionCallback: (device, _) {

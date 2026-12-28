@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
 import 'package:jim_bro/data/foods.dart';
+import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/photo_database.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
@@ -16,6 +17,7 @@ import 'package:jim_bro/models/measurement.dart';
 import 'package:jim_bro/models/shared_template.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/main.dart';
 import 'package:jim_bro/pages/plan_page.dart';
 import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_apps.dart';
@@ -53,6 +55,11 @@ void testSizes({required double textScale, required bool firstHalf}) {
       useEmptyApp();
       healthApps.state = HealthAccess.denied;
       await _Tour(tester, id, size, textScale).runAsNew();
+
+      // and with a broken file
+      await tester.pumpWidget(const SizedBox());
+      useDatabase(aDatabaseFile()..writeAsStringSync('not a database, ' * 500));
+      await _Tour(tester, id, size, textScale).runWithoutData();
     });
   }
 }
@@ -141,6 +148,18 @@ class _Tour {
         await _settings();
       });
 
+  /// Without data that can be opened.
+  Future<void> runWithoutData() => _watch(() async {
+        await startApp(tester, size: size, textScale: textScale, app: await MyApp.open());
+        await step('unreadable');
+        await step('unreadable-again', () => press(find.text('Try again')));
+        await tester.pumpWidget(const SizedBox());
+        AppDatabase.instance.isFromNewerApp = true;
+        await startApp(tester, size: size, textScale: textScale, app: await MyApp.open());
+        await step('too-old');
+        await step('too-old-answer', () => press(find.text('Update')));
+      }, hasData: false);
+
   Future<void> runAsNew() => _watch(() async {
         await startApp(tester, size: size, textScale: textScale, isNew: true);
         await step('setup');
@@ -159,7 +178,7 @@ class _Tour {
         await step('home-empty-end', () => scroll(3000));
       });
 
-  Future<void> _watch(Future<void> Function() walk) async {
+  Future<void> _watch(Future<void> Function() walk, {bool hasData = true}) async {
     final onError = FlutterError.onError;
     FlutterError.onError = (details) {
       final place = RegExp(r'lib/[\w/]+\.dart:\d+').firstMatch('$details')?.group(0) ?? '';
@@ -169,7 +188,7 @@ class _Tour {
       await walk();
     } finally {
       FlutterError.onError = onError;
-      await Reminders.instance.save(const ReminderSettings()); // stops their timer
+      if (hasData) await Reminders.instance.save(const ReminderSettings()); // stops their timer
     }
     expect(_problems, isEmpty);
   }
@@ -511,6 +530,12 @@ class _Tour {
     await step('training-rest', () => press(find.byTooltip('Log set 1 of Dips')));
     await keyboard();
     await step('training-end', () => scrollTo(find.text('Finish workout').last));
+    await refuseToSave(true);
+    await step('training-unsaved', () => press(find.text('Finish workout').last));
+    await step('training-leave', back);
+    await press(find.text('Stay'));
+    await refuseToSave(false);
+    await press(find.text('Try again'));
     await back();
     await step('edit-workout', () => press(find.text('Edit').first));
     await keyboard();

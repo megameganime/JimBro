@@ -10,6 +10,7 @@ import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_page.dart';
+import 'package:jim_bro/pages/unreadable_page.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/updates.dart';
@@ -52,7 +53,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadFirst();
     HealthSync.instance.addListener(_loadAll);
     // phones keep an app open for days, so coming back to it counts too
     _lifecycle = AppLifecycleListener(onResume: _offerUpdate);
@@ -77,6 +78,17 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
 
   @override
   void onNewDay(DateTime lastDay) => _loadAll();
+
+  /// The start of the app only checks whether the database opens. Some of it may still be damaged.
+  Future<void> _loadFirst() async {
+    try {
+      await _load();
+    } catch (error) {
+      debugPrint('Home page not loaded: $error');
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const UnreadablePage()));
+    }
+  }
 
   void _loadAll() {
     _load();

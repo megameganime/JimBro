@@ -9,6 +9,7 @@ import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/food_entry.dart';
 import 'package:jim_bro/models/meal.dart';
 import 'package:jim_bro/models/measurement.dart';
+import 'package:jim_bro/pages/unreadable_page.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
@@ -17,7 +18,7 @@ import '../helpers.dart';
 
 const _pages = [
   '/', '/settings', '/weight-edit', '/workouts', '/exercises', '/stats', '/measurements', //
-  '/meals', '/food', '/food-choices', '/activity', '/plan', 'training',
+  '/meals', '/food', '/food-choices', '/activity', '/plan', 'training', 'unsaved', 'unreadable',
 ];
 
 /// What a page with every kind of card shows.
@@ -100,6 +101,14 @@ void main() {
         if (page == 'training') {
           navigator.pushNamed('/workouts');
           await tap(tester, find.text('Continue'));
+        } else if (page == 'unsaved') {
+          navigator.pushNamed('/workouts');
+          await tap(tester, find.text('Continue'));
+          await refuseToSave(true);
+          await tap(tester, find.byTooltip('Log set 2 of Bench'));
+          expect(find.text('Try again'), findsOneWidget);
+        } else if (page == 'unreadable') {
+          navigator.push(MaterialPageRoute<void>(builder: (_) => const UnreadablePage()));
         } else if (page != '/') {
           navigator.pushNamed(page);
         }
@@ -110,6 +119,7 @@ void main() {
           if (!result.passed) problems.add('$page: ${result.reason}');
         }
         problems.addAll([for (final text in await _findFaintTexts(tester)) '$page: $text']);
+        await refuseToSave(false);
         navigator.popUntil((route) => route.isFirst);
         await tester.pumpAndSettle();
       }

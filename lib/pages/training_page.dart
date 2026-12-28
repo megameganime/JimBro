@@ -59,7 +59,10 @@ class _TrainingPageState extends State<TrainingPage> {
   /// The rest after the last set of [ExerciseTraining], until it's over.
   ({ExerciseTraining after, DateTime start, Duration length})? _rest;
   late WorkoutInstance _workout = widget.workout;
-  Future<void> _saved = Future.value();
+  Future<bool> _saved = Future.value(true);
+
+  /// Whether the last change couldn't be saved.
+  bool _isUnsaved = false;
 
   @override
   void initState() {
@@ -131,7 +134,8 @@ class _TrainingPageState extends State<TrainingPage> {
     );
   }
 
-  Future<void> _save({bool finished = false}) {
+  /// Saves the whole workout. Returns whether that worked, and the page says so if it didn't.
+  Future<bool> _save({bool finished = false}) {
     final workout = _workout.copyWith(
       exercises: [for (final exercise in _exercises!) exercise.toExercise()],
       finished: finished,
@@ -139,13 +143,36 @@ class _TrainingPageState extends State<TrainingPage> {
     // one after the other, so an older state never replaces a newer one
     final previous = _saved;
     return _saved = () async {
+      await previous; // if that didn't work, this saves everything again
+      var isSaved = true;
       try {
-        await previous;
-      } catch (_) {
-        // this saves everything again
+        await StorageService.saveWorkoutInstance(workout);
+      } catch (error) {
+        debugPrint('Workout not saved: $error');
+        isSaved = false;
       }
-      await StorageService.saveWorkoutInstance(workout);
+      if (mounted && _isUnsaved == isSaved) setState(() => _isUnsaved = !isSaved);
+      return isSaved;
     }();
+  }
+
+  /// Tries again to save before the user leaves, and asks if that still doesn't work.
+  Future<void> _leave() async {
+    final canLeave = await _save() ||
+        mounted &&
+            (await showGlassDialog<bool>(
+                  context: context,
+                  builder: (ctx) => GlassDialog(
+                    title: const Text('Leave without saving?'),
+                    content: const Text('Your last changes would be lost.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Stay')),
+                      ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Leave')),
+                    ],
+                  ),
+                ) ??
+                false);
+    if (canLeave && mounted) Navigator.of(context).pop();
   }
 
   void _log(int exercise, int set) {
@@ -301,64 +328,75 @@ class _TrainingPageState extends State<TrainingPage> {
       });
 
   Future<void> _finish() async {
-    await _save(finished: true);
+    if (!await _save(finished: true)) return;
     unawaited(Reminders.instance.update()); // workouts burn calories
     if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final exercises = _exercises;
-    return GlassScaffold(
-      appBar: glassAppBar(
-        context,
-        title: Text(widget.workout.name ?? 'Workout'),
-        actions: [
-          IconButton(
-            tooltip: 'Workout note',
-            icon: const Icon(Icons.edit_note),
-            onPressed: exercises == null ? null : _editWorkoutNote,
-          ),
-        ],
-      ),
-      bottomNavigationBar: _buildRest(),
-      body: Builder(
-        builder: (context) => SingleChildScrollView(
-          padding: glassPagePadding(context, maxWidth: 620),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (exercises != null) ...[
-                if (_workout.note case final note?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: NoteText(note, onTap: _editWorkoutNote),
+    final exercises = _exercises, rest = _buildRest();
+    return PopScope(
+      canPop: !_isUnsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: GlassScaffold(
+        appBar: glassAppBar(
+          context,
+          title: Text(widget.workout.name ?? 'Workout'),
+          actions: [
+            IconButton(
+              tooltip: 'Workout note',
+              icon: const Icon(Icons.edit_note),
+              onPressed: exercises == null ? null : _editWorkoutNote,
+            ),
+          ],
+        ),
+        bottomNavigationBar: _isUnsaved
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [_UnsavedBar(isLast: rest == null, onRetry: _save), ?rest],
+              )
+            : rest,
+        body: Builder(
+          builder: (context) => SingleChildScrollView(
+            padding: glassPagePadding(context, maxWidth: 620),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (exercises != null) ...[
+                  if (_workout.note case final note?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: NoteText(note, onTap: _editWorkoutNote),
+                    ),
+                  for (final (index, exercise) in exercises.indexed)
+                    Column(
+                      key: ObjectKey(exercise),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildExercise(index, exercise),
+                        if (exercise.exercise.superset && index < exercises.length - 1)
+                          const SupersetLink()
+                        else
+                          const SizedBox(height: 14),
+                      ],
+                    ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.add, size: 20),
+                    label: const Text('Add Exercise'),
+                    onPressed: _addExercise,
                   ),
-                for (final (index, exercise) in exercises.indexed)
-                  Column(
-                    key: ObjectKey(exercise),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildExercise(index, exercise),
-                      if (exercise.exercise.superset && index < exercises.length - 1)
-                        const SupersetLink()
-                      else
-                        const SizedBox(height: 14),
-                    ],
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.flag, size: 20),
+                    label: const Text('Finish workout'),
+                    onPressed: _finish,
                   ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.add, size: 20),
-                  label: const Text('Add Exercise'),
-                  onPressed: _addExercise,
-                ),
-                const SizedBox(height: 8),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.flag, size: 20),
-                  label: const Text('Finish workout'),
-                  onPressed: _finish,
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -682,4 +720,39 @@ class _SetFieldsState extends State<_SetFields> {
       ),
     );
   }
+}
+
+/// Says that the last change isn't saved, until it is.
+class _UnsavedBar extends StatelessWidget {
+  /// Whether nothing is below it.
+  final bool isLast;
+  final VoidCallback onRetry;
+
+  const _UnsavedBar({required this.isLast, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => GlassBar(
+        edge: AxisDirection.up,
+        child: SafeArea(
+          top: false,
+          bottom: isLast,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      "Your last changes aren't saved. Is your device full?",
+                      style: TextStyle(fontWeight: FontWeight.bold, color: context.palette.red),
+                    ),
+                  ),
+                ),
+                TextButton(onPressed: onRetry, child: const Text('Try again')),
+              ],
+            ),
+          ),
+        ),
+      );
 }
