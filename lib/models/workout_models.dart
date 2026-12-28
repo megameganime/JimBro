@@ -80,6 +80,13 @@ class WorkoutTemplate {
   String toString() => jsonEncode(toJson());
 }
 
+/// Whether the day of a workout is over at [now]. Someone who trains late goes on after midnight, so
+/// it isn't until the last set was a while ago.
+bool isWorkoutOver(DateTime day, DateTime? lastSetAt, DateTime now) {
+  if (!DateTime(day.year, day.month, day.day).isBefore(DateTime(now.year, now.month, now.day))) return false;
+  return lastSetAt == null || now.difference(lastSetAt).abs() >= const Duration(hours: 3);
+}
+
 class WorkoutInstance {
   final String id;
   final String? templateId;
@@ -117,14 +124,11 @@ class WorkoutInstance {
   })  : createdAt = createdAt ?? DateTime.now(),
         note = textOrNull(note);
 
-  /// True once the day of the workout is over.
-  bool get isPastDay {
-    final now = DateTime.now();
-    return DateTime(date.year, date.month, date.day).isBefore(DateTime(now.year, now.month, now.day));
-  }
+  /// True once nobody goes on with it anymore, see [isWorkoutOver].
+  bool get isOver => isWorkoutOver(date, lastSetAt, DateTime.now());
 
-  /// A workout is finished when the user says so, or when a new day has started.
-  bool get isFinished => finished || isPastDay;
+  /// A workout is finished when the user says so, or when its day is over.
+  bool get isFinished => finished || isOver;
 
   /// Without a value, everything stays as it is. An empty [note] removes it.
   WorkoutInstance copyWith({

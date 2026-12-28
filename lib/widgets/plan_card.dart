@@ -15,6 +15,9 @@ import 'package:jim_bro/widgets/trend_chart.dart';
 /// Card with today's workout from the training plan.
 class PlanCard extends StatelessWidget {
   final PlanOfTheDay plan;
+
+  /// The workout from yesterday that the user is still doing, shown until it's finished.
+  final WorkoutInstance? late;
   final ExerciseLibrary library;
   final ReminderSettings reminders;
 
@@ -24,25 +27,26 @@ class PlanCard extends StatelessWidget {
   const PlanCard({
     super.key,
     required this.plan,
+    this.late,
     required this.library,
     required this.reminders,
     required this.onChanged,
   });
 
-  Future<void> _train(BuildContext context, WorkoutTemplate template) async {
-    final navigator = Navigator.of(context);
-    var workout = plan.workout;
-    if (workout == null) {
-      workout = WorkoutInstance.fromTemplate(template);
-      await StorageService.saveWorkoutInstance(workout);
-    }
-    await navigator.push(MaterialPageRoute<void>(builder: (_) => TrainingPage(workout!)));
+  Future<void> _start(BuildContext context, WorkoutTemplate template) async {
+    final workout = WorkoutInstance.fromTemplate(template);
+    await StorageService.saveWorkoutInstance(workout);
+    if (context.mounted) await _train(context, workout);
+  }
+
+  Future<void> _train(BuildContext context, WorkoutInstance workout) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TrainingPage(workout)));
     await Reminders.instance.update();
   }
 
   @override
   Widget build(BuildContext context) {
-    final template = plan.template, next = plan.next;
+    final template = plan.template, next = plan.next, late = this.late;
     // the home page reads everything again when the user comes back
     void openPlan() => Navigator.of(context).pushNamed('/plan');
 
@@ -52,14 +56,18 @@ class PlanCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: Eyebrow('Plan of the day')),
+              Expanded(child: Eyebrow(late == null ? 'Plan of the day' : "Yesterday's workout")),
               if (!plan.plan.isEmpty) ...[
                 CardAction(icon: Icons.edit_calendar, tooltip: 'Change the plan', onTap: openPlan),
                 reminderAction(context, ReminderKind.training, reminders: reminders, onChanged: onChanged),
               ],
             ],
           ),
-          if (plan.plan.isEmpty) ...[
+          if (late != null) ...[
+            GradientText(late.name ?? 'Workout', fontSize: 24),
+            ..._buildExercises(context, [for (final exercise in late.exercises) exercise.name]),
+            _buildButton('Continue', () => _train(context, late)),
+          ] else if (plan.plan.isEmpty) ...[
             const SizedBox(height: 8),
             Text(
               'Your workout of the day shows up here.',
@@ -98,17 +106,30 @@ class PlanCard extends StatelessWidget {
         final days => ' on ${weekdays[(plan.today.weekday - 1 + days) % 7]}',
       };
 
-  List<Widget> _buildTemplate(BuildContext context, WorkoutTemplate template) {
+  List<Widget> _buildExercises(BuildContext context, List<String> names) {
     final p = context.palette;
-    final muscles = {for (final name in template.exerciseNames) ?library.find(name)?.muscle};
+    final muscles = {for (final name in names) ?library.find(name)?.muscle};
     return [
       if (muscles.isNotEmpty) ...[
         const SizedBox(height: 6),
         Text(muscles.join(' • '), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
       ],
       const SizedBox(height: 6),
-      Text(template.exerciseNames.join(', '), style: TextStyle(fontSize: 14, height: 1.4, color: p.muted)),
+      Text(names.join(', '), style: TextStyle(fontSize: 14, height: 1.4, color: p.muted)),
       const SizedBox(height: 12),
+    ];
+  }
+
+  Widget _buildButton(String label, VoidCallback onPressed) => ElevatedButton.icon(
+        icon: const Icon(Icons.play_arrow, size: 18),
+        label: Text(label),
+        onPressed: onPressed,
+      );
+
+  List<Widget> _buildTemplate(BuildContext context, WorkoutTemplate template) {
+    final p = context.palette, workout = plan.workout;
+    return [
+      ..._buildExercises(context, template.exerciseNames),
       if (plan.isDone)
         Row(
           children: [
@@ -117,12 +138,10 @@ class PlanCard extends StatelessWidget {
             Expanded(child: Text('Done', style: TextStyle(fontWeight: FontWeight.bold, color: p.green))),
           ],
         )
+      else if (workout == null)
+        _buildButton('Start', () => _start(context, template))
       else
-        ElevatedButton.icon(
-          icon: const Icon(Icons.play_arrow, size: 18),
-          label: Text(plan.workout == null ? 'Start' : 'Continue'),
-          onPressed: () => _train(context, template),
-        ),
+        _buildButton('Continue', () => _train(context, workout)),
     ];
   }
 }

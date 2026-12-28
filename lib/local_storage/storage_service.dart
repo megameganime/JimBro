@@ -604,7 +604,7 @@ class StorageService {
     final records = <SharedRecord>[];
     for (final row in rows) {
       final entry = entries[row.id], end = row.lastSetAt;
-      final isDone = row.finished || row.day.compareTo(dayKey(now)) < 0;
+      final isDone = row.finished || isWorkoutOver(DateTime.parse(row.day), end, now);
       // without the time of a set, nobody knows when it was
       if (row.day.compareTo(first) < 0 || !isDone || entry == null || entry.minutes <= 0 || end == null || end.isAfter(now)) continue;
       if (measured.contains(row.id)) continue;
@@ -1220,6 +1220,12 @@ class StorageService {
     return _load(await query.get());
   }
 
+  /// The workout from yesterday that the user is still doing after midnight, or null.
+  static Future<WorkoutInstance?> getLateWorkout() async {
+    final now = DateTime.now(), yesterday = DateTime(now.year, now.month, now.day - 1);
+    return (await getWorkoutInstancesForDate(yesterday)).where((workout) => !workout.isFinished).lastOrNull;
+  }
+
   /// Workouts from the day of [start] up to, but not including, the day of [end].
   static Future<List<WorkoutInstance>> getWorkoutsBetween(DateTime start, DateTime end) async {
     final query = _db.select(_db.workouts)
@@ -1385,10 +1391,10 @@ class StorageService {
     if (easyTemplateIds.contains(template?.id)) return []; // not the time for more weight
     final List<(String, String?)> exercises;
     // so far it may only have warm-up sets
-    WorkoutInstance? unfinished;
+    WorkoutInstance? unfinished = await getLateWorkout();
     if (template != null) {
       exercises = [for (final (i, name) in template.exerciseNames.indexed) (name, template.exerciseTargets[i])];
-      if (!plan.isDone) unfinished = plan.workout;
+      if (!plan.isDone) unfinished ??= plan.workout;
     } else {
       final latest = _db.select(_db.workouts)
         ..where((w) =>

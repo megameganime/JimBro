@@ -13,6 +13,17 @@ void main() {
     expect(on(daysAgo(-1)).isFinished, isFalse);
   });
 
+  test('a workout goes on after midnight until its last set was a while ago', () {
+    final day = DateTime(2026, 3, 9), last = DateTime(2026, 3, 9, 23, 50);
+    expect(isWorkoutOver(day, null, DateTime(2026, 3, 9, 23, 59)), isFalse);
+    expect(isWorkoutOver(day, last, DateTime(2026, 3, 10, 0, 10)), isFalse);
+    expect(isWorkoutOver(day, last, DateTime(2026, 3, 10, 2, 49)), isFalse);
+    expect(isWorkoutOver(day, last, DateTime(2026, 3, 10, 2, 50)), isTrue);
+    expect(isWorkoutOver(day, last, DateTime(2026, 3, 10, 8)), isTrue);
+    expect(isWorkoutOver(day, null, DateTime(2026, 3, 10, 0, 10)), isTrue, reason: 'nobody knows when it was');
+    expect(isWorkoutOver(day, DateTime(2026, 3, 12), DateTime(2026, 3, 10, 0, 10)), isTrue, reason: 'the clock was wrong');
+  });
+
   test('workouts survive being saved as JSON', () {
     final workout = WorkoutInstance(id: 'w', templateId: 't', date: daysAgo(3), finished: true, exercises: [
       anExercise('Bench', [aSet(80, 8, 30), aSet(82.5, 6)]),

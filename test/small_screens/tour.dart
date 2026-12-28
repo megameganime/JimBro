@@ -832,6 +832,20 @@ class _Tour {
       await step('settings-${name.toLowerCase().replaceAll(' ', '-')}', () => scrollTo(find.text(healthApps.name)));
       await step('settings-${name.toLowerCase().replaceAll(' ', '-')}-end', () => scrollTo(find.text('Share weight')));
     }
+    // still training after midnight
+    await StorageService.saveWorkoutInstance(WorkoutInstance(
+      id: 'late',
+      name: 'Upper body on a Wednesday evening',
+      date: daysAgo(1),
+      exercises: [Exercise(id: 'late', name: 'Barbell Bench Press', sets: [SetEntry(weightKg: 60, reps: 8)])],
+      lastSetAt: DateTime.now(),
+    ));
+    await back();
+    await step('home-late', () => scrollTo(find.text('Continue')));
+    await press(find.text('Continue'));
+    await back();
+    await scroll(-6000);
+    await press(find.byTooltip('Settings'));
     await scrollTo(find.text('Export backup'));
     await step('backup-saved', () => press(find.text('Export backup')));
     (Files.instance as FakeFiles).toOpen = (Files.instance as FakeFiles).saved.values.single;

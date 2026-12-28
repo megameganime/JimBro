@@ -41,6 +41,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
   final GlobalKey<WeightChartState> _weightChartKey = GlobalKey<WeightChartState>();
   CaloriePlan? _plan;
   PlanOfTheDay? _planOfTheDay;
+  WorkoutInstance? _late;
   ExerciseLibrary _library = ExerciseLibrary();
   ReminderSettings _reminders = const ReminderSettings();
   bool? _healthApps; // whether other apps are read, or null where there are none
@@ -77,6 +78,9 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
   }
 
   @override
+  WorkoutInstance? get lateWorkout => _late;
+
+  @override
   void onNewDay(DateTime lastDay) => _loadAll();
 
   /// The start of the app only checks whether the database opens. Some of it may still be damaged.
@@ -103,6 +107,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
     final healthApps = hasHealthApps ? await StorageService.getHealthApps() : null;
     final order = await StorageService.getHomeOrder();
     final planOfTheDay = await StorageService.getPlanOfTheDay();
+    final late = await StorageService.getLateWorkout();
     final suggestions = await StorageService.getSuggestions(planOfTheDay);
     final unit = await StorageService.getUnit();
     final library = await StorageService.getExerciseLibrary();
@@ -113,6 +118,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
       _healthApps = healthApps;
       _order = order;
       _planOfTheDay = planOfTheDay;
+      _late = late;
       _suggestions = suggestions;
       _unit = unit;
       _library = library;
@@ -299,7 +305,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
         HomeCard.eaten => CaloriesChart(plan: plan, reminders: _reminders, onChanged: _load),
         // pass the GlobalKey so we can call refresh() from didPopNext
         HomeCard.weight => WeightChart(key: _weightChartKey, analysis: plan.analysis, reminders: _reminders, onChanged: _load),
-        HomeCard.plan => PlanCard(plan: _planOfTheDay!, library: _library, reminders: _reminders, onChanged: _load),
+        HomeCard.plan => PlanCard(plan: _planOfTheDay!, late: _late, library: _library, reminders: _reminders, onChanged: _load),
         HomeCard.recommendation => _buildRecommendations(),
       };
 

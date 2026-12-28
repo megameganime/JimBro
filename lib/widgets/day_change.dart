@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:jim_bro/models/workout_models.dart';
 
 /// For pages that show something for today. Apps stay open overnight, on phones in the background and
 /// on computers in a window.
@@ -14,6 +15,10 @@ mixin DayChange<T extends StatefulWidget> on State<T> {
 
   /// Called when a new day has started since [lastDay], to load everything again.
   void onNewDay(DateTime lastDay);
+
+  /// The workout from the day before that the page still shows as going on. Once it's over, its day is
+  /// too.
+  WorkoutInstance? get lateWorkout => null;
 
   @override
   void initState() {
@@ -32,8 +37,11 @@ mixin DayChange<T extends StatefulWidget> on State<T> {
 
   void _checkDay() {
     final today = DateUtils.dateOnly(clock()), lastDay = _day;
-    if (today == lastDay) return;
-    _day = today;
-    onNewDay(lastDay);
+    if (today != lastDay) {
+      _day = today;
+      onNewDay(lastDay);
+    } else if (lateWorkout case final late? when isWorkoutOver(late.date, late.lastSetAt, clock())) {
+      onNewDay(late.date);
+    }
   }
 }

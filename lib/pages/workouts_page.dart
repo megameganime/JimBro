@@ -44,6 +44,7 @@ class WorkoutsPage extends StatefulWidget {
 class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
   DateTime _selectedDate = DateTime.now();
   List<WorkoutInstance> _instances = [];
+  WorkoutInstance? _late; // the one of [_instances] that went on after midnight
   // what was done last time, by workout instance id
   Map<String, List<Exercise>> _previousExercises = {};
   // what the scores are compared to, by workout instance id
@@ -58,17 +59,27 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
   @override
   void initState() {
     super.initState();
-    _loadAll().then((_) {
-      if (widget.create && mounted) _showCreateWorkoutDialog();
-    });
+    _loadFirst();
+  }
+
+  Future<void> _loadFirst() async {
+    if (!widget.create) _selectedDate = (await StorageService.getLateWorkout())?.date ?? _selectedDate;
+    await _loadAll();
+    if (widget.create && mounted) await _showCreateWorkoutDialog();
   }
 
   @override
-  void onNewDay(DateTime lastDay) {
+  WorkoutInstance? get lateWorkout => _late;
+
+  @override
+  Future<void> onNewDay(DateTime lastDay) async {
+    final late = await StorageService.getLateWorkout();
+    if (!mounted) return;
     // a dialog or a workout on top of this page belongs to the day it was opened on
     final isInFront = ModalRoute.of(context)?.isCurrent ?? false;
-    if (isInFront && DateUtils.isSameDay(_selectedDate, lastDay)) _selectedDate = DateTime.now();
-    _loadAll();
+    final wasToday = DateUtils.isSameDay(_selectedDate, lastDay) || DateUtils.isSameDay(_selectedDate, _late?.date);
+    if (isInFront && late == null && wasToday) _selectedDate = DateTime.now();
+    await _loadAll();
   }
 
   Future<void> _loadAll() async {
@@ -100,6 +111,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
       _library = library;
       _pinnedNotes = pinnedNotes;
       _instances = instances;
+      _late = DateUtils.isSameDay(_selectedDate, DateTime.now()) ? null : instances.where((inst) => !inst.isFinished).lastOrNull;
       _previousExercises = previousExercises;
       _comparisons = comparisons;
       _usedNames = usedNames;
@@ -796,7 +808,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
                 tooltip: 'More',
                 onSelected: (action) => action(),
                 itemBuilder: (context) => [
-                  if (!DateUtils.isSameDay(inst.date, DateTime.now()))
+                  if (inst.isFinished && !DateUtils.isSameDay(inst.date, DateTime.now()))
                     PopupMenuItem(value: () => _repeatWorkout(inst), child: const Text('Repeat today')),
                   if (inst.isFinished && inst.exercises.any((exercise) => exercise.sets.isNotEmpty))
                     PopupMenuItem(
@@ -820,7 +832,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
                 child: const Text('Edit'),
               ),
               // past days are finished automatically, so there is nothing to toggle
-              if (!inst.isPastDay)
+              if (!inst.isOver)
                 inst.finished
                     ? TextButton(
                         onPressed: () => _saveWorkout(inst.copyWith(finished: false)),
