@@ -2,6 +2,20 @@
 
 GitHub shows the text of a version on its release page, and the app shows it before it updates. Keep it short and plain, and use these headings: ✨ New Features, ⚙️ Changes, 🚀 Improvements, 🧩 Fixes, 🧹 Removals, 🔧 Under the hood.
 
+## 1.3.2
+
+### ✨ New Features
+- Save a backup in a folder of your choice every week, on Android, Windows and Linux
+- A reminder when your data had no backup for a month. You can turn it off
+
+### 🚀 Improvements
+- A workout can be continued after midnight, until three hours after its last set
+- The app asks once when a weight or a set looks like a typing mistake, so your records stay right
+- Links and green texts are easier to read in the light theme
+
+### 🧩 Fixes
+- The dots between suggested warm-up sets are shown correctly
+
 ## 1.3.1
 
 ### ✨ New Features
