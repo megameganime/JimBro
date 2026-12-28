@@ -58,7 +58,8 @@ Future<List<String>> _findFaintTexts(WidgetTester tester) async {
   for (final element in find.byType(RichText).evaluate()) {
     final paragraph = element.renderObject! as RenderParagraph;
     final style = paragraph.text.style, color = style?.color, text = paragraph.text.toPlainText();
-    final area = MatrixUtils.transformRect(paragraph.getTransformTo(null), Offset.zero & paragraph.size).inflate(1);
+    // letters like g can reach a pixel out of their line, depending on the system
+    final area = MatrixUtils.transformRect(paragraph.getTransformTo(null), Offset.zero & paragraph.size).inflate(2);
     final isShown = area.left >= 0 && area.top >= 0 && area.right < size.width && area.bottom < size.height;
     final button = element.findAncestorWidgetOfExactType<IconButton>(), isOff = button != null && button.onPressed == null;
     // the gradients are checked on their own

@@ -61,7 +61,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     surface: Color(0xFFFFFFFF),
     ink: Color(0xFF0D0E14),
     ink2: Color(0xFF2B2D38),
-    muted: Color(0xFF575B6A),
+    muted: Color(0xFF525665),
     line: Color(0xFFE3E5EC),
     soft: Color(0x0F1A1E46),
     track: Color(0x1A1A1E46),
