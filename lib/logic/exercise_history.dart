@@ -15,12 +15,16 @@ class ExerciseSession {
   /// Of the user at that time, in their unit.
   final double? bodyWeight;
 
+  /// Whether it was in a starting or deload week, which is easier on purpose.
+  final bool isEasy;
+
   const ExerciseSession({
     required this.workoutId,
     required this.day,
     this.workoutName,
     this.note,
     this.bodyWeight,
+    this.isEasy = false,
     required this.sets,
   });
 
@@ -31,6 +35,7 @@ class ExerciseSession {
         workoutName: workoutName,
         note: note,
         bodyWeight: bodyWeight,
+        isEasy: isEasy,
         sets: [for (final set in sets) set.copyWith(weightKg: exercise.loadOf(set.weightKg, bodyWeight))],
       );
 }

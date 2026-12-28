@@ -122,6 +122,8 @@ class _PlanPageState extends State<PlanPage> {
             child: DropdownButtonFormField<String?>(
               key: ValueKey(weekdays[i]),
               isExpanded: true,
+              itemHeight: null,
+              selectedItemBuilder: selectedTemplate(_templates, none: 'Rest day'),
               initialValue: template?.id,
               items: templateItems(_templates, none: 'Rest day'),
               onChanged: (id) => _change(plan.copyWith(week: [...plan.week]..[i] = _find(id))),
@@ -141,6 +143,8 @@ class _PlanPageState extends State<PlanPage> {
                     // the field keeps its own value, so it has to start again when another moves here
                     key: ValueKey((i, plan.rotation.length, template.id)),
                     isExpanded: true,
+                    itemHeight: null,
+                    selectedItemBuilder: selectedTemplate(_templates),
                     initialValue: template.id,
                     items: templateItems(_templates),
                     onChanged: (id) => _change(plan.copyWith(rotation: [...plan.rotation]..[i] = _find(id)!)),

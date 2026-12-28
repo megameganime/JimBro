@@ -94,18 +94,22 @@ class ExerciseLibrary {
   }
 }
 
-/// The workout templates that come with the app.
+/// The ids of the built-in templates for easier weeks.
+final easyTemplateIds = {for (final preset in presetTemplates) preset.easyId};
+
+/// The workout templates that come with the app, those for easier weeks last.
 final List<WorkoutTemplate> builtInTemplates = () {
   final library = ExerciseLibrary();
   return [
-    for (final preset in presetTemplates)
-      WorkoutTemplate(
-        id: preset.id,
-        name: preset.name,
-        exerciseNames: [for (final slot in preset.exercises) slot.name],
-        exerciseIds: [for (final slot in preset.exercises) library.find(slot.name)!.id],
-        exerciseTargets: [for (final slot in preset.exercises) slot.target],
-        isBuiltIn: true,
-      ),
+    for (final isEasy in [false, true])
+      for (final preset in presetTemplates)
+        WorkoutTemplate(
+          id: isEasy ? preset.easyId : preset.id,
+          name: isEasy ? preset.easyName : preset.name,
+          exerciseNames: [for (final slot in preset.exercises) slot.name],
+          exerciseIds: [for (final slot in preset.exercises) library.find(slot.name)!.id],
+          exerciseTargets: [for (final slot in preset.exercises) isEasy ? slot.easyTarget : slot.target],
+          isBuiltIn: true,
+        ),
   ];
 }();

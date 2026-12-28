@@ -315,7 +315,9 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String?>(
-                          isExpanded: true, // long names are cut off instead of overflowing
+                          isExpanded: true,
+                          itemHeight: null,
+                          selectedItemBuilder: selectedTemplate(_templates, none: 'None / New'),
                           initialValue: selectedTemplateId,
                           items: templateItems(_templates, none: 'None / New'),
                           onChanged: (v) => setDialogState(() {
@@ -496,7 +498,9 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
-                  isExpanded: true, // long names are cut off instead of overflowing
+                  isExpanded: true,
+                  itemHeight: null,
+                  selectedItemBuilder: selectedTemplate(_templates, none: 'None / New'),
                   // the template may have been deleted since
                   initialValue: _templates.any((template) => template.id == selectedTemplateId) ? selectedTemplateId : null,
                   items: templateItems(_templates, none: 'None / New'),

@@ -301,6 +301,30 @@ void main() {
     expect(find.text('12 reps • 11.0 kg'), findsOneWidget);
   });
 
+  testWidgets('an easier week has fewer sets, and the weeks after it go on from before', (tester) async {
+    const id = 'preset-lower-strength-1', name = 'Smith Machine Squat';
+    Exercise squat(List<SetEntry> sets, String target) => Exercise(id: 'squat', name: name, sets: sets, target: target);
+    const usual = '5–7 sets of 6–8 reps, including 2–4 warm-up sets', easy = '4–6 sets of 6–8 reps, including 2–4 warm-up sets';
+    SetEntry warmUp() => aSet(40, 10).copyWith(kind: SetKind.warmUp);
+    SetEntry working(double weight, int reps) => aSet(weight, reps).copyWith(kind: SetKind.working);
+    await logWorkout(daysAgo(14), template: id, id: 'usual', [
+      squat([warmUp(), warmUp(), working(100, 8), working(100, 8), working(100, 8)], usual),
+    ]);
+    await logWorkout(daysAgo(0), template: '$id-easy', id: 'easy', [squat([], easy)]);
+    await open(tester);
+    expect(find.textContaining('Easier week'), findsOneWidget);
+    expect(find.text('10 reps • 40.0 kg • Warm-up'), findsNWidgets(2));
+    expect(find.text('8 reps • 100.0 kg'), findsNWidgets(2), reason: 'one less than usual');
+    expect(find.textContaining('Try '), findsNothing);
+
+    await logWorkout(daysAgo(7), template: '$id-easy', id: 'easy', [squat([warmUp(), warmUp(), working(60, 6)], easy)]);
+    await logWorkout(daysAgo(0), template: id, id: 'now', [squat([], usual)]);
+    await tester.pumpWidget(const SizedBox()); // the app was closed
+    await open(tester);
+    expect(find.textContaining('Easier week'), findsNothing);
+    expect(find.text('Try 6 reps • 102.5 kg'), findsOneWidget);
+  });
+
   testWidgets('new sets need reps or a time', (tester) async {
     await logWorkout(daysAgo(0), [anExercise('Squat', [])]);
     await open(tester);

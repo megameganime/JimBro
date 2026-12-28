@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -35,6 +36,12 @@ SetEntry? suggestSet(
     if (lighter > 0) return suggest(lighter, target.minReps);
   }
   return suggest(weight, reps + 1);
+}
+
+/// The sets to go on from. Those of easy weeks only count when there are no others.
+Iterable<List<SetEntry>> setsToImprove(Iterable<ExerciseSession> sessions) {
+  final usual = sessions.where((session) => !session.isEasy);
+  return (usual.isEmpty ? sessions : usual).map((session) => session.sets);
 }
 
 /// The sets with the heaviest weight. Lighter ones were done when already tired, or are warm-ups from

@@ -3,6 +3,7 @@ import 'package:jim_bro/data/built_in_exercises.dart';
 import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/data/preset_templates.dart';
 import 'package:jim_bro/models/exercise_info.dart';
+import 'package:jim_bro/models/rep_target.dart';
 
 void main() {
   final library = ExerciseLibrary();
@@ -22,7 +23,7 @@ void main() {
 
   test('templates only use exercises from the library and have a target for each', () {
     final target = RegExp(r'^\d+(–\d+)? sets of \d+–\d+ reps(, including \d+(–\d+)? warm-up sets?)?$');
-    expect(builtInTemplates.map((template) => template.id).toSet(), hasLength(presetTemplates.length));
+    expect(builtInTemplates.map((template) => template.id).toSet(), hasLength(2 * presetTemplates.length));
     for (final template in builtInTemplates) {
       expect(template.isBuiltIn, isTrue);
       expect(template.exerciseNames, isNotEmpty);
@@ -38,6 +39,27 @@ void main() {
         expect(library.find(alternative), isNotNull, reason: alternative);
       }
     }
+  });
+
+  test('easier weeks have the same exercises and reps with no more sets', () {
+    for (final preset in presetTemplates) {
+      final [usual, easy] = [
+        for (final id in [preset.id, preset.easyId]) builtInTemplates.singleWhere((template) => template.id == id),
+      ];
+      expect(easy.exerciseNames, usual.exerciseNames);
+      expect(easyTemplateIds, allOf(contains(easy.id), isNot(contains(usual.id))));
+      var fewer = 0;
+      for (final (i, text) in easy.exerciseTargets.indexed) {
+        final target = RepTarget.tryParse(text)!, usualTarget = RepTarget.tryParse(usual.exerciseTargets[i])!;
+        expect((target.minReps, target.maxReps), (usualTarget.minReps, usualTarget.maxReps));
+        expect((target.minWarmUps, target.maxWarmUps), (usualTarget.minWarmUps, usualTarget.maxWarmUps));
+        expect(target.maxSets, lessThanOrEqualTo(usualTarget.maxSets));
+        if (target.maxSets < usualTarget.maxSets) fewer++;
+      }
+      expect(fewer, greaterThan(0), reason: easy.name);
+    }
+    expect([for (final template in builtInTemplates.skip(10)) template.name.split(':').first],
+        [...List.filled(5, 'Starting week'), ...List.filled(5, 'Deload')]);
   });
 
   test('exercises without a weight of their own say what counts', () {

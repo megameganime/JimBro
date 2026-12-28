@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jim_bro/data/activities.dart';
+import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/data/foods.dart';
 import 'package:jim_bro/local_storage/database.dart';
 import 'package:jim_bro/local_storage/photo_database.dart';
@@ -398,6 +399,8 @@ class _Tour {
     await step('steps-goal-set', () => press(find.text('Save')));
     await step('steps-end', () => scroll(260));
     await scroll(-6000);
+    await step('cardio-score', () => press(find.textContaining('Cardio score').first));
+    await press(find.text('Close'));
     await step('activity-middle', () => scroll(500));
     await step('activity-end', () => scroll(5000));
     await scroll(-6000);
@@ -474,6 +477,18 @@ class _Tour {
     await back();
     await StorageService.deleteWorkoutInstance('today');
     await StorageService.deleteWorkoutInstance('curls');
+    final easy = builtInTemplates.last;
+    await logWorkout(daysAgo(0), id: 'easy', template: easy.id, name: easy.name, [
+      for (final (i, name) in easy.exerciseNames.indexed) Exercise(id: easy.exerciseIds[i], name: name, sets: [], target: easy.exerciseTargets[i]),
+    ]);
+    await StorageService.saveTrainingPlan(TrainingPlan(week: List.filled(7, easy)));
+    await press(find.byTooltip('Settings'));
+    await back();
+    await scrollTo(find.text('Continue'));
+    await step('training-easy-week', () => press(find.text('Continue')));
+    await back();
+    await StorageService.deleteWorkoutInstance('easy');
+    await StorageService.saveTrainingPlan(const TrainingPlan());
     await StorageService.deleteWorkoutTemplate('curls');
   }
 
@@ -572,11 +587,18 @@ class _Tour {
     await cancel();
     await cancel();
 
-    await step('built-in-template', () async {
+    await step('easy-templates', () async {
       await press(find.byTooltip('Create workout'));
       await press(menu);
+      final last = find.text('Built-in: ${builtInTemplates.last.name}');
+      await tester.scrollUntilVisible(last, 60, scrollable: find.byType(Scrollable).last);
+      await tester.pumpAndSettle();
+      await tester.tap(last.last);
+    });
+    await step('built-in-template', () async {
+      await press(menu);
       final template = find.text('Built-in: Lower (Strength) 2');
-      await tester.scrollUntilVisible(template, 60, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(template, -60, scrollable: find.byType(Scrollable).last);
       await tester.pumpAndSettle();
       await tester.tap(template.last);
     });

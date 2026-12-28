@@ -298,6 +298,9 @@ class _TrainingPageState extends State<TrainingPage> {
     await _save();
   }
 
+  /// Whether it's a workout of a starting or deload week.
+  bool get _isEasy => easyTemplateIds.contains(_workout.templateId);
+
   /// Whether [exercise] may be done with a barbell. The app doesn't know it for every exercise.
   bool _hasPlates(String exercise) =>
       const {null, Equipment.barbell}.contains(_library.find(exercise)?.equipment) &&
@@ -366,6 +369,14 @@ class _TrainingPageState extends State<TrainingPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (exercises != null) ...[
+                  if (_isEasy)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Easier week: stop when 1–3 more reps are possible.',
+                        style: TextStyle(color: context.palette.ink2),
+                      ),
+                    ),
                   if (_workout.note case final note?)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -420,13 +431,15 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Widget _buildExercise(int index, ExerciseTraining training) {
     final exercise = training.exercise, sets = training.sets;
-    final suggestion = suggestSet(
-      RepTarget.tryParse(exercise.target),
-      [for (final session in _history[exercise.name] ?? const <ExerciseSession>[]) session.sets],
-      unit: _unit,
-      step: _steps[exercise.name],
-      kind: training.kind,
-    );
+    final suggestion = _isEasy
+        ? null
+        : suggestSet(
+            RepTarget.tryParse(exercise.target),
+            setsToImprove(_history[exercise.name] ?? const []),
+            unit: _unit,
+            step: _steps[exercise.name],
+            kind: training.kind,
+          );
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
       child: Column(

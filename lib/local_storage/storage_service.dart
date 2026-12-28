@@ -1355,6 +1355,7 @@ class StorageService {
           workoutName: workout.name,
           note: row.readTable(exercises).note,
           bodyWeight: bodyWeight == null ? null : unit.fromKg(bodyWeight),
+          isEasy: easyTemplateIds.contains(workout.templateId),
           sets: [],
         );
       }
@@ -1381,6 +1382,7 @@ class StorageService {
   /// What to try next in each exercise of the planned workout, or of the last one without a plan.
   static Future<List<({String exercise, ExerciseKind kind, SetEntry set})>> getSuggestions(PlanOfTheDay plan) async {
     final template = plan.template == null || plan.isDone ? plan.next?.template : plan.template;
+    if (easyTemplateIds.contains(template?.id)) return []; // not the time for more weight
     final List<(String, String?)> exercises;
     // so far it may only have warm-up sets
     WorkoutInstance? unfinished;
@@ -1389,7 +1391,9 @@ class StorageService {
       if (!plan.isDone) unfinished = plan.workout;
     } else {
       final latest = _db.select(_db.workouts)
-        ..where((w) => w.day.isSmallerOrEqualValue(dayKey(plan.today)))
+        ..where((w) =>
+            w.day.isSmallerOrEqualValue(dayKey(plan.today)) &
+            (w.templateId.isNull() | w.templateId.isNotIn(easyTemplateIds)))
         ..orderBy([(w) => OrderingTerm.desc(w.day), (w) => OrderingTerm.desc(w.rowId)])
         ..limit(1);
       final workout = (await _load(await latest.get())).firstOrNull;
@@ -1402,10 +1406,10 @@ class StorageService {
         if (RepTarget.tryParse(target) case final target?)
           if (suggestSet(
             target,
-            [
+            setsToImprove([
               for (final session in await getExerciseHistory(name))
-                if (session.workoutId != unfinished?.id) session.sets,
-            ],
+                if (session.workoutId != unfinished?.id) session,
+            ]),
             unit: unit,
             step: await getWeightStep(name),
             kind: library.kindOf(name),
