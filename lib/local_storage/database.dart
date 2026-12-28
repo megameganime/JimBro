@@ -322,6 +322,30 @@ class PreviousData extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// What is known about the backups of this device, at most one row. It stays out of them, because
+/// another device has other folders.
+@DataClassName('BackupStateRow')
+class BackupState extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  // the last one of any kind, and a fingerprint of what the user had entered by then
+  DateTimeColumn get savedAt => dateTime().nullable()();
+  TextColumn get content => text().nullable()();
+  // where one is saved every week: a path, or a URI on Android
+  TextColumn get folder => text().nullable()();
+  TextColumn get folderName => text().nullable()();
+  // part of the names of its files, because other devices may use the same folder
+  TextColumn get tag => text().nullable()();
+  DateTimeColumn get folderSavedAt => dateTime().nullable()();
+  TextColumn get folderContent => text().nullable()();
+  // whether the last try didn't work
+  BoolColumn get failed => boolean().withDefault(const Constant(false))();
+  BoolColumn get reminds => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get remindedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// What the user changed for an exercise, by its name in lower case.
 @DataClassName('ExerciseOptionsRow')
 class ExerciseOptions extends Table {
@@ -490,6 +514,7 @@ class WeeksOff extends Table {
   ExerciseOptions,
   PlannedWorkouts,
   PreviousData,
+  BackupState,
   FavoriteExercises,
 ])
 class AppDatabase extends _$AppDatabase {
@@ -528,7 +553,7 @@ class AppDatabase extends _$AppDatabase {
   bool isFromNewerApp = false;
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   // keeps sub-second precision
   @override
@@ -672,6 +697,7 @@ class AppDatabase extends _$AppDatabase {
           await add(workoutSets, workoutSets.repsLeft);
           await add(exerciseOptions, exerciseOptions.note);
         }
+        if (from < 13) await m.createTable(backupState);
         await customStatement('PRAGMA user_version = $schemaVersion');
       });
 
@@ -699,7 +725,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Whether the user entered anything.
   Future<bool> hasData() async {
-    for (final table in allTables.where((table) => table != settings)) {
+    for (final table in allTables.where((table) => table != settings && table != backupState)) {
       if ((await (select(table)..limit(1)).get()).isNotEmpty) return true;
     }
     return false;

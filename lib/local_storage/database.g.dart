@@ -11768,6 +11768,671 @@ class PreviousDataCompanion extends UpdateCompanion<PreviousDataRow> {
   }
 }
 
+class $BackupStateTable extends BackupState
+    with TableInfo<$BackupStateTable, BackupStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BackupStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> savedAt = GeneratedColumn<DateTime>(
+    'saved_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _folderMeta = const VerificationMeta('folder');
+  @override
+  late final GeneratedColumn<String> folder = GeneratedColumn<String>(
+    'folder',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _folderNameMeta = const VerificationMeta(
+    'folderName',
+  );
+  @override
+  late final GeneratedColumn<String> folderName = GeneratedColumn<String>(
+    'folder_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tagMeta = const VerificationMeta('tag');
+  @override
+  late final GeneratedColumn<String> tag = GeneratedColumn<String>(
+    'tag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _folderSavedAtMeta = const VerificationMeta(
+    'folderSavedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> folderSavedAt =
+      GeneratedColumn<DateTime>(
+        'folder_saved_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _folderContentMeta = const VerificationMeta(
+    'folderContent',
+  );
+  @override
+  late final GeneratedColumn<String> folderContent = GeneratedColumn<String>(
+    'folder_content',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _failedMeta = const VerificationMeta('failed');
+  @override
+  late final GeneratedColumn<bool> failed = GeneratedColumn<bool>(
+    'failed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("failed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _remindsMeta = const VerificationMeta(
+    'reminds',
+  );
+  @override
+  late final GeneratedColumn<bool> reminds = GeneratedColumn<bool>(
+    'reminds',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminds" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _remindedAtMeta = const VerificationMeta(
+    'remindedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> remindedAt = GeneratedColumn<DateTime>(
+    'reminded_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    savedAt,
+    content,
+    folder,
+    folderName,
+    tag,
+    folderSavedAt,
+    folderContent,
+    failed,
+    reminds,
+    remindedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'backup_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BackupStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
+    if (data.containsKey('folder')) {
+      context.handle(
+        _folderMeta,
+        folder.isAcceptableOrUnknown(data['folder']!, _folderMeta),
+      );
+    }
+    if (data.containsKey('folder_name')) {
+      context.handle(
+        _folderNameMeta,
+        folderName.isAcceptableOrUnknown(data['folder_name']!, _folderNameMeta),
+      );
+    }
+    if (data.containsKey('tag')) {
+      context.handle(
+        _tagMeta,
+        tag.isAcceptableOrUnknown(data['tag']!, _tagMeta),
+      );
+    }
+    if (data.containsKey('folder_saved_at')) {
+      context.handle(
+        _folderSavedAtMeta,
+        folderSavedAt.isAcceptableOrUnknown(
+          data['folder_saved_at']!,
+          _folderSavedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('folder_content')) {
+      context.handle(
+        _folderContentMeta,
+        folderContent.isAcceptableOrUnknown(
+          data['folder_content']!,
+          _folderContentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('failed')) {
+      context.handle(
+        _failedMeta,
+        failed.isAcceptableOrUnknown(data['failed']!, _failedMeta),
+      );
+    }
+    if (data.containsKey('reminds')) {
+      context.handle(
+        _remindsMeta,
+        reminds.isAcceptableOrUnknown(data['reminds']!, _remindsMeta),
+      );
+    }
+    if (data.containsKey('reminded_at')) {
+      context.handle(
+        _remindedAtMeta,
+        remindedAt.isAcceptableOrUnknown(data['reminded_at']!, _remindedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BackupStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BackupStateRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}saved_at'],
+      ),
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      ),
+      folder: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder'],
+      ),
+      folderName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder_name'],
+      ),
+      tag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag'],
+      ),
+      folderSavedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}folder_saved_at'],
+      ),
+      folderContent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder_content'],
+      ),
+      failed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}failed'],
+      )!,
+      reminds: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminds'],
+      )!,
+      remindedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}reminded_at'],
+      ),
+    );
+  }
+
+  @override
+  $BackupStateTable createAlias(String alias) {
+    return $BackupStateTable(attachedDatabase, alias);
+  }
+}
+
+class BackupStateRow extends DataClass implements Insertable<BackupStateRow> {
+  final int id;
+  final DateTime? savedAt;
+  final String? content;
+  final String? folder;
+  final String? folderName;
+  final String? tag;
+  final DateTime? folderSavedAt;
+  final String? folderContent;
+  final bool failed;
+  final bool reminds;
+  final DateTime? remindedAt;
+  const BackupStateRow({
+    required this.id,
+    this.savedAt,
+    this.content,
+    this.folder,
+    this.folderName,
+    this.tag,
+    this.folderSavedAt,
+    this.folderContent,
+    required this.failed,
+    required this.reminds,
+    this.remindedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || savedAt != null) {
+      map['saved_at'] = Variable<DateTime>(savedAt);
+    }
+    if (!nullToAbsent || content != null) {
+      map['content'] = Variable<String>(content);
+    }
+    if (!nullToAbsent || folder != null) {
+      map['folder'] = Variable<String>(folder);
+    }
+    if (!nullToAbsent || folderName != null) {
+      map['folder_name'] = Variable<String>(folderName);
+    }
+    if (!nullToAbsent || tag != null) {
+      map['tag'] = Variable<String>(tag);
+    }
+    if (!nullToAbsent || folderSavedAt != null) {
+      map['folder_saved_at'] = Variable<DateTime>(folderSavedAt);
+    }
+    if (!nullToAbsent || folderContent != null) {
+      map['folder_content'] = Variable<String>(folderContent);
+    }
+    map['failed'] = Variable<bool>(failed);
+    map['reminds'] = Variable<bool>(reminds);
+    if (!nullToAbsent || remindedAt != null) {
+      map['reminded_at'] = Variable<DateTime>(remindedAt);
+    }
+    return map;
+  }
+
+  BackupStateCompanion toCompanion(bool nullToAbsent) {
+    return BackupStateCompanion(
+      id: Value(id),
+      savedAt: savedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(savedAt),
+      content: content == null && nullToAbsent
+          ? const Value.absent()
+          : Value(content),
+      folder: folder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(folder),
+      folderName: folderName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(folderName),
+      tag: tag == null && nullToAbsent ? const Value.absent() : Value(tag),
+      folderSavedAt: folderSavedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(folderSavedAt),
+      folderContent: folderContent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(folderContent),
+      failed: Value(failed),
+      reminds: Value(reminds),
+      remindedAt: remindedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remindedAt),
+    );
+  }
+
+  factory BackupStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BackupStateRow(
+      id: serializer.fromJson<int>(json['id']),
+      savedAt: serializer.fromJson<DateTime?>(json['savedAt']),
+      content: serializer.fromJson<String?>(json['content']),
+      folder: serializer.fromJson<String?>(json['folder']),
+      folderName: serializer.fromJson<String?>(json['folderName']),
+      tag: serializer.fromJson<String?>(json['tag']),
+      folderSavedAt: serializer.fromJson<DateTime?>(json['folderSavedAt']),
+      folderContent: serializer.fromJson<String?>(json['folderContent']),
+      failed: serializer.fromJson<bool>(json['failed']),
+      reminds: serializer.fromJson<bool>(json['reminds']),
+      remindedAt: serializer.fromJson<DateTime?>(json['remindedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'savedAt': serializer.toJson<DateTime?>(savedAt),
+      'content': serializer.toJson<String?>(content),
+      'folder': serializer.toJson<String?>(folder),
+      'folderName': serializer.toJson<String?>(folderName),
+      'tag': serializer.toJson<String?>(tag),
+      'folderSavedAt': serializer.toJson<DateTime?>(folderSavedAt),
+      'folderContent': serializer.toJson<String?>(folderContent),
+      'failed': serializer.toJson<bool>(failed),
+      'reminds': serializer.toJson<bool>(reminds),
+      'remindedAt': serializer.toJson<DateTime?>(remindedAt),
+    };
+  }
+
+  BackupStateRow copyWith({
+    int? id,
+    Value<DateTime?> savedAt = const Value.absent(),
+    Value<String?> content = const Value.absent(),
+    Value<String?> folder = const Value.absent(),
+    Value<String?> folderName = const Value.absent(),
+    Value<String?> tag = const Value.absent(),
+    Value<DateTime?> folderSavedAt = const Value.absent(),
+    Value<String?> folderContent = const Value.absent(),
+    bool? failed,
+    bool? reminds,
+    Value<DateTime?> remindedAt = const Value.absent(),
+  }) => BackupStateRow(
+    id: id ?? this.id,
+    savedAt: savedAt.present ? savedAt.value : this.savedAt,
+    content: content.present ? content.value : this.content,
+    folder: folder.present ? folder.value : this.folder,
+    folderName: folderName.present ? folderName.value : this.folderName,
+    tag: tag.present ? tag.value : this.tag,
+    folderSavedAt: folderSavedAt.present
+        ? folderSavedAt.value
+        : this.folderSavedAt,
+    folderContent: folderContent.present
+        ? folderContent.value
+        : this.folderContent,
+    failed: failed ?? this.failed,
+    reminds: reminds ?? this.reminds,
+    remindedAt: remindedAt.present ? remindedAt.value : this.remindedAt,
+  );
+  BackupStateRow copyWithCompanion(BackupStateCompanion data) {
+    return BackupStateRow(
+      id: data.id.present ? data.id.value : this.id,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+      content: data.content.present ? data.content.value : this.content,
+      folder: data.folder.present ? data.folder.value : this.folder,
+      folderName: data.folderName.present
+          ? data.folderName.value
+          : this.folderName,
+      tag: data.tag.present ? data.tag.value : this.tag,
+      folderSavedAt: data.folderSavedAt.present
+          ? data.folderSavedAt.value
+          : this.folderSavedAt,
+      folderContent: data.folderContent.present
+          ? data.folderContent.value
+          : this.folderContent,
+      failed: data.failed.present ? data.failed.value : this.failed,
+      reminds: data.reminds.present ? data.reminds.value : this.reminds,
+      remindedAt: data.remindedAt.present
+          ? data.remindedAt.value
+          : this.remindedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackupStateRow(')
+          ..write('id: $id, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('content: $content, ')
+          ..write('folder: $folder, ')
+          ..write('folderName: $folderName, ')
+          ..write('tag: $tag, ')
+          ..write('folderSavedAt: $folderSavedAt, ')
+          ..write('folderContent: $folderContent, ')
+          ..write('failed: $failed, ')
+          ..write('reminds: $reminds, ')
+          ..write('remindedAt: $remindedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    savedAt,
+    content,
+    folder,
+    folderName,
+    tag,
+    folderSavedAt,
+    folderContent,
+    failed,
+    reminds,
+    remindedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BackupStateRow &&
+          other.id == this.id &&
+          other.savedAt == this.savedAt &&
+          other.content == this.content &&
+          other.folder == this.folder &&
+          other.folderName == this.folderName &&
+          other.tag == this.tag &&
+          other.folderSavedAt == this.folderSavedAt &&
+          other.folderContent == this.folderContent &&
+          other.failed == this.failed &&
+          other.reminds == this.reminds &&
+          other.remindedAt == this.remindedAt);
+}
+
+class BackupStateCompanion extends UpdateCompanion<BackupStateRow> {
+  final Value<int> id;
+  final Value<DateTime?> savedAt;
+  final Value<String?> content;
+  final Value<String?> folder;
+  final Value<String?> folderName;
+  final Value<String?> tag;
+  final Value<DateTime?> folderSavedAt;
+  final Value<String?> folderContent;
+  final Value<bool> failed;
+  final Value<bool> reminds;
+  final Value<DateTime?> remindedAt;
+  const BackupStateCompanion({
+    this.id = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.content = const Value.absent(),
+    this.folder = const Value.absent(),
+    this.folderName = const Value.absent(),
+    this.tag = const Value.absent(),
+    this.folderSavedAt = const Value.absent(),
+    this.folderContent = const Value.absent(),
+    this.failed = const Value.absent(),
+    this.reminds = const Value.absent(),
+    this.remindedAt = const Value.absent(),
+  });
+  BackupStateCompanion.insert({
+    this.id = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.content = const Value.absent(),
+    this.folder = const Value.absent(),
+    this.folderName = const Value.absent(),
+    this.tag = const Value.absent(),
+    this.folderSavedAt = const Value.absent(),
+    this.folderContent = const Value.absent(),
+    this.failed = const Value.absent(),
+    this.reminds = const Value.absent(),
+    this.remindedAt = const Value.absent(),
+  });
+  static Insertable<BackupStateRow> custom({
+    Expression<int>? id,
+    Expression<DateTime>? savedAt,
+    Expression<String>? content,
+    Expression<String>? folder,
+    Expression<String>? folderName,
+    Expression<String>? tag,
+    Expression<DateTime>? folderSavedAt,
+    Expression<String>? folderContent,
+    Expression<bool>? failed,
+    Expression<bool>? reminds,
+    Expression<DateTime>? remindedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (savedAt != null) 'saved_at': savedAt,
+      if (content != null) 'content': content,
+      if (folder != null) 'folder': folder,
+      if (folderName != null) 'folder_name': folderName,
+      if (tag != null) 'tag': tag,
+      if (folderSavedAt != null) 'folder_saved_at': folderSavedAt,
+      if (folderContent != null) 'folder_content': folderContent,
+      if (failed != null) 'failed': failed,
+      if (reminds != null) 'reminds': reminds,
+      if (remindedAt != null) 'reminded_at': remindedAt,
+    });
+  }
+
+  BackupStateCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime?>? savedAt,
+    Value<String?>? content,
+    Value<String?>? folder,
+    Value<String?>? folderName,
+    Value<String?>? tag,
+    Value<DateTime?>? folderSavedAt,
+    Value<String?>? folderContent,
+    Value<bool>? failed,
+    Value<bool>? reminds,
+    Value<DateTime?>? remindedAt,
+  }) {
+    return BackupStateCompanion(
+      id: id ?? this.id,
+      savedAt: savedAt ?? this.savedAt,
+      content: content ?? this.content,
+      folder: folder ?? this.folder,
+      folderName: folderName ?? this.folderName,
+      tag: tag ?? this.tag,
+      folderSavedAt: folderSavedAt ?? this.folderSavedAt,
+      folderContent: folderContent ?? this.folderContent,
+      failed: failed ?? this.failed,
+      reminds: reminds ?? this.reminds,
+      remindedAt: remindedAt ?? this.remindedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<DateTime>(savedAt.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (folder.present) {
+      map['folder'] = Variable<String>(folder.value);
+    }
+    if (folderName.present) {
+      map['folder_name'] = Variable<String>(folderName.value);
+    }
+    if (tag.present) {
+      map['tag'] = Variable<String>(tag.value);
+    }
+    if (folderSavedAt.present) {
+      map['folder_saved_at'] = Variable<DateTime>(folderSavedAt.value);
+    }
+    if (folderContent.present) {
+      map['folder_content'] = Variable<String>(folderContent.value);
+    }
+    if (failed.present) {
+      map['failed'] = Variable<bool>(failed.value);
+    }
+    if (reminds.present) {
+      map['reminds'] = Variable<bool>(reminds.value);
+    }
+    if (remindedAt.present) {
+      map['reminded_at'] = Variable<DateTime>(remindedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackupStateCompanion(')
+          ..write('id: $id, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('content: $content, ')
+          ..write('folder: $folder, ')
+          ..write('folderName: $folderName, ')
+          ..write('tag: $tag, ')
+          ..write('folderSavedAt: $folderSavedAt, ')
+          ..write('folderContent: $folderContent, ')
+          ..write('failed: $failed, ')
+          ..write('reminds: $reminds, ')
+          ..write('remindedAt: $remindedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $FavoriteExercisesTable extends FavoriteExercises
     with TableInfo<$FavoriteExercisesTable, FavoriteRow> {
   @override
@@ -11983,6 +12648,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $PreviousDataTable previousData = $PreviousDataTable(this);
+  late final $BackupStateTable backupState = $BackupStateTable(this);
   late final $FavoriteExercisesTable favoriteExercises =
       $FavoriteExercisesTable(this);
   late final Index workoutsByDay = Index(
@@ -12030,6 +12696,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     exerciseOptions,
     plannedWorkouts,
     previousData,
+    backupState,
     favoriteExercises,
     workoutsByDay,
     workoutsByTemplate,
@@ -19565,6 +20232,331 @@ typedef $$PreviousDataTableProcessedTableManager =
       PreviousDataRow,
       PrefetchHooks Function()
     >;
+typedef $$BackupStateTableCreateCompanionBuilder =
+    BackupStateCompanion Function({
+      Value<int> id,
+      Value<DateTime?> savedAt,
+      Value<String?> content,
+      Value<String?> folder,
+      Value<String?> folderName,
+      Value<String?> tag,
+      Value<DateTime?> folderSavedAt,
+      Value<String?> folderContent,
+      Value<bool> failed,
+      Value<bool> reminds,
+      Value<DateTime?> remindedAt,
+    });
+typedef $$BackupStateTableUpdateCompanionBuilder =
+    BackupStateCompanion Function({
+      Value<int> id,
+      Value<DateTime?> savedAt,
+      Value<String?> content,
+      Value<String?> folder,
+      Value<String?> folderName,
+      Value<String?> tag,
+      Value<DateTime?> folderSavedAt,
+      Value<String?> folderContent,
+      Value<bool> failed,
+      Value<bool> reminds,
+      Value<DateTime?> remindedAt,
+    });
+
+class $$BackupStateTableFilterComposer
+    extends Composer<_$AppDatabase, $BackupStateTable> {
+  $$BackupStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folder => $composableBuilder(
+    column: $table.folder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folderName => $composableBuilder(
+    column: $table.folderName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get folderSavedAt => $composableBuilder(
+    column: $table.folderSavedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folderContent => $composableBuilder(
+    column: $table.folderContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get failed => $composableBuilder(
+    column: $table.failed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminds => $composableBuilder(
+    column: $table.reminds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get remindedAt => $composableBuilder(
+    column: $table.remindedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BackupStateTableOrderingComposer
+    extends Composer<_$AppDatabase, $BackupStateTable> {
+  $$BackupStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folder => $composableBuilder(
+    column: $table.folder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folderName => $composableBuilder(
+    column: $table.folderName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get folderSavedAt => $composableBuilder(
+    column: $table.folderSavedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folderContent => $composableBuilder(
+    column: $table.folderContent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get failed => $composableBuilder(
+    column: $table.failed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get reminds => $composableBuilder(
+    column: $table.reminds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get remindedAt => $composableBuilder(
+    column: $table.remindedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BackupStateTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BackupStateTable> {
+  $$BackupStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get folder =>
+      $composableBuilder(column: $table.folder, builder: (column) => column);
+
+  GeneratedColumn<String> get folderName => $composableBuilder(
+    column: $table.folderName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get tag =>
+      $composableBuilder(column: $table.tag, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get folderSavedAt => $composableBuilder(
+    column: $table.folderSavedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get folderContent => $composableBuilder(
+    column: $table.folderContent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get failed =>
+      $composableBuilder(column: $table.failed, builder: (column) => column);
+
+  GeneratedColumn<bool> get reminds =>
+      $composableBuilder(column: $table.reminds, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get remindedAt => $composableBuilder(
+    column: $table.remindedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$BackupStateTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BackupStateTable,
+          BackupStateRow,
+          $$BackupStateTableFilterComposer,
+          $$BackupStateTableOrderingComposer,
+          $$BackupStateTableAnnotationComposer,
+          $$BackupStateTableCreateCompanionBuilder,
+          $$BackupStateTableUpdateCompanionBuilder,
+          (
+            BackupStateRow,
+            BaseReferences<_$AppDatabase, $BackupStateTable, BackupStateRow>,
+          ),
+          BackupStateRow,
+          PrefetchHooks Function()
+        > {
+  $$BackupStateTableTableManager(_$AppDatabase db, $BackupStateTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BackupStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BackupStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BackupStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime?> savedAt = const Value.absent(),
+                Value<String?> content = const Value.absent(),
+                Value<String?> folder = const Value.absent(),
+                Value<String?> folderName = const Value.absent(),
+                Value<String?> tag = const Value.absent(),
+                Value<DateTime?> folderSavedAt = const Value.absent(),
+                Value<String?> folderContent = const Value.absent(),
+                Value<bool> failed = const Value.absent(),
+                Value<bool> reminds = const Value.absent(),
+                Value<DateTime?> remindedAt = const Value.absent(),
+              }) => BackupStateCompanion(
+                id: id,
+                savedAt: savedAt,
+                content: content,
+                folder: folder,
+                folderName: folderName,
+                tag: tag,
+                folderSavedAt: folderSavedAt,
+                folderContent: folderContent,
+                failed: failed,
+                reminds: reminds,
+                remindedAt: remindedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime?> savedAt = const Value.absent(),
+                Value<String?> content = const Value.absent(),
+                Value<String?> folder = const Value.absent(),
+                Value<String?> folderName = const Value.absent(),
+                Value<String?> tag = const Value.absent(),
+                Value<DateTime?> folderSavedAt = const Value.absent(),
+                Value<String?> folderContent = const Value.absent(),
+                Value<bool> failed = const Value.absent(),
+                Value<bool> reminds = const Value.absent(),
+                Value<DateTime?> remindedAt = const Value.absent(),
+              }) => BackupStateCompanion.insert(
+                id: id,
+                savedAt: savedAt,
+                content: content,
+                folder: folder,
+                folderName: folderName,
+                tag: tag,
+                folderSavedAt: folderSavedAt,
+                folderContent: folderContent,
+                failed: failed,
+                reminds: reminds,
+                remindedAt: remindedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BackupStateTable, BackupStateRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BackupStateTable,
+                    BackupStateRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BackupStateTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BackupStateTable,
+      BackupStateRow,
+      $$BackupStateTableFilterComposer,
+      $$BackupStateTableOrderingComposer,
+      $$BackupStateTableAnnotationComposer,
+      $$BackupStateTableCreateCompanionBuilder,
+      $$BackupStateTableUpdateCompanionBuilder,
+      (
+        BackupStateRow,
+        BaseReferences<_$AppDatabase, $BackupStateTable, BackupStateRow>,
+      ),
+      BackupStateRow,
+      PrefetchHooks Function()
+    >;
 typedef $$FavoriteExercisesTableCreateCompanionBuilder =
     FavoriteExercisesCompanion Function({
       required String exerciseId,
@@ -19765,6 +20757,8 @@ class $AppDatabaseManager {
       $$PlannedWorkoutsTableTableManager(_db, _db.plannedWorkouts);
   $$PreviousDataTableTableManager get previousData =>
       $$PreviousDataTableTableManager(_db, _db.previousData);
+  $$BackupStateTableTableManager get backupState =>
+      $$BackupStateTableTableManager(_db, _db.backupState);
   $$FavoriteExercisesTableTableManager get favoriteExercises =>
       $$FavoriteExercisesTableTableManager(_db, _db.favoriteExercises);
 }

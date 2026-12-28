@@ -53,6 +53,8 @@ dependencies:
   web: ^1.1.1
   wakelock_plus: ^1.8.2
   file_picker: ^13.6.3
+  # keeps the access to a folder on Android
+  android_file_picker: ^2.4.1
   image_picker: ^1.2.4
   share_plus: ^13.3.1
   mobile_scanner: ^7.5.1

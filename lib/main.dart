@@ -20,6 +20,7 @@ import 'package:jim_bro/pages/unreadable_page.dart';
 import 'package:jim_bro/pages/weight_edit_page.dart';
 import 'package:jim_bro/pages/workouts_page.dart';
 import 'package:provider/provider.dart';
+import 'package:jim_bro/services/auto_backup.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/services/updates.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
 Future<void> startServices() async {
   await Reminders.instance.update();
   await HealthSync.instance.start();
+  await AutoBackup.instance.start();
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();

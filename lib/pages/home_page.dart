@@ -5,17 +5,20 @@ import 'package:jim_bro/logic/reminder_plan.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/app_release.dart';
+import 'package:jim_bro/models/backup_status.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/home_card.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/models/workout_models.dart';
 import 'package:jim_bro/pages/exercise_page.dart';
 import 'package:jim_bro/pages/unreadable_page.dart';
+import 'package:jim_bro/services/auto_backup.dart';
 import 'package:jim_bro/services/health_apps.dart';
 import 'package:jim_bro/services/health_sync.dart';
 import 'package:jim_bro/services/updates.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/theme/theme_provider.dart';
+import 'package:jim_bro/widgets/backup_tiles.dart' show BackupHint;
 import 'package:jim_bro/widgets/burned_card.dart';
 import 'package:jim_bro/widgets/calories_chart.dart';
 import 'package:jim_bro/widgets/day_change.dart';
@@ -42,6 +45,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
   CaloriePlan? _plan;
   PlanOfTheDay? _planOfTheDay;
   WorkoutInstance? _late;
+  BackupStatus? _backup; // when the user should do something about it
   ExerciseLibrary _library = ExerciseLibrary();
   ReminderSettings _reminders = const ReminderSettings();
   bool? _healthApps; // whether other apps are read, or null where there are none
@@ -56,6 +60,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
     super.initState();
     _loadFirst();
     HealthSync.instance.addListener(_loadAll);
+    AutoBackup.instance.addListener(_load);
     // phones keep an app open for days, so coming back to it counts too
     _lifecycle = AppLifecycleListener(onResume: _offerUpdate);
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerUpdate());
@@ -111,6 +116,8 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
     final suggestions = await StorageService.getSuggestions(planOfTheDay);
     final unit = await StorageService.getUnit();
     final library = await StorageService.getExerciseLibrary();
+    final backup = await StorageService.getBackupStatus();
+    final showsBackup = backup.failed || await AutoBackup.instance.shouldRemind();
     if (!mounted) return;
     setState(() {
       _plan = plan;
@@ -119,6 +126,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
       _order = order;
       _planOfTheDay = planOfTheDay;
       _late = late;
+      _backup = showsBackup ? backup : null;
       _suggestions = suggestions;
       _unit = unit;
       _library = library;
@@ -136,6 +144,7 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
   void dispose() {
     _lifecycle.dispose();
     HealthSync.instance.removeListener(_loadAll);
+    AutoBackup.instance.removeListener(_load);
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -276,6 +285,8 @@ class HomePageState extends State<HomePage> with RouteAware, DayChange {
             if (plan == null)
               const Center(child: CircularProgressIndicator())
             else ...[
+              if (_backup case final backup?)
+                Padding(padding: const EdgeInsets.only(bottom: 16), child: BackupHint(status: backup, onChanged: _load)),
               for (final card in _order)
                 Padding(
                   key: ValueKey(card),

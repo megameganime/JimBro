@@ -20,6 +20,8 @@ import 'package:jim_bro/main.dart';
 import 'package:jim_bro/models/app_release.dart';
 import 'package:jim_bro/models/health_session.dart';
 import 'package:jim_bro/models/workout_models.dart';
+import 'package:jim_bro/services/auto_backup.dart';
+import 'package:jim_bro/services/backup_folder.dart';
 import 'package:jim_bro/services/barcode_scanner.dart';
 import 'package:jim_bro/services/files.dart';
 import 'package:jim_bro/services/health_sync.dart';
@@ -126,6 +128,44 @@ class FakeFiles implements Files {
 
   @override
   Future<Uint8List?> open() async => cancels ? null : toOpen;
+}
+
+/// Folders in memory.
+class FakeFolders extends BackupFolder {
+  /// The files of each folder, by its location.
+  final files = <String, Map<String, Uint8List>>{};
+
+  /// What the user chooses, or null when they cancel.
+  ({String location, String name})? chosen = (location: '/backups', name: 'Backups');
+
+  /// Whether the folders can't be found.
+  bool isGone = false;
+
+  final left = <String>[];
+
+  Map<String, Uint8List> _open(String location) =>
+      isGone ? throw const FileSystemException('gone') : files.putIfAbsent(location, () => {});
+
+  @override
+  bool isSupported = true;
+
+  @override
+  Future<({String location, String name})?> choose() async => chosen;
+
+  @override
+  Future<List<String>> list(String location) async => _open(location).keys.toList();
+
+  @override
+  Future<void> write(String location, String name, Uint8List bytes) async => _open(location)[name] = bytes;
+
+  @override
+  Future<void> delete(String location, String name) async => _open(location).remove(name);
+
+  @override
+  Future<void> leave(String location) async => left.add(location);
+
+  @override
+  Future<void> keepData() async {}
 }
 
 /// A camera that reads what a test holds in front of it.
@@ -262,6 +302,9 @@ FakeNotifications useEmptyApp() {
   HealthSync.instance = HealthSync(FakeHealthApps());
   publish(null);
   Files.instance = FakeFiles();
+  BackupFolder.instance = FakeFolders();
+  AutoBackup.instance = AutoBackup();
+  AutoBackup.clock = DateTime.now;
   Sharing.instance = FakeSharing();
   BarcodeScanner.instance = FakeScanner();
   answerAboutFood();

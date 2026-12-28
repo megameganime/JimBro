@@ -222,7 +222,7 @@ void main() {
     await StorageService.setSolidCards(true);
   }
 
-  for (var version = 1; version < 12; version++) {
+  for (var version = 1; version < 13; version++) {
     test('a complete database that an app with database version $version opened still works', () async {
       final file = aDatabaseFile();
       useDatabase(file);
@@ -247,6 +247,21 @@ void main() {
       expect(await StorageService.getSolidCards(), isTrue);
     });
   }
+
+  test('data from database version 12 is kept', () async {
+    final file = aDatabaseFile();
+    useDatabase(file);
+    await fill();
+    final before = await StorageService.getFingerprint();
+    await AppDatabase.reopen();
+    useDatabase(file, setup: ['DROP TABLE IF EXISTS backup_state', 'PRAGMA user_version = 12']);
+    expect(await StorageService.getFingerprint(), before);
+    expect((await StorageService.getBackupStatus()).reminds, isTrue);
+    await StorageService.saveBackupFolder((location: '/backups', name: 'Backups'));
+    await AppDatabase.reopen();
+    useDatabase(file);
+    expect((await StorageService.getBackupStatus()).folder?.name, 'Backups');
+  });
 
   test('a database from a newer version is left exactly as it was', () async {
     final file = aDatabaseFile();

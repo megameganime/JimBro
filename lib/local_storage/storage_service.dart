@@ -21,6 +21,7 @@ import 'package:jim_bro/logic/training.dart';
 import 'package:jim_bro/logic/training_plan.dart';
 import 'package:jim_bro/logic/training_weeks.dart';
 import 'package:jim_bro/models/activity_entry.dart';
+import 'package:jim_bro/models/backup_status.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/calorie_entry.dart';
 import 'package:jim_bro/models/exercise_info.dart';
@@ -844,6 +845,73 @@ class StorageService {
       await _load(await _db.select(_db.workouts).get());
     });
     await PhotoDatabase.instance.restore(backup.photos);
+    // all of it is in that file
+    await _changeBackups(BackupStateCompanion(content: Value(await Backup.fingerprint(_db))));
+  }
+
+  static Future<BackupStatus> getBackupStatus() async {
+    final row = await _db.select(_db.backupState).getSingleOrNull();
+    if (row == null) return const BackupStatus();
+    final folder = row.folder;
+    return BackupStatus(
+      savedAt: row.savedAt,
+      content: row.content,
+      folder: folder == null ? null : (location: folder, name: row.folderName ?? folder, tag: row.tag!),
+      folderSavedAt: row.folderSavedAt,
+      folderContent: row.folderContent,
+      failed: row.failed,
+      reminds: row.reminds,
+      remindedAt: row.remindedAt,
+    );
+  }
+
+  static Future<void> _changeBackups(BackupStateCompanion change) => _db.transaction(() async {
+        await _db.into(_db.backupState).insert(const BackupStateCompanion(id: Value(1)), mode: InsertMode.insertOrIgnore);
+        await _db.update(_db.backupState).write(change);
+      });
+
+  /// Stands for everything the user entered so far.
+  static Future<String> getFingerprint() => Backup.fingerprint(_db);
+
+  /// Remembers that a backup with the [content] was saved.
+  static Future<void> saveBackupDone(DateTime now, String content, {bool inFolder = false}) =>
+      _changeBackups(BackupStateCompanion(
+        savedAt: Value(now),
+        content: Value(content),
+        folderSavedAt: inFolder ? Value(now) : const Value.absent(),
+        folderContent: inFolder ? Value(content) : const Value.absent(),
+        failed: inFolder ? const Value(false) : const Value.absent(),
+      ));
+
+  static Future<void> saveBackupFailed() => _changeBackups(const BackupStateCompanion(failed: Value(true)));
+
+  /// Saves a backup in this folder every week from now on, or in none.
+  static Future<void> saveBackupFolder(({String location, String name})? folder) async {
+    const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+    final random = Random(), tag = (await _db.select(_db.backupState).getSingleOrNull())?.tag;
+    await _changeBackups(BackupStateCompanion(
+      folder: Value(folder?.location),
+      folderName: Value(folder?.name),
+      // stays the same, so files from before are still known
+      tag: Value(tag ?? [for (var i = 0; i < 6; i++) letters[random.nextInt(letters.length)]].join()),
+      folderSavedAt: const Value(null),
+      folderContent: const Value(null),
+      failed: const Value(false),
+    ));
+  }
+
+  static Future<void> setBackupReminder(bool reminds) => _changeBackups(BackupStateCompanion(reminds: Value(reminds)));
+
+  static Future<void> saveBackupReminded(DateTime now) => _changeBackups(BackupStateCompanion(remindedAt: Value(now)));
+
+  /// The first day the user logged something for.
+  static Future<DateTime?> getFirstDay() async {
+    final days = <String>[];
+    for (final table in ['workouts', 'weights', 'food_entries', 'calories', 'activities', 'measurements']) {
+      final row = await _db.customSelect('SELECT min(day) AS day FROM $table').getSingle();
+      if (row.data['day'] case final String day) days.add(day);
+    }
+    return days.isEmpty ? null : DateTime.parse(days.reduce((a, b) => a.compareTo(b) < 0 ? a : b));
   }
 
   /// When a backup was restored, or null when that can't be undone.

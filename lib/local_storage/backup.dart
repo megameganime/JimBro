@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:jim_bro/local_storage/database.dart';
@@ -30,10 +31,10 @@ class Backup {
   Backup._(this._tables, this.photos);
 
   /// The tables in a backup, the ones others refer to first. The copy from before the last
-  /// restore stays out of it.
+  /// restore stays out of it, and what only this device needs.
   @visibleForTesting
   static List<TableInfo<Table, Object?>> tablesOf(AppDatabase db) =>
-      db.allTables.where((table) => table != db.previousData).toList();
+      db.allTables.where((table) => table != db.previousData && table != db.backupState).toList();
 
   /// Writes everything in [db] as text, with [photos] if there are any.
   static Future<String> write(AppDatabase db, {List<PhotoCopy> photos = const []}) => db.transaction(() async => jsonEncode({
@@ -52,6 +53,20 @@ class Backup {
             ],
         },
       }));
+
+  /// Stands for everything the user entered. What other apps counted, and what the app only remembers
+  /// for itself, makes no difference.
+  static Future<String> fingerprint(AppDatabase db) => db.transaction(() async {
+        final others = {db.steps, db.healthActivities, db.foodProducts, db.deletedScaleDays, db.sharedRecords};
+        final data = StringBuffer();
+        for (final table in tablesOf(db).where((table) => !others.contains(table))) {
+          data.write(table.actualTableName);
+          for (final row in await db.customSelect('SELECT * FROM "${table.actualTableName}" ORDER BY rowid').get()) {
+            data.write(jsonEncode({...row.data}..remove(db.settings.updateCheckDay.name)));
+          }
+        }
+        return '${sha256.convert(utf8.encode('$data'))}';
+      });
 
   /// Reads the [content] of a file. Throws a [BackupException] when it isn't a backup for [db].
   static Backup read(String content, AppDatabase db) {
@@ -143,8 +158,9 @@ class Backup {
 
   Future<void> _replace(AppDatabase db) async {
     try {
-      await db.clearAll();
-      await db.delete(db.settings).go();
+      for (final table in [...tablesOf(db), db.previousData].reversed) {
+        await db.delete(table).go();
+      }
       for (final table in tablesOf(db)) {
         for (final row in _tables[table.actualTableName] ?? const <Map<String, Object?>>[]) {
           final columns = row.keys.map((column) => '"$column"').join(', ');

@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 import java.io.File
 
 // Health Connect can only ask for permission from a fragment activity
@@ -33,6 +34,10 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // a folder can be on a slow card or in the cloud
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "jim_bro/backups", StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue())
+            .setMethodCallHandler(BackupFolder(applicationContext.contentResolver))
     }
 
     /** Opens Android's installer, which asks the user, and also for the permission to install if it is missing. */

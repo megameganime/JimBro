@@ -56,7 +56,7 @@
 - Kilograms and centimeters, or pounds and inches.
 - Light and dark theme, and layouts that fit small screens and large text.
 - Dates and decimals in the format of your region.
-- One file to back up all your data and restore it on any device, and tables of your workouts and weights for other programs.
+- One file to back up all your data and restore it on any device, saved every week in a folder of your choice on Android, Windows and Linux. Tables of your workouts and weights for other programs.
 - Undo for workouts, exercises, activities and weekly training you deleted by mistake.
 - A few short pages that help you set up the app, and solid cards for more contrast.
 - No account. Your data is stored on your device, and only leaves it when you share or export something. When you scan a barcode, only its number goes to [Open Food Facts](https://world.openfoodfacts.org), after you agreed. The backups that Android and iOS make of the phone can include your data.

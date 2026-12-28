@@ -81,7 +81,7 @@ void main() {
     final backup = await StorageService.exportBackup();
     final tables = (jsonDecode(backup) as Map)['tables'] as Map;
     for (final table in AppDatabase.instance.allTables) {
-      if (table == AppDatabase.instance.previousData) continue;
+      if ([AppDatabase.instance.previousData, AppDatabase.instance.backupState].contains(table)) continue;
       // a new table has to be filled above, so this test looks at it too
       expect(tables[table.actualTableName], isNotEmpty, reason: table.actualTableName);
     }
