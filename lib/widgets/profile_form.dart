@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/formats.dart';
+import 'package:jim_bro/logic/typing_mistakes.dart';
 import 'package:jim_bro/models/body_profile.dart';
 import 'package:jim_bro/models/length_unit.dart';
 import 'package:jim_bro/models/measurement.dart';
@@ -10,7 +11,8 @@ import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/number_input.dart';
-import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
+import 'package:jim_bro/widgets/typing_question.dart';
+import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry, getLoggedWeights;
 
 /// Lets the user edit their body details. Returns whether anything was saved.
 Future<bool> showProfileForm(
@@ -71,9 +73,9 @@ class ProfileFieldsState extends State<ProfileFields> {
   late TrainingLevel? _training = widget.profile.training;
 
   late final _weight = NumberInput('Weight (${widget.unit.label})', widget.analysis.weightKg,
-      min: 20, max: 500, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
+      min: minBodyKg, max: maxBodyKg, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
   late final _goal = NumberInput('Weight goal (${widget.unit.label})', widget.analysis.goalKg,
-      min: 20, max: 500, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
+      min: minBodyKg, max: maxBodyKg, fromStored: widget.unit.fromKg, toStored: widget.unit.toKg);
   late final _height = _length('Height', widget.profile.heightCm, min: 100, max: 260);
   late final _measures = {
     for (final measure in BodyMeasure.values)
@@ -118,6 +120,8 @@ class ProfileFieldsState extends State<ProfileFields> {
     if (!valid) return false;
     final weight = _weight.value;
     if (_weight.changed && weight != null) {
+      final question = askAboutBodyWeight(weight, DateTime.now(), await getLoggedWeights(), widget.unit);
+      if (!mounted || !await confirmTyped(context, [?question])) return false;
       await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), weight));
     }
     if (widget.isFirst && _goal.changed && !_isMinor) {

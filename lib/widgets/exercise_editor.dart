@@ -3,6 +3,7 @@ import 'package:jim_bro/data/exercise_library.dart';
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/logic/typing_mistakes.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -14,6 +15,7 @@ import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/set_kind.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/target_dialog.dart';
+import 'package:jim_bro/widgets/typing_question.dart';
 
 /// An exercise in [exercises], which are ordered newest first. Falls back to the name because
 /// workouts saved by older versions may have different exercise ids than their template.
@@ -105,6 +107,42 @@ class PreviousSets extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Whether the sets in [exercises] can be saved. Marks numbers that can't be right, and asks about
+/// those that are far from anything done before. [workoutId] is the workout they already belong to.
+Future<bool> checkTypedSets(
+  BuildContext context,
+  List<ExerciseEditorState> exercises,
+  WeightUnit unit,
+  ExerciseLibrary library,
+  void Function(void Function()) setState, {
+  String? workoutId,
+}) async {
+  final sets = [for (final exercise in exercises) ...exercise.setEditors];
+  setState(() {
+    for (final set in sets) {
+      set.showsErrors = true;
+    }
+  });
+  if (!sets.every((set) => !set.isChanged || canBeRight(set.toSet(unit), unit))) return false;
+  final questions = <String>[];
+  for (final exercise in exercises) {
+    if (!exercise.setEditors.any((set) => set.isChanged)) continue;
+    final name = exercise.displayName;
+    final earlier = [
+      for (final session in await StorageService.getExerciseHistory(name))
+        if (session.workoutId != workoutId) ...session.sets,
+      for (final set in exercise.setEditors)
+        if (!set.isChanged) set.toSet(unit),
+    ];
+    final question = [
+      for (final set in exercise.setEditors)
+        if (set.isChanged) ?askAboutSet(set.toSet(unit), earlier, unit: unit, kind: library.kindOf(name)),
+    ].firstOrNull;
+    if (question != null) questions.add(exercises.length == 1 ? question : '$name: $question');
+  }
+  return context.mounted && await confirmTyped(context, questions);
 }
 
 /// What is typed in for one exercise of a workout or template.
@@ -350,7 +388,16 @@ class SetEditorState {
   SetKind? kind;
   int? repsLeft;
 
+  /// Whether to say which numbers can't be right.
+  bool showsErrors = false;
+  (String, String, String)? _saved;
+
   SetEditorState(this.kind);
+
+  (String, String, String) get _typed => (repsController.text, weightController.text, durationController.text);
+
+  /// Whether it has other numbers than the ones that were saved.
+  bool get isChanged => _typed != _saved;
 
   /// The typed values, with the weight in [unit].
   SetEntry toSet(WeightUnit unit) => SetEntry(
@@ -366,6 +413,7 @@ class SetEditorState {
     // SetEntry.weightKg is holding display units if service converted on load
     weightController.text = Formats.decimal(s.weightKg);
     if (s.durationSeconds != null) durationController.text = s.durationSeconds.toString();
+    _saved = _typed;
   }
 
   Widget buildEditor(
@@ -382,15 +430,16 @@ class SetEditorState {
         builder: (context) {
           // leave room for numbers like 170.5 on the narrowest screens
           final padding = EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 300 ? 2 : 8, vertical: 8);
-          Widget field(TextEditingController controller, String label, Iterable<String> options, {required int flex, bool decimal = false}) => Expanded(
+          Widget field(TextEditingController controller, String label, Iterable<String> options, {required int flex, String? error, bool decimal = false}) => Expanded(
                 flex: flex,
                 child: SuggestField(
                   controller: controller,
                   options: options,
-                  decoration: InputDecoration(labelText: label, contentPadding: padding),
+                  decoration: InputDecoration(labelText: label, contentPadding: padding, errorText: error, errorMaxLines: 3),
                   keyboardType: TextInputType.numberWithOptions(decimal: decimal),
                 ),
               );
+          final typed = showsErrors && isChanged ? toSet(unit) : null;
           final remove = IconButton(icon: const Icon(Icons.delete), onPressed: onRemove);
           final type = SetKindButton(
             number: number,
@@ -403,14 +452,18 @@ class SetEditorState {
             }),
           );
           final fields = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (exerciseKind != ExerciseKind.time) ...[
-                field(repsController, 'Reps', suggestions.map((set) => set.reps), flex: 5),
+                field(repsController, 'Reps', suggestions.map((set) => set.reps),
+                    flex: 5, error: typed == null ? null : findRepsError(typed.reps)),
                 const SizedBox(width: 6),
-                field(weightController, weightLabel(exerciseKind, unit), suggestions.map((set) => set.weight), flex: 6, decimal: true),
+                field(weightController, weightLabel(exerciseKind, unit), suggestions.map((set) => set.weight),
+                    flex: 6, error: typed == null ? null : findSetWeightError(typed.weightKg, unit), decimal: true),
                 const SizedBox(width: 6),
               ],
-              field(durationController, 'Sec', suggestions.map((set) => set.seconds), flex: 5),
+              field(durationController, 'Sec', suggestions.map((set) => set.seconds),
+                  flex: 5, error: typed == null ? null : findSecondsError(typed.durationSeconds)),
             ],
           );
           // the numbers need all of a narrow screen

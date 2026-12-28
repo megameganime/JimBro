@@ -9,6 +9,7 @@ import 'package:jim_bro/logic/exercise_history.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/suggestion.dart';
 import 'package:jim_bro/logic/training.dart';
+import 'package:jim_bro/logic/typing_mistakes.dart';
 import 'package:jim_bro/models/exercise_info.dart';
 import 'package:jim_bro/models/rep_target.dart';
 import 'package:jim_bro/models/weight_unit.dart';
@@ -24,6 +25,7 @@ import 'package:jim_bro/widgets/notes.dart';
 import 'package:jim_bro/widgets/plates_dialog.dart';
 import 'package:jim_bro/widgets/rest_bar.dart';
 import 'package:jim_bro/widgets/set_kind.dart';
+import 'package:jim_bro/widgets/typing_question.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Logs the sets of a workout one after the other while training. Everything is saved right away.
@@ -175,13 +177,35 @@ class _TrainingPageState extends State<TrainingPage> {
     if (canLeave && mounted) Navigator.of(context).pop();
   }
 
-  void _log(int exercise, int set) {
+  /// The unusual sets that are right.
+  final _confirmed = <SetEntry>{};
+
+  /// What to ask about a set that is far better than everything before.
+  String? _question(ExerciseTraining training, int set) {
+    final entry = training.sets[set];
+    if (_confirmed.contains(entry)) return null;
+    final earlier = [
+      for (final session in _history[training.exercise.name] ?? const <ExerciseSession>[]) ...session.sets,
+      for (final (i, other) in training.logged.indexed)
+        if (i != set) other,
+    ];
+    return askAboutSet(entry, earlier, unit: _unit, kind: training.kind);
+  }
+
+  Future<void> _log(int exercise, int set) async {
     final exercises = _exercises!, training = exercises[exercise];
     if (!training.isComplete(set)) {
       return setState(() {
         _open = (exercise: exercise, set: set);
         _missesReps = true;
       });
+    }
+    // the fields say what is wrong
+    if (!canBeRight(training.sets[set], _unit)) return setState(() => _open = (exercise: exercise, set: set));
+    if (_question(training, set) case final question?) {
+      if (!await confirmTyped(context, [question])) return;
+      if (!mounted) return;
+      _confirmed.add(training.sets[set]);
     }
     setState(() {
       training.log(set);
@@ -232,6 +256,8 @@ class _TrainingPageState extends State<TrainingPage> {
 
   void _change(int exercise, int set, SetEntry entry) {
     final training = _exercises![exercise];
+    // what is saved already stays until the number can be right
+    if (training.isLogged(set) && !canBeRight(entry, _unit)) return;
     setState(() {
       training.change(set, entry);
       if (training.isComplete(set)) _missesReps = false;
@@ -563,7 +589,7 @@ class _TrainingPageState extends State<TrainingPage> {
             ],
           ),
         ),
-        if (isOpen)
+        if (isOpen) ...[
           _SetFields(
             // new fields for another set, but not when only its numbers change
             key: ValueKey((index, i, isLogged, training.sets.length, _fills)),
@@ -580,6 +606,14 @@ class _TrainingPageState extends State<TrainingPage> {
             onRemove: () => _remove(index, i),
             onPlates: set.weightKg > 0 && _hasPlates(training.exercise.name) ? () => _showPlates(index, i) : null,
           ),
+          // it's saved while typing, so this can't wait for a button
+          if (isLogged)
+            if (_question(training, i) case final question?)
+              Padding(
+                padding: const EdgeInsets.only(right: 8, bottom: 10),
+                child: Text('$question Is that right?', style: TextStyle(color: p.red)),
+              ),
+        ],
       ],
     );
   }
@@ -632,11 +666,14 @@ class _SetFieldsState extends State<_SetFields> {
   int get _repsNow => int.tryParse(_reps.text) ?? 0;
   double get _weightNow => widget.unit.tryParse(_weight.text) ?? 0;
 
-  void _changed() => widget.onChanged(widget.set.copyWith(
-        reps: _repsNow,
-        weightKg: _weightNow,
-        durationSeconds: () => int.tryParse(_seconds.text),
-      ));
+  void _changed() {
+    widget.onChanged(widget.set.copyWith(
+      reps: _repsNow,
+      weightKg: _weightNow,
+      durationSeconds: () => int.tryParse(_seconds.text),
+    ));
+    setState(() {}); // a number that can't be right isn't passed on
+  }
 
   void _setReps(int reps) {
     _reps.text = '${reps < 0 ? 0 : reps}';
@@ -687,7 +724,7 @@ class _SetFieldsState extends State<_SetFields> {
   @override
   Widget build(BuildContext context) {
     final unit = widget.unit, isTimed = widget.kind == ExerciseKind.time;
-    final seconds = int.tryParse(_seconds.text) ?? 0;
+    final seconds = int.tryParse(_seconds.text) ?? 0, secondsError = findSecondsError(seconds);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 6, 8, 10),
       child: Column(
@@ -696,13 +733,13 @@ class _SetFieldsState extends State<_SetFields> {
             FieldPair(
               minWidth: 380,
             _stepper(
-              _field(_reps, 'Reps', error: widget.error),
+              _field(_reps, 'Reps', error: findRepsError(_repsNow) ?? widget.error),
               name: 'reps',
               less: () => _setReps(_repsNow - 1),
               more: () => _setReps(_repsNow + 1),
             ),
             _stepper(
-              _field(_weight, weightLabel(widget.kind, unit), decimal: true),
+              _field(_weight, weightLabel(widget.kind, unit), error: findSetWeightError(_weightNow, unit), decimal: true),
               name: 'weight',
               less: () => _setWeight(unit.previousStep(_weightNow, widget.step)),
               more: () => _setWeight(unit.nextStep(_weightNow, widget.step)),
@@ -719,13 +756,13 @@ class _SetFieldsState extends State<_SetFields> {
                       ? ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(180)),
                           child: _stepper(
-                            _field(_seconds, 'Sec', error: widget.error),
+                            _field(_seconds, 'Sec', error: secondsError ?? widget.error),
                             name: 'time',
                             less: () => _setSeconds(seconds - 5),
                             more: () => _setSeconds(seconds + 5),
                           ),
                         )
-                      : SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec')),
+                      : SizedBox(width: MediaQuery.textScalerOf(context).scale(80), child: _field(_seconds, 'Sec', error: secondsError)),
                 ),
               ),
               if (widget.onPlates case final onPlates?)

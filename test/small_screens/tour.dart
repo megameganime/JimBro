@@ -800,6 +800,11 @@ class _Tour {
     await step('weights-end', () => scroll(600));
     await step('add-weight', () => press(find.byIcon(Icons.add)));
     await keyboard();
+    await type(tester, find.byType(TextField).last, '2000');
+    await step('weight-error', () => press(find.text('Add')));
+    await type(tester, find.byType(TextField).last, '320');
+    await step('weight-question', () => press(find.text('Add')));
+    await press(find.text('Change'));
     await cancel();
     await step('edit-weight', () => press(find.byTooltip('Edit selected')));
     await cancel();
@@ -843,6 +848,12 @@ class _Tour {
     await back();
     await step('home-late', () => scrollTo(find.text('Continue')));
     await press(find.text('Continue'));
+    await press(find.text('Add Set'));
+    await type(tester, find.byType(TextField).at(1), '9000');
+    await step('set-error', () => scrollTo(find.byType(TextField).at(1)));
+    await type(tester, find.byType(TextField).at(1), '900');
+    await step('set-question', () => press(find.byTooltip('Log set 2 of Barbell Bench Press')));
+    await press(find.text("It's right"));
     await back();
     await scroll(-6000);
     await press(find.byTooltip('Settings'));

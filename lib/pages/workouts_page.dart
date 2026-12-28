@@ -418,6 +418,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
                   onPressed: () async {
                     final workoutName = nameCtrl.text.trim();
                     if (workoutName.isEmpty) return;
+                    if (!await checkTypedSets(ctx, exercises, _unit, _library, setDialogState)) return;
                     final exList = [for (final editor in exercises) editor.toExercise(_unit)];
 
                     final instance = WorkoutInstance.create(
@@ -561,6 +562,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
               TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
               ElevatedButton(
                 onPressed: () async {
+                  if (!await checkTypedSets(ctx, exercises, _unit, _library, setDialogState, workoutId: inst.id)) return;
                   // build updated instance keeping same id and date
                   final exList = [for (final editor in exercises) editor.toExercise(_unit)];
 
@@ -895,6 +897,7 @@ class WorkoutsPageState extends State<WorkoutsPage> with DayChange {
               ),
               ElevatedButton(
                 onPressed: () async {
+                  if (!await checkTypedSets(ctx, [editor], _unit, _library, setDialogState, workoutId: inst.id)) return;
                   final updatedExercise = editor.toExercise(_unit, unnamed: ex.name);
                   final updatedExercises = [for (final e in inst.exercises) identical(e, ex) ? updatedExercise : e];
 

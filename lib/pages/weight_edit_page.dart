@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:jim_bro/logic/formats.dart';
-import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry;
+import 'package:jim_bro/logic/typing_mistakes.dart';
+import 'package:jim_bro/widgets/weight_chart.dart' show WeightEntry, getLoggedWeights;
 import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/models/weight_unit.dart';
+import 'package:jim_bro/models/workout_models.dart' show textOrNull;
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
 import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
+import 'package:jim_bro/widgets/typing_question.dart';
 import 'package:jim_bro/widgets/weight_trend_chart.dart';
 
 class WeightEditPage extends StatefulWidget {
@@ -48,6 +51,17 @@ class _WeightEditPageState extends State<WeightEditPage> {
     await _loadAll();
   }
 
+  /// Saves what was typed for [day]. Returns what is wrong with it, or an empty text when the user
+  /// wants to change it.
+  Future<String?> _saveTyped(BuildContext context, DateTime day, String text) async {
+    final typed = _unit.tryParse(text), kg = typed == null ? null : _unit.toKg(typed);
+    if (findBodyWeightError(kg, _unit) case final error?) return error;
+    final question = askAboutBodyWeight(kg!, day, await getLoggedWeights(), _unit);
+    if (!context.mounted || !await confirmTyped(context, [?question])) return '';
+    await _upsertEntry(WeightEntry(day, kg));
+    return null;
+  }
+
   Future<void> _deleteEntry(DateTime date) async {
     await StorageService.deleteDatedWeight(date);
     await _loadAll();
@@ -56,28 +70,26 @@ class _WeightEditPageState extends State<WeightEditPage> {
   Future<void> _showEditDialog({required int index}) async {
     if (index < 0 || index >= _entries.length) return;
     final entry = _entries[index];
-    final controller = TextEditingController(text: Formats.decimal(_unit.fromKg(entry.weight)));
+    final before = Formats.decimal(_unit.fromKg(entry.weight)), controller = TextEditingController(text: before);
+    String? error;
 
     await showGlassDialog<void>(
       context: context,
-      builder: (ctx) => GlassDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => GlassDialog(
         title: Text('Edit weight — ${Formats.date(entry.date)}'),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: 'Weight (${_unit.label})'),
+          decoration: InputDecoration(labelText: 'Weight (${_unit.label})', errorText: error),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
-              final parsed = _unit.tryParse(controller.text);
-              if (parsed != null) {
-                await _upsertEntry(WeightEntry(entry.date, _unit.toKg(parsed)));
-              }
-              if (ctx.mounted) {
-                Navigator.of(ctx).pop();
-              }
+              final problem = controller.text == before ? null : await _saveTyped(ctx, entry.date, controller.text);
+              if (!ctx.mounted) return;
+              if (problem == null) return Navigator.of(ctx).pop();
+              setDialogState(() => error = textOrNull(problem));
             },
             child: const Text('Save'),
           ),
@@ -102,13 +114,14 @@ class _WeightEditPageState extends State<WeightEditPage> {
             child: Text('Delete', style: TextStyle(color: context.palette.red)),
           ),
         ],
-      ),
+      )),
     );
   }
 
   Future<void> _showAddDialog() async {
     DateTime chosen = DateTime.now();
     final weightController = TextEditingController();
+    String? error;
     await showGlassDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx2, setSt) {
@@ -122,7 +135,7 @@ class _WeightEditPageState extends State<WeightEditPage> {
                 controller: weightController,
                 options: {for (final entry in _entries.reversed) Formats.decimal(_unit.fromKg(entry.weight))},
                 keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Weight (${_unit.label})'),
+                decoration: InputDecoration(labelText: 'Weight (${_unit.label})', errorText: error),
               ),
             ],
           ),
@@ -130,13 +143,10 @@ class _WeightEditPageState extends State<WeightEditPage> {
             TextButton(onPressed: () => Navigator.of(ctx2).pop(), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                final parsed = _unit.tryParse(weightController.text);
-                if (parsed != null) {
-                  await _upsertEntry(WeightEntry(chosen, _unit.toKg(parsed)));
-                }
-                if (ctx2.mounted) {
-                  Navigator.of(ctx2).pop();
-                }
+                final problem = await _saveTyped(ctx2, chosen, weightController.text);
+                if (!ctx2.mounted) return;
+                if (problem == null) return Navigator.of(ctx2).pop();
+                setSt(() => error = textOrNull(problem));
               },
               child: const Text('Add'),
             ),

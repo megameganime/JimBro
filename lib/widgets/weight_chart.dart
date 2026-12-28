@@ -3,6 +3,7 @@ import 'package:jim_bro/local_storage/storage_service.dart';
 import 'package:jim_bro/logic/body_analysis.dart';
 import 'package:jim_bro/logic/formats.dart';
 import 'package:jim_bro/logic/reminder_plan.dart';
+import 'package:jim_bro/logic/typing_mistakes.dart';
 import 'package:jim_bro/models/weight_unit.dart';
 import 'package:jim_bro/services/reminders.dart';
 import 'package:jim_bro/theme/theme.dart';
@@ -10,6 +11,7 @@ import 'package:jim_bro/widgets/glass.dart';
 import 'package:jim_bro/widgets/reminder_tiles.dart';
 import 'package:jim_bro/widgets/suggest_field.dart';
 import 'package:jim_bro/widgets/trend_chart.dart';
+import 'package:jim_bro/widgets/typing_question.dart';
 import 'package:jim_bro/widgets/weight_trend_chart.dart';
 
 // Weight entry model
@@ -19,6 +21,10 @@ class WeightEntry {
 
   WeightEntry(this.date, this.weight);
 }
+
+/// All logged body weights in kg, to compare a new one with.
+Future<List<({DateTime day, double weight})>> getLoggedWeights() async =>
+    [for (final entry in await StorageService.getWeights()) (day: entry.date, weight: entry.weight)];
 
 // WeightChart widget
 class WeightChart extends StatefulWidget {
@@ -209,20 +215,24 @@ class WeightChartState extends State<WeightChart> {
         Future<void> save() async {
           final weightText = weightController.text.trim();
           final goalText = goalController.text.trim();
-          final weight = _unit.tryParse(weightText);
-          final goal = _unit.tryParse(goalText);
+          double? toKg(String text) => switch (_unit.tryParse(text)) { final typed? => _unit.toKg(typed), null => null };
+          final weight = toKg(weightText), goal = toKg(goalText);
           setDialogState(() {
             // an empty goal keeps the current one, and the goal can be changed on its own
             final nothingEntered = weightText.isEmpty && goalText.isEmpty;
             weightError = nothingEntered
                 ? 'Enter your weight'
-                : (weightText.isNotEmpty && (weight ?? 0) == 0 ? 'Enter a valid weight' : null);
-            goalError = goalText.isNotEmpty && (goal ?? 0) == 0 ? 'Enter a valid weight' : null;
+                : (weightText.isEmpty ? null : findBodyWeightError(weight, _unit));
+            goalError = goalText.isEmpty ? null : findBodyWeightError(goal, _unit);
           });
           if (weightError != null || goalError != null) return;
 
-          if (weight != null) await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), _unit.toKg(weight)));
-          if (goal != null) await StorageService.saveWeightGoal(_unit.toKg(goal));
+          if (weight != null) {
+            final question = askAboutBodyWeight(weight, DateTime.now(), await getLoggedWeights(), _unit);
+            if (!ctx.mounted || !await confirmTyped(ctx, [?question])) return;
+            await StorageService.upsertDatedWeight(WeightEntry(DateTime.now(), weight));
+          }
+          if (goal != null) await StorageService.saveWeightGoal(goal);
           await Reminders.instance.update();
           await _load();
           await widget.onChanged();
